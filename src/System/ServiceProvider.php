@@ -201,7 +201,7 @@ class ServiceProvider extends AppServiceProvider
             $app['config']->set('igniter-geocoder.providers.google.region', $region);
             $app['config']->set('igniter-geocoder.providers.nominatim.region', $region);
 
-            $app['config']->set('igniter-geocoder.providers.google.apiKey', setting('maps_api_key'));
+            $app['config']->set('igniter-geocoder.providers.google.apiKey', setting('maps_server_api_key') ?: setting('maps_api_key'));
             $app['config']->set('igniter-geocoder.precision', setting('geocoder_boundary_precision', 8));
         });
     }
