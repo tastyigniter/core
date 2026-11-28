@@ -422,6 +422,7 @@ return [
 
         'text_group_stock' => 'Stock variables',
         'text_stock_name' => 'Stock name',
+        'text_stock_unit' => 'Stock unit',
         'text_stock_quantity' => 'Stock quantity',
         'text_low_stock_threshold' => 'Low stock threshold',
         'text_stock_object' => 'Stock model object',

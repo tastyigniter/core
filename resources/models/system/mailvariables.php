@@ -38,7 +38,7 @@ return [
         '{{ $invoice_number }}' => 'igniter::system.mail_variables.text_invoice_number',
         '{{ $invoice_date }}' => 'igniter::system.mail_variables.text_invoice_date',
         '{{ $order_comment }}' => 'igniter::system.mail_variables.text_order_comment',
-        '{{ $location_logo }}' => 'system::lang.mail_variables.text_location_logo',
+        '{{ $location_logo }}' => 'igniter::system.mail_variables.text_location_logo',
         '{{ $location_name }}' => 'igniter::system.mail_variables.text_location_name',
         '{{ $location_email }}' => 'igniter::system.mail_variables.text_location_email',
         '{{ $location_telephone }}' => 'igniter::system.mail_variables.text_location_telephone',
@@ -78,12 +78,13 @@ return [
         '{{ $reservation_view_url }}' => 'igniter::system.mail_variables.text_reservation_view_url',
         '{{ $reservation }}' => 'igniter::system.mail_variables.text_reservation_object',
     ],
-    'system::lang.mail_variables.text_group_stock' => [
-        '{{ $stock_name }}' => 'system::lang.mail_variables.text_stock_name',
-        '{{ $location_name }}' => 'system::lang.mail_variables.text_location_name',
-        '{{ $quantity }}' => 'system::lang.mail_variables.text_stock_quantity',
-        '{{ $low_stock_threshold }}' => 'system::lang.mail_variables.text_low_stock_threshold',
-        '{{ $stock }}' => 'system::lang.mail_variables.text_stock_object',
+    'igniter::system.mail_variables.text_group_stock' => [
+        '{{ $stock_name }}' => 'igniter::system.mail_variables.text_stock_name',
+        '{{ $stock_unit }}' => 'igniter::system.mail_variables.text_stock_unit',
+        '{{ $location_name }}' => 'igniter::system.mail_variables.text_location_name',
+        '{{ $quantity }}' => 'igniter::system.mail_variables.text_stock_quantity',
+        '{{ $low_stock_threshold }}' => 'igniter::system.mail_variables.text_low_stock_threshold',
+        '{{ $stock }}' => 'igniter::system.mail_variables.text_stock_object',
     ],
     'igniter::system.mail_variables.text_group_contact' => [
         '{{ $full_name }}' => 'igniter::system.mail_variables.text_full_name',
