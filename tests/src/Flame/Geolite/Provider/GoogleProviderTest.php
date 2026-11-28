@@ -258,6 +258,49 @@ it('returns distance result when query is successful', function() {
         ->and($result->formatDuration())->toBe('1 minute before');
 });
 
+it('requests distance with origin and destination in latitude,longitude order', function() {
+    $client = mock(HttpClient::class);
+    $response = mock(ResponseInterface::class);
+    $response->shouldReceive('getBody->getContents')->andReturn(json_encode([
+        'status' => 'OK',
+        'rows' => [['elements' => [['status' => 'OK', 'distance' => ['value' => 1000], 'duration' => ['value' => 60]]]]],
+    ]));
+    $client->shouldReceive('get')
+        ->withArgs(fn($url): bool => str_contains((string)$url, 'destinations=42.313024,-82.936193&origins=42.251835,-83.026186'))
+        ->once()
+        ->andReturn($response);
+    $provider = new GoogleProvider($client, ['endpoints' => [
+        'distance' => 'https://maps.googleapis.com/maps/api/distancematrix/json?destinations=%F,%F&origins=%F,%F',
+    ]]);
+    $distance = new \Igniter\Flame\Geolite\Distance;
+    $distance->in('km');
+    $distance->setFrom(new Coordinates(42.251835, -83.026186));
+    $distance->setTo(new Coordinates(42.313024, -82.936193));
+
+    expect($provider->distance($distance)?->getDistance())->toBe(1000.0);
+});
+
+it('returns null when distance element has no result', function(array $element) {
+    $client = mock(HttpClient::class);
+    $response = mock(ResponseInterface::class);
+    $response->shouldReceive('getBody->getContents')->andReturn(json_encode([
+        'status' => 'OK',
+        'rows' => [['elements' => [$element]]],
+    ]));
+    $client->shouldReceive('get')->andReturn($response);
+    $provider = new GoogleProvider($client, ['endpoints' => ['distance' => 'http://example.com']]);
+    $distance = new \Igniter\Flame\Geolite\Distance;
+    $distance->in('km');
+    $distance->setFrom(new Coordinates(1, 2));
+    $distance->setTo(new Coordinates(3, 4));
+
+    expect($provider->distance($distance))->toBeNull()
+        ->and($provider->getLogs()[0])->toContain('could not calculate distance');
+})->with([
+    'zero results' => [['status' => 'ZERO_RESULTS']],
+    'missing distance value' => [['status' => 'OK', 'duration' => ['value' => 60]]],
+]);
+
 it('returns empty collection when places autocomplete query fails', function() {
     Session::shouldReceive('get')->with('gm_places_session_token_expires_at')->andReturn(now()->addHour());
     Session::shouldReceive('get')->with('gm_places_session_token')->andReturn(str_random());
