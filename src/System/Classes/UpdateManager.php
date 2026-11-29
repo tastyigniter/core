@@ -10,6 +10,7 @@ use Igniter\Flame\Composer\Manager as ComposerManager;
 use Igniter\Flame\Database\Migrations\DatabaseMigrationRepository;
 use Igniter\Flame\Database\Migrations\Migrator;
 use Igniter\Flame\Exception\ApplicationException;
+use Igniter\Flame\Support\Facades\File;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Classes\ThemeManager;
 use Igniter\Main\Models\Theme;
@@ -48,6 +49,10 @@ class UpdateManager
     protected DatabaseMigrationRepository $repository;
 
     protected bool $disableCoreUpdates = false;
+
+    public const string PENDING_MIGRATIONS_CACHE_KEY = 'igniter.system.pendingMigrations';
+
+    protected ?array $pendingMigrations = null;
 
     public function __construct()
     {
@@ -148,6 +153,8 @@ class UpdateManager
             $this->migrator->runGroup(Igniter::migrationPath());
         });
 
+        $this->clearPendingMigrationsCache();
+
         return $this;
     }
 
@@ -165,7 +172,66 @@ class UpdateManager
 
         $this->migrator->runGroup(array_only(Igniter::migrationPath(), $name));
 
+        $this->clearPendingMigrationsCache();
+
         return $this;
+    }
+
+    /**
+     * Returns migrations that have not been run, keyed by group (core module or extension code).
+     * Disabled extensions are left out. The scan is cached briefly and cleared after migrations run.
+     */
+    public function getPendingMigrations(): array
+    {
+        $this->pendingMigrations ??= rescue(
+            fn() => Cache::remember(self::PENDING_MIGRATIONS_CACHE_KEY, now()->addMinutes(10), fn(): array => $this->findPendingMigrations()),
+            [],
+            false,
+        );
+
+        return array_filter(
+            $this->pendingMigrations,
+            fn(string $group): bool => array_key_exists($group, Igniter::coreMigrationPath()) || !$this->extensionManager->isDisabled($group),
+            ARRAY_FILTER_USE_KEY,
+        );
+    }
+
+    public function hasPendingMigrations(): bool
+    {
+        return $this->getPendingMigrations() !== [];
+    }
+
+    public function clearPendingMigrationsCache(): void
+    {
+        $this->pendingMigrations = null;
+
+        Cache::forget(self::PENDING_MIGRATIONS_CACHE_KEY);
+    }
+
+    protected function findPendingMigrations(): array
+    {
+        if (!$this->migrator->repositoryExists()) {
+            return [];
+        }
+
+        $group = $this->repository->getGroup();
+        $this->repository->setGroup(null);
+        $ran = array_flip($this->repository->getRan());
+        $this->repository->setGroup($group);
+
+        $pending = [];
+        foreach (Igniter::coreMigrationPath() + Igniter::migrationPath() as $group => $paths) {
+            foreach ((array)$paths as $path) {
+                foreach (File::glob(rtrim((string)$path, '/').'/*_*.php') ?: [] as $file) {
+                    $name = $group.'::'.basename((string)$file, '.php');
+                    if (!isset($ran[$name])) {
+                        $pending[$group][] = $name;
+                    }
+                }
+            }
+        }
+
+        return $pending;
     }
 
     public function purgeExtension(string $name): static

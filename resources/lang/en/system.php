@@ -457,6 +457,8 @@ return [
         'confirm_migrate' => 'Are you sure you want to run database migrations?',
         'alert_cache_cleared' => 'Cache cleared successfully.',
         'alert_migrate_success' => 'Database migrations completed successfully.',
+        'alert_pending_migrations' => 'Some database migrations have not been run yet. Open the System page and click "Migrate DB" to run them.',
+        'button_view_system' => 'Go to System page',
         'button_view_extensions_themes' => 'View list',
         'status_ok' => 'OK',
         'status_warning' => 'Warning',

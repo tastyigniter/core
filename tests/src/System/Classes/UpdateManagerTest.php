@@ -18,9 +18,11 @@ use Igniter\System\Classes\UpdateManager;
 use Igniter\System\Database\Seeds\DatabaseSeeder;
 use Igniter\System\Models\Extension;
 use Igniter\System\Models\Settings;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Process\Exceptions\ProcessFailedException;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -560,6 +562,56 @@ it('throws exception when completing installation in a new process fails', funct
     expect(fn() => $updateManager->completeInstallInNewProcess([]))->toThrow(ProcessFailedException::class);
 });
 
+it('finds migrations that have not been run for enabled extensions', function() {
+    [$updateManager, $pendingName] = pendingMigrationsSetup();
+
+    expect($updateManager->hasPendingMigrations())->toBeTrue()
+        ->and($updateManager->getPendingMigrations())->toBe(['test.pending' => [$pendingName]]);
+});
+
+it('does not report migrations that have already been run', function() {
+    [$updateManager, $pendingName] = pendingMigrationsSetup();
+    DB::table('migrations')->insert(['migration' => $pendingName, 'batch' => 99]);
+
+    expect($updateManager->getPendingMigrations())->toBe([])
+        ->and($updateManager->hasPendingMigrations())->toBeFalse();
+});
+
+it('ignores pending migrations of disabled extensions', function() {
+    [$updateManager,] = pendingMigrationsSetup();
+    Igniter::loadMigrationsFrom(dirname(__DIR__, 3).'/resources/migrations/pending', 'test.disabled');
+
+    expect($updateManager->getPendingMigrations())->toHaveKeys(['test.pending'])
+        ->not->toHaveKey('test.disabled');
+});
+
+it('caches the pending migrations scan', function() {
+    [$updateManager, $pendingName] = pendingMigrationsSetup();
+
+    $updateManager->getPendingMigrations();
+
+    expect(Cache::has(UpdateManager::PENDING_MIGRATIONS_CACHE_KEY))->toBeTrue();
+
+    // A migration recorded behind the cache's back is not seen until the cache is cleared
+    DB::table('migrations')->insert(['migration' => $pendingName, 'batch' => 99]);
+    expect((new UpdateManager)->hasPendingMigrations())->toBeTrue();
+
+    $updateManager->clearPendingMigrationsCache();
+    expect(Cache::has(UpdateManager::PENDING_MIGRATIONS_CACHE_KEY))->toBeFalse()
+        ->and($updateManager->hasPendingMigrations())->toBeFalse();
+});
+
+it('clears the pending migrations cache when migrations end', function() {
+    [$updateManager,] = pendingMigrationsSetup();
+
+    $updateManager->getPendingMigrations();
+    expect(Cache::has(UpdateManager::PENDING_MIGRATIONS_CACHE_KEY))->toBeTrue();
+
+    event(new MigrationsEnded('up'));
+
+    expect(Cache::has(UpdateManager::PENDING_MIGRATIONS_CACHE_KEY))->toBeFalse();
+});
+
 function mockRequestUpdateItems(): void
 {
     Settings::setPref([
@@ -653,3 +705,17 @@ function mockInstalledItems(): void
     ];
     Http::fake(['https://api.tastyigniter.com/v2/items' => Http::response($expectedResponse)]);
 }
+
+function pendingMigrationsSetup() {
+    Igniter::loadMigrationsFrom(dirname(__DIR__, 3).'/resources/migrations/pending', 'test.pending');
+    $pendingName = 'test.pending::2026_01_01_000000_create_pending_test_table';
+
+    $extensionManager = mock(ExtensionManager::class);
+    $extensionManager->shouldReceive('isDisabled')->andReturnUsing(fn(string $code): bool => $code === 'test.disabled');
+    app()->instance(ExtensionManager::class, $extensionManager);
+
+    $updateManager = new UpdateManager;
+    $updateManager->clearPendingMigrationsCache();
+
+    return [$updateManager, $pendingName];
+};
