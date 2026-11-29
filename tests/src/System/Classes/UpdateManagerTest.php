@@ -706,7 +706,8 @@ function mockInstalledItems(): void
     Http::fake(['https://api.tastyigniter.com/v2/items' => Http::response($expectedResponse)]);
 }
 
-function pendingMigrationsSetup() {
+function pendingMigrationsSetup(): array
+{
     Igniter::loadMigrationsFrom(dirname(__DIR__, 3).'/resources/migrations/pending', 'test.pending');
     $pendingName = 'test.pending::2026_01_01_000000_create_pending_test_table';
 
