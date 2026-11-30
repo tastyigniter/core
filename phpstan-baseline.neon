@@ -1187,3 +1187,9 @@ parameters:
 			identifier: function.impossibleType
 			count: 1
 			path: src/System/Rules/Currency.php
+
+		-
+			message: '#^Parameter \#1 \$view of static method Illuminate\\View\\Factory\:\:make\(\) expects view\-string, string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/System/ServiceProvider.php

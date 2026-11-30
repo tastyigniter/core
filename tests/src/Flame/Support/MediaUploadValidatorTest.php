@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Igniter\Tests\Flame\Support;
 
+use Igniter\Flame\Database\Attach\Manipulator;
 use Igniter\Flame\Exception\ApplicationException;
 use Igniter\Flame\Support\MediaUploadValidator;
 
@@ -55,3 +56,49 @@ it('accepts legitimate png uploads', function() {
 
     expect($this->validator->validateAndSanitize('photo.png', $payload))->toBe($payload);
 });
+
+it('rejects polyglot jpeg with an embedded short open tag', function() {
+    $payload = "\xFF\xD8\xFF".'<? system($_GET["cmd"]); ?>'."\xFF\xD9";
+
+    expect(fn() => $this->validator->validateAndSanitize('test.jpg', $payload))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_unsafe_file_content'));
+});
+
+it('accepts jpeg with xmp metadata packet', function() {
+    $payload = "\xFF\xD8\xFF\xE1".'<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"/><?xpacket end="w"?>'."\xFF\xD9";
+
+    expect($this->validator->validateAndSanitize('photo.jpg', $payload))->toBe($payload);
+});
+
+it('accepts png with short random binary sequences resembling an open tag', function() {
+    $payload = "\x89PNG\r\n\x1a\n"."\x00<?B}3+\x8F\x01<?\xC3\x00";
+
+    expect($this->validator->validateAndSanitize('photo.png', $payload))->toBe($payload);
+});
+
+it('accepts fixture images', function() {
+    $png = file_get_contents(__DIR__.'/../Database/Fixtures/test.png');
+
+    expect($this->validator->validateAndSanitize('test.png', $png))->toBe($png)
+        ->and($this->validator->validateAndSanitize('blank.png', Manipulator::decodedBlankImage()))
+        ->toBe(Manipulator::decodedBlankImage());
+});
+
+it('reduces filenames to a safe basename', function() {
+    expect($this->validator->sanitizeBasename('photo.jpg'))->toBe('photo.jpg')
+        ->and($this->validator->sanitizeBasename('path/to/photo.jpg'))->toBe('photo.jpg')
+        ->and($this->validator->sanitizeBasename('path\\to\\photo.jpg'))->toBe('photo.jpg');
+});
+
+it('rejects unsafe filenames when reducing to a basename', function(string $filename) {
+    expect(fn() => $this->validator->sanitizeBasename($filename))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_invalid_path'));
+})->with([
+    'parent traversal' => ['../../public/x.php'],
+    'windows traversal' => ['..\\..\\x.jpg'],
+    'null byte' => ["photo.php\0.jpg"],
+    'empty' => [''],
+    'dot dot' => ['..'],
+    'dot' => ['.'],
+    'trailing slash' => ['/'],
+]);

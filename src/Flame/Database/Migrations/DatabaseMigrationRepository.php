@@ -63,7 +63,7 @@ class DatabaseMigrationRepository extends BaseDatabaseMigrationRepository
     /**
      * Set the module or extension the migration belongs to.
      *
-     * @param string $name
+     * @param string|null $name
      */
     public function setGroup($name): void
     {

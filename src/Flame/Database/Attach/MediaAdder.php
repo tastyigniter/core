@@ -118,13 +118,13 @@ class MediaAdder
 
     protected function processMediaItem(Media $media, self $mediaAdder)
     {
+        $validator = resolve(MediaUploadValidator::class);
+        $contents = File::get($mediaAdder->pathToFile) ?: '';
+        $contents = $validator->validateAndSanitize($media->file_name, $contents);
+
         $mediaAdder->performedOn->media()->save($media);
 
-        $sourcePath = $mediaAdder->pathToFile;
         $destinationFileName = $media->getDiskPath();
-        $validator = resolve(MediaUploadValidator::class);
-        $contents = File::get($sourcePath) ?: '';
-        $contents = $validator->validateAndSanitize($media->file_name, $contents);
 
         Storage::disk($media->getDiskName())->put($destinationFileName, $contents);
 

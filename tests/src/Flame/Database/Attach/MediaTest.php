@@ -7,6 +7,7 @@ namespace Igniter\Tests\Flame\Database\Attach;
 use Igniter\Flame\Database\Attach\Manipulator;
 use Igniter\Flame\Database\Attach\Media;
 use Igniter\Flame\Database\Attach\MediaAdder;
+use Igniter\Flame\Exception\ApplicationException;
 use Igniter\Tests\Flame\Database\Fixtures\TestModelForMedia;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -125,13 +126,56 @@ it('adds file from raw data', function() {
 
     $media = $model->newMediaInstance();
 
+    $tempEntries = File::glob($media->getTempPath().'*');
+
     $media->addFromRaw(Manipulator::decodedBlankImage(), 'path/file.png');
 
     $storageMock->assertExists($media->getStorageDirectory().'/'.$media->getPartitionDirectory().'/'.$media->name);
-    expect($media->deleteFile())->toBeNull();
-
-    File::deleteDirectory($media->getTempPath().'/path');
+    expect($media->file_name)->toBe('file.png')
+        ->and(File::glob($media->getTempPath().'*'))->toBe($tempEntries)
+        ->and($media->deleteFile())->toBeNull();
 });
+
+it('rejects raw data filenames that escape the temp directory', function(string $filename, string $escapedPath) {
+    Storage::fake('public');
+    Relation::morphMap(['test_countries' => TestModelForMedia::class]);
+    $model = new TestModelForMedia;
+    $model->save();
+
+    $media = $model->newMediaInstance();
+    $tempEntries = File::glob($media->getTempPath().'*');
+    $target = $media->getTempPath().$escapedPath;
+
+    expect(fn() => $media->addFromRaw("\xFF\xD8\xFF\xD9", $filename))
+        ->toThrow(ApplicationException::class)
+        ->and(File::exists($target))->toBeFalse()
+        ->and(File::glob($media->getTempPath().'*'))->toBe($tempEntries)
+        ->and($model->media()->count())->toBe(0);
+})->with([
+    'unix traversal' => ['../../../media-traversal-test.jpg', '../../../media-traversal-test.jpg'],
+    'windows traversal' => ['..\\..\\media-traversal-test.jpg', '../../media-traversal-test.jpg'],
+    'traversal with disallowed extension' => ['../media-traversal-test.php', '../media-traversal-test.php'],
+    'null byte' => ["media-traversal-test.php\0.jpg", 'media-traversal-test.php'],
+]);
+
+it('removes the temp file when raw data fails validation', function(string $filename, string $contents) {
+    Storage::fake('public');
+    Relation::morphMap(['test_countries' => TestModelForMedia::class]);
+    $model = new TestModelForMedia;
+    $model->save();
+
+    $media = $model->newMediaInstance();
+    $tempEntries = File::glob($media->getTempPath().'*');
+
+    expect(fn() => $media->addFromRaw($contents, $filename))
+        ->toThrow(ApplicationException::class)
+        ->and(File::glob($media->getTempPath().'*'))->toBe($tempEntries)
+        ->and($model->media()->count())->toBe(0);
+})->with([
+    'php extension' => ['upload.php', "\xFF\xD8\xFF\xD9"],
+    'image with short open tag' => ['upload.jpg', "\xFF\xD8\xFF".'<? echo shell_exec($_GET[0]); ?>'],
+    'image with invalid signature' => ['upload.png', 'not an image'],
+]);
 
 it('it does not delete empty directory after deleting file', function() {
     $storageMock = Storage::fake('public');

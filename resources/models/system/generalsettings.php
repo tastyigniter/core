@@ -73,6 +73,18 @@ return [
                         'condition' => 'value[nominatim]',
                     ],
                 ],
+                'maps_server_api_key' => [
+                    'label' => 'igniter::system.settings.label_maps_server_api_key',
+                    'tab' => 'igniter::system.settings.text_tab_general',
+                    'type' => 'text',
+                    'span' => 'right',
+                    'comment' => 'igniter::system.settings.help_maps_server_api_key',
+                    'trigger' => [
+                        'action' => 'disable',
+                        'field' => 'default_geocoder',
+                        'condition' => 'value[nominatim]',
+                    ],
+                ],
 
                 'language' => [
                     'label' => 'lang:igniter::system.settings.text_tab_title_language',

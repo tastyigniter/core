@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Igniter\System;
 
+use Igniter\Admin\Facades\Template;
 use Igniter\Flame\Flash\FlashBag;
 use Igniter\Flame\Providers\AppServiceProvider;
 use Igniter\Flame\Support\Extendable;
@@ -41,16 +42,19 @@ use Igniter\System\Providers\MailServiceProvider;
 use Igniter\System\Providers\PaginationServiceProvider;
 use Igniter\System\Providers\PermissionServiceProvider;
 use Igniter\System\Providers\ValidationServiceProvider;
+use Igniter\User\Facades\AdminAuth;
 use Igniter\User\Models\Notification;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Foundation\AliasLoader;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\View;
 use Override;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -107,6 +111,8 @@ class ServiceProvider extends AppServiceProvider
             Schema::disableForeignKeyConstraints();
         });
 
+        $this->registerPendingMigrationsWarning();
+
         if (!Igniter::runningInAdmin()) {
             $this->app['events']->listen('exception.beforeRender', function($exception, $httpCode, $request) {
                 if ($exception instanceof ModelNotFoundException || $exception instanceof NotFoundHttpException) {
@@ -114,6 +120,25 @@ class ServiceProvider extends AppServiceProvider
                 }
             });
         }
+    }
+
+    protected function registerPendingMigrationsWarning(): void
+    {
+        $this->app['events']->listen(MigrationsEnded::class, function() {
+            resolve(UpdateManager::class)->clearPendingMigrationsCache();
+        });
+
+        Template::registerHook('startHeader', function(): string {
+            if (
+                !AdminAuth::getUser()?->hasPermission('Admin.SystemInfo')
+                || request()->routeIs('igniter.system.system')
+                || !resolve(UpdateManager::class)->hasPendingMigrations()
+            ) {
+                return '';
+            }
+
+            return View::make('igniter.system::_partials/pending_migrations_alert')->render();
+        });
     }
 
     protected function updateTimezone()
@@ -201,7 +226,7 @@ class ServiceProvider extends AppServiceProvider
             $app['config']->set('igniter-geocoder.providers.google.region', $region);
             $app['config']->set('igniter-geocoder.providers.nominatim.region', $region);
 
-            $app['config']->set('igniter-geocoder.providers.google.apiKey', setting('maps_api_key'));
+            $app['config']->set('igniter-geocoder.providers.google.apiKey', setting('maps_server_api_key') ?: setting('maps_api_key'));
             $app['config']->set('igniter-geocoder.precision', setting('geocoder_boundary_precision', 8));
         });
     }

@@ -141,3 +141,27 @@ it('creates a custom provider', function() {
     $provider = $geocoder->using('custom');
     expect($provider)->toBeInstanceOf(AbstractProvider::class);
 });
+
+it('uses the server api key for the google geocoder when set', function() {
+    setting()->set([
+        'maps_api_key' => 'browser-key',
+        'maps_server_api_key' => 'server-key',
+    ]);
+    app()->forgetInstance('geocoder');
+
+    resolve('geocoder');
+
+    expect(config('igniter-geocoder.providers.google.apiKey'))->toBe('server-key');
+});
+
+it('falls back to the browser api key for the google geocoder', function() {
+    setting()->set([
+        'maps_api_key' => 'browser-key',
+        'maps_server_api_key' => '',
+    ]);
+    app()->forgetInstance('geocoder');
+
+    resolve('geocoder');
+
+    expect(config('igniter-geocoder.providers.google.apiKey'))->toBe('browser-key');
+});

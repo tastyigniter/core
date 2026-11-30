@@ -189,6 +189,22 @@ it('returns distance result when query is successful', function() {
         ->and($result->formatDuration())->toBe('2 minutes before');
 });
 
+it('returns null when distance query returns no route', function() {
+    $response = mock(ResponseInterface::class);
+    $response->shouldReceive('getStatusCode')->andReturn(200);
+    $response->shouldReceive('getBody->getContents')->andReturn(json_encode([
+        'code' => 'Ok',
+        'routes' => [],
+    ]));
+    $this->httpClient->shouldReceive('get')->andReturn($response);
+    $distance = new Distance;
+    $distance->setFrom(new Coordinates(1, 2));
+    $distance->setTo(new Coordinates(3, 4));
+
+    expect($this->provider->distance($distance))->toBeNull()
+        ->and($this->provider->getLogs()[0])->toContain('could not calculate distance');
+});
+
 it('throws exception when user agent is not set for distance query', function() {
     $this->httpClient->shouldReceive('get')->andThrow(new GeoliteException('Error'));
     $distance = new Distance;

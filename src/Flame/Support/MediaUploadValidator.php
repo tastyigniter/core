@@ -26,6 +26,24 @@ class MediaUploadValidator
         'ico' => ["\x00\x00\x01\x00"],
     ];
 
+    /**
+     * Reduce a client-supplied filename to a single safe path segment.
+     */
+    public function sanitizeBasename(string $filename): string
+    {
+        if (str_contains($filename, "\0") || str_contains($filename, '..')) {
+            throw new ApplicationException(lang('igniter::main.media_manager.alert_invalid_path'));
+        }
+
+        $basename = basename(str_replace('\\', '/', $filename));
+
+        if ($basename === '' || $basename === '.' || str_contains($basename, '/')) {
+            throw new ApplicationException(lang('igniter::main.media_manager.alert_invalid_path'));
+        }
+
+        return $basename;
+    }
+
     public function validateFilename(string $filename, ?array $allowedExtensions = null): void
     {
         if (str_contains($filename, "\0")) {
@@ -114,6 +132,10 @@ class MediaUploadValidator
             throw new ApplicationException(lang('igniter::main.media_manager.alert_unsafe_file_content'));
         }
 
+        if ($this->containsShortOpenTag($contents)) {
+            throw new ApplicationException(lang('igniter::main.media_manager.alert_unsafe_file_content'));
+        }
+
         if ($this->containsApacheDirectives($contents)) {
             throw new ApplicationException(lang('igniter::main.media_manager.alert_unsafe_file_content'));
         }
@@ -164,6 +186,16 @@ class MediaUploadValidator
     protected function containsExplicitPhpTags(string $contents): bool
     {
         return preg_match('/<\?php/i', $contents) || preg_match('/<\?=/', $contents);
+    }
+
+    /**
+     * Detect a short open tag followed by a run of printable text, as found in a code payload.
+     * Binary image data regularly contains the bytes "<?" by chance, so a bare match is too broad;
+     * XMP packets ("<?xpacket", "<?xml") are allowed.
+     */
+    protected function containsShortOpenTag(string $contents): bool
+    {
+        return (bool)preg_match('/<\?(?!xml|xpacket)[\t\r\n\x20-\x7E]{8,}/i', $contents);
     }
 
     protected function containsApacheDirectives(string $contents): bool

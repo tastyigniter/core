@@ -17,6 +17,7 @@ class GeneralSettingsRequest extends FormRequest
             'site_email' => lang('igniter::system.settings.label_site_email'),
             'site_logo' => lang('igniter::system.settings.label_site_logo'),
             'maps_api_key' => lang('igniter::system.settings.label_maps_api_key'),
+            'maps_server_api_key' => lang('igniter::system.settings.label_maps_server_api_key'),
             'distance_unit' => lang('igniter::system.settings.label_distance_unit'),
 
             'timezone' => lang('igniter::system.settings.label_timezone'),
@@ -34,6 +35,7 @@ class GeneralSettingsRequest extends FormRequest
             'distance_unit' => ['required', 'in:mi,km'],
             'default_geocoder' => ['required', 'in:nominatim,google,chain'],
             'maps_api_key' => ['required_if:default_geocoder,google', 'alpha_dash'],
+            'maps_server_api_key' => ['nullable', 'alpha_dash'],
 
             'timezone' => ['required', 'timezone'],
             'detect_language' => ['required', 'boolean'],

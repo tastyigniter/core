@@ -113,8 +113,11 @@ class NominatimProvider extends AbstractProvider
             return $this->cacheCallback($url, function() use ($distance, $url): Distance {
                 $response = $this->requestDistanceUrl($url, $distance);
                 $route = current($response);
+                if (!is_object($route) || !isset($route->distance) || !is_numeric($route->distance)) {
+                    throw new GeoliteException('No route found between the given coordinates.');
+                }
 
-                return new Distance($route->distance ?? 0, $route->duration ?? 0);
+                return new Distance($route->distance, $route->duration ?? 0);
             });
         } catch (Throwable $throwable) {
             $this->log(sprintf('Provider "%s" could not calculate distance, "%s".',

@@ -85,18 +85,26 @@ class GoogleProvider extends AbstractProvider
     {
         $endpoint = array_get($this->config, 'endpoints.distance');
         $url = $this->prependDistanceQuery($distance, sprintf($endpoint,
-            $distance->getFrom()->getLongitude(),
-            $distance->getFrom()->getLatitude(),
-            $distance->getTo()->getLongitude(),
             $distance->getTo()->getLatitude(),
+            $distance->getTo()->getLongitude(),
+            $distance->getFrom()->getLatitude(),
+            $distance->getFrom()->getLongitude(),
         ));
 
         try {
             return $this->cacheCallback($url, function() use ($distance, $url): Distance {
                 $response = $this->requestDistanceUrl($url, $distance);
 
+                $elementStatus = array_get($response, '0.elements.0.status');
+                $distanceValue = array_get($response, '0.elements.0.distance.value');
+                if ($elementStatus !== 'OK' || !is_numeric($distanceValue)) {
+                    throw new GeoliteException(sprintf(
+                        'Distance element status "%s" returned no distance.', $elementStatus ?? 'empty',
+                    ));
+                }
+
                 return new Distance(
-                    array_get($response, '0.elements.0.distance.value', 0),
+                    $distanceValue,
                     array_get($response, '0.elements.0.duration.value', 0),
                 );
             });

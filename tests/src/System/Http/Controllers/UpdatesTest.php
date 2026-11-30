@@ -17,6 +17,7 @@ it('flashes error when requesting update list fails', function() {
     $updateManager = mock(UpdateManager::class);
     app()->instance(UpdateManager::class, $updateManager);
     $updateManager->shouldReceive('requestUpdateList')->andThrow(new Exception('Error requesting update list'));
+    $updateManager->shouldReceive('hasPendingMigrations')->andReturnFalse();
 
     actingAsSuperUser()
         ->post(route('igniter.system.updates'))

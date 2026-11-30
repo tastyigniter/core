@@ -261,6 +261,36 @@ it('adds attachment correctly', function() {
     expect($this->mediaFinderWidget->onAddAttachment())->toBeArray()->not()->toBeEmpty();
 });
 
+it('rejects unsafe attachment names before writing anything', function(string $name) {
+    $this->mediaFinderWidget->useAttachment = true;
+    $this->mediaFinderWidget->model = new TestModelForMedia;
+    $this->mediaFinderWidget->model->save();
+
+    app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
+    $mediaLibrary->shouldNotReceive('get');
+
+    request()->merge([
+        'items' => [
+            [
+                'name' => $name,
+                'path' => 'path/to/media.jpg',
+                'publicUrl' => 'http://example.com/path/to/media.jpg',
+                'fileType' => 'image',
+            ],
+        ],
+    ]);
+
+    expect(fn() => $this->mediaFinderWidget->onAddAttachment())->toThrow(FlashException::class)
+        ->and($this->mediaFinderWidget->model->media()->count())->toBe(0);
+})->with([
+    'unix traversal' => ['../../../public/media.jpg'],
+    'windows traversal' => ['..\\..\\media.jpg'],
+    'subdirectory' => ['nested/media.jpg'],
+    'php extension' => ['media.php'],
+    'dotfile' => ['.htaccess'],
+    'null byte' => ["media.php\0.jpg"],
+]);
+
 it('returns array with null when getLoadValue is called with isMulti set to true', function() {
     $this->mediaFinderWidget->isMulti = true;
     $this->formField->value = [];
