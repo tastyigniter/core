@@ -8,7 +8,9 @@ use FilesystemIterator;
 use Igniter\Flame\Database\Builder;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Database\Traits\Sortable;
+use Igniter\Flame\Exception\ApplicationException;
 use Igniter\Flame\Support\Facades\File;
+use Igniter\Flame\Support\MediaUploadValidator;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -139,15 +141,25 @@ class Media extends Model
      */
     public function addFromRaw(mixed $rawData, string $filename, ?string $tag = null): self
     {
-        $tempPath = $this->getTempPath().$filename;
-        if (!File::isDirectory(dirname($tempPath))) {
-            File::makeDirectory(dirname($tempPath), 775, true);
+        $validator = resolve(MediaUploadValidator::class);
+        $basename = $validator->sanitizeBasename($filename);
+        $validator->validateFilename($basename);
+
+        $tempDirectory = $this->getTempPath().bin2hex(random_bytes(8));
+        $tempPath = $tempDirectory.'/'.$basename;
+
+        throw_if(dirname($tempPath) !== $tempDirectory, new ApplicationException(
+            lang('igniter::main.media_manager.alert_invalid_path'),
+        ));
+
+        try {
+            File::makeDirectory($tempDirectory, 0755, true, true);
+            File::put($tempPath, $rawData);
+
+            $this->addFromFile($tempPath, $tag);
+        } finally {
+            File::deleteDirectory($tempDirectory);
         }
-
-        File::put($tempPath, $rawData);
-
-        $this->addFromFile($tempPath, $tag);
-        File::delete($tempPath);
 
         return $this;
     }

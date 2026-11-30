@@ -10,7 +10,9 @@ use Igniter\Admin\Traits\ValidatesForm;
 use Igniter\Admin\Widgets\Form;
 use Igniter\Flame\Database\Attach\HasMedia;
 use Igniter\Flame\Database\Attach\Media;
+use Igniter\Flame\Exception\ApplicationException;
 use Igniter\Flame\Exception\FlashException;
+use Igniter\Flame\Support\MediaUploadValidator;
 use Igniter\Main\Classes\MediaItem;
 use Igniter\Main\Classes\MediaLibrary;
 use Igniter\System\Models\Settings;
@@ -252,7 +254,7 @@ class MediaFinder extends BaseFormWidget
 
         $data = $this->validate(request()->input(), [
             'items' => ['required', 'array'],
-            'items.*.name' => ['required', 'string'],
+            'items.*.name' => ['required', 'string', 'max:255'],
             'items.*.path' => ['required', 'string'],
             'items.*.publicUrl' => ['required', 'string'],
             'items.*.fileType' => ['required', 'string'],
@@ -264,6 +266,21 @@ class MediaFinder extends BaseFormWidget
         }
 
         $manager = resolve(MediaLibrary::class);
+        $validator = resolve(MediaUploadValidator::class);
+        foreach ($data['items'] as $item) {
+            $name = (string)$item['name'];
+
+            try {
+                throw_if($validator->sanitizeBasename($name) !== $name, new ApplicationException(
+                    lang('igniter::main.media_manager.alert_invalid_path'),
+                ));
+
+                $validator->validateFilename($name, $manager->getAllowedExtensions());
+            } catch (ApplicationException $applicationException) {
+                throw new FlashException($applicationException->getMessage(), previous: $applicationException);
+            }
+        }
+
         foreach ($data['items'] as &$item) {
             $item['path'] = strip_tags((string)$item['path']);
 
