@@ -37,8 +37,10 @@ class FormTabs implements ArrayAccess, IteratorAggregate
     /** Specifies a CSS class to attach to the tab container. */
     public ?string $cssClass = null;
 
+    /** @var array<string, string> CSS classes to attach to individual tab panes, keyed by tab label. */
+    public array $paneCssClass = [];
+
     /**
-     * Constructor.
      * Specifies a tabs rendering section. Supported sections are:
      * - outside - stores a section of "tabless" fields.
      * - primary - tabs section for primary fields.
@@ -78,7 +80,19 @@ class FormTabs implements ArrayAccess, IteratorAggregate
             $this->cssClass = $config['cssClass'];
         }
 
+        if (array_key_exists('paneCssClass', $config)) {
+            $this->paneCssClass = (array)$config['paneCssClass'];
+        }
+
         return $config;
+    }
+
+    /**
+     * Returns the CSS class to attach to the pane of the given tab, if any.
+     */
+    public function getPaneCssClass(string $tab): ?string
+    {
+        return $this->paneCssClass[$tab] ?? null;
     }
 
     /**
