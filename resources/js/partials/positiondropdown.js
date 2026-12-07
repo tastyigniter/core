@@ -1,98 +1,103 @@
-+function ($) {
-    'use strict';
+/*
+ * Repositions Choices.js and Bootstrap dropdowns rendered inside .table-responsive
+ * containers so they are not clipped by the scroll container.
+ */
+import {off, on, one} from '../core/events'
 
-    // position choices dropdown
-    $(document).on('showDropdown', '.choices', (e) =>
-        positionDropdown(e.target, '.choices', '.choices__list--dropdown', 'hideDropdown'));
+// position choices dropdown
+on(document, 'showDropdown', '.choices', (e) =>
+    positionDropdown(e.target, '.choices', '.choices__list--dropdown', 'hideDropdown'))
 
-    // position bootstrap dropdown
-    $(document).on('show.bs.dropdown', '.dropdown', (e) =>
-        positionDropdown(e.target, '.dropdown', '.dropdown-menu', 'hidden.bs.dropdown'));
+// position bootstrap dropdown
+on(document, 'show.bs.dropdown', '.dropdown', (e) =>
+    positionDropdown(e.target, '.dropdown', '.dropdown-menu', 'hidden.bs.dropdown'))
 
-    const positionDropdown = (eventTarget, dropdownClass, menuClass, onHideEventName) => {
-        // update dropdown position only if parent has table-responsive class
-        if (!$(eventTarget).closest('.table-responsive').length) {
-            return;
-        }
-        const $dropdown = $(eventTarget).closest(dropdownClass),
-            $dropdownMenu = $dropdown.find(menuClass),
-            $scrollContainer = getScrollContainer($dropdown);
-
-        cleanUpDropdownState($dropdownMenu, $scrollContainer, dropdownClass);
-
-        // Delay the position update until old dropdowns are hidden
-        const timeoutId = setTimeout(() => {
-            updatePosition($dropdown, $dropdownMenu);
-            // Update the position of the dropdown menu when the scroll container is scrolled
-            $scrollContainer.on('scroll'+dropdownClass, () => updatePosition($dropdown, $dropdownMenu));
-
-            // Update the position of the dropdown menu when the window is resized
-            $(window).on('resize'+dropdownClass, () => updatePosition($dropdown, $dropdownMenu));
-        }, 0);
-
-        // Clean up the dropdown state when the dropdown is hidden
-        $dropdown.on(onHideEventName, () => {
-            clearTimeout(timeoutId);
-            cleanUpDropdownState($dropdownMenu, $scrollContainer, dropdownClass);
-        });
+const positionDropdown = (eventTarget, dropdownClass, menuClass, onHideEventName) => {
+    // update dropdown position only if parent has table-responsive class
+    if (!eventTarget.closest('.table-responsive')) {
+        return
     }
 
-    const updatePosition = ($dropdown, $dropdownMenu) => {
-        // Check if elements still exist in DOM before updating position
-        if (!$dropdown.length || !$dropdownMenu.length) {
-            return;
-        }
+    const dropdown = eventTarget.closest(dropdownClass),
+        dropdownMenu = dropdown ? dropdown.querySelector(menuClass) : null,
+        scrollContainer = getScrollContainer(dropdown),
+        namespace = 'positiondropdown'+dropdownClass
 
-        // Calculate the position of the dropdown menu and set its styles
-        const left = $dropdown.offset().left,
-            menuInputWidth = $dropdown.outerWidth(),
-            viewportHeight = $(window).height(),
-            menuHeight = $dropdownMenu.outerHeight(),
-            dropdownHeight = $dropdown.outerHeight();
+    cleanUpDropdownState(dropdownMenu, scrollContainer, namespace)
 
-        let top = $dropdown.offset().top+$dropdown.outerHeight();
+    // Delay the position update until old dropdowns are hidden
+    const timeoutId = setTimeout(() => {
+        updatePosition(dropdown, dropdownMenu)
+        // Update the position of the dropdown menu when the scroll container is scrolled
+        on(scrollContainer, 'scroll.'+namespace, () => updatePosition(dropdown, dropdownMenu))
 
-        // If there's not enough space below, position menu above the dropdown
-        const spaceBelow = viewportHeight-top;
+        // Update the position of the dropdown menu when the window is resized
+        on(window, 'resize.'+namespace, () => updatePosition(dropdown, dropdownMenu))
+    }, 0)
 
-        if (spaceBelow < menuHeight) {
-            top -= menuHeight+dropdownHeight;
-        }
+    // Clean up the dropdown state when the dropdown is hidden
+    one(dropdown, onHideEventName, () => {
+        clearTimeout(timeoutId)
+        cleanUpDropdownState(dropdownMenu, scrollContainer, namespace)
+    })
+}
 
-        $dropdownMenu.css({
-            position: 'fixed',
-            inset: '0 auto auto 0',
-            transform: `translate(${left}px, ${top}px)`,
-            display: 'block',
-            maxWidth: menuInputWidth+'px',
-        });
+const updatePosition = (dropdown, dropdownMenu) => {
+    // Check if elements still exist in DOM before updating position
+    if (!dropdown || !dropdownMenu || !dropdown.isConnected) {
+        return
     }
 
-    // Get the scroll container for the dropdown element
-    const getScrollContainer = ($element) => {
-        let $parent = $element.parent();
-        const skipSelectors = ['.table-responsive'];
-        while ($parent.length) {
-            if ($parent.is('body') || $parent.is('html')) {
-                return $(window);
-            }
-            if ($parent.is(skipSelectors.join(','))) {
-                $parent = $parent.parent();
-                continue;
-            }
-            const overflowY = $parent.css('overflowY');
-            const isScrollable = /(auto|scroll|overlay)/.test(overflowY);
-            if (isScrollable && $parent[0].scrollHeight > $parent[0].clientHeight) {
-                return $parent;
-            }
-            $parent = $parent.parent();
-        }
-        return $(window);
+    // Calculate the position of the dropdown menu and set its styles
+    const rect = dropdown.getBoundingClientRect(),
+        left = rect.left+window.scrollX,
+        menuInputWidth = rect.width,
+        viewportHeight = window.innerHeight,
+        menuHeight = dropdownMenu.offsetHeight,
+        dropdownHeight = rect.height
+
+    let top = rect.top+window.scrollY+dropdownHeight
+
+    // If there's not enough space below, position menu above the dropdown
+    const spaceBelow = viewportHeight-top
+
+    if (spaceBelow < menuHeight) {
+        top -= menuHeight+dropdownHeight
     }
 
-    const cleanUpDropdownState = ($dropdownMenu, $scrollContainer, dropdownClass) => {
-        $dropdownMenu.removeAttr('style');
-        $scrollContainer.off('scroll'+dropdownClass);
-        $(window).off('resize'+dropdownClass);
+    Object.assign(dropdownMenu.style, {
+        position: 'fixed',
+        inset: '0 auto auto 0',
+        transform: `translate(${left}px, ${top}px)`,
+        display: 'block',
+        maxWidth: menuInputWidth+'px',
+    })
+}
+
+// Get the scroll container for the dropdown element
+const getScrollContainer = (element) => {
+    let parent = element ? element.parentElement : null
+    const skipSelectors = ['.table-responsive']
+    while (parent) {
+        if (parent === document.body || parent === document.documentElement) {
+            return window
+        }
+        if (parent.matches(skipSelectors.join(','))) {
+            parent = parent.parentElement
+            continue
+        }
+        const overflowY = getComputedStyle(parent).overflowY
+        const isScrollable = /(auto|scroll|overlay)/.test(overflowY)
+        if (isScrollable && parent.scrollHeight > parent.clientHeight) {
+            return parent
+        }
+        parent = parent.parentElement
     }
-}(window.jQuery)
+    return window
+}
+
+const cleanUpDropdownState = (dropdownMenu, scrollContainer, namespace) => {
+    if (dropdownMenu) dropdownMenu.removeAttribute('style')
+    off(scrollContainer, '.'+namespace)
+    off(window, '.'+namespace)
+}

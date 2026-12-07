@@ -1,63 +1,29 @@
-+function ($) {
-    "use strict";
+/*
+ * Toggler: makes [data-toggle="disabled"] inputs read-only until clicked.
+ */
+import ti from '../core'
 
-    // TOGGLE CLASS DEFINITION
-    // ============================
-
-    var Toggler = function (element, options) {
+class Toggler {
+    constructor(element, options) {
         this.options = options
-        this.$el = $(element)
+        this.el = element
 
-        this.$el.on('click', $.proxy(this.onClicked, this))
+        this.el.addEventListener('click', (event) => this.onClicked(event))
 
         if (this.options.disabled)
-            this.$el.attr('readonly', true)
+            this.el.setAttribute('readonly', 'readonly')
     }
 
-    Toggler.DEFAULTS = {
-        disabled: true
+    onClicked(event) {
+        if (event.target.hasAttribute('readonly'))
+            this.el.removeAttribute('readonly')
     }
+}
 
-    Toggler.prototype.onClicked = function (event) {
-        var $element = $(event.target)
+Toggler.DEFAULTS = {
+    disabled: true,
+}
 
-        if ($element.attr('readonly'))
-            this.$el.attr('readonly', false)
-    }
+ti.widget('toggler', Toggler, {selector: '[data-toggle="disabled"]'})
 
-    // TOGGLE PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.toggler
-
-    $.fn.toggler = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.toggler')
-            var options = $.extend({}, Toggler.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.toggler', (data = new Toggler(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.toggler.Constructor = Toggler
-
-    // TOGGLE NO CONFLICT
-    // =================
-
-    $.fn.toggler.noConflict = function () {
-        $.fn.toggler = old
-        return this
-    }
-
-    // TOGGLE DATA-API
-    // ===============
-    $(document).render(function () {
-        $('[data-toggle="disabled"]').toggler()
-    })
-
-}(window.jQuery);
+export default Toggler

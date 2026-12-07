@@ -1,23 +1,31 @@
-$(function () {
-    $('[data-control="ratings"]').on('click', function (event) {
-        var html,
-            $el = $(event.currentTarget),
-            table_row = $el.data('tableRow'),
-            confirmMessage = $el.data('confirmMessage')
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
+    "use strict";
 
-        html = '<tr id="table-row'+table_row+'">'
-        html += '	<td class="list-action text-center handle"><i class="fa fa-arrows-alt-v"></i></td>'
-        html += '	<td class="list-action handle"><a role="button" class="btn btn-outline-danger" onclick="confirm(\''+confirmMessage+'\') ? $(this).parent().parent().remove() : false;"><i class="fa fa-trash-alt"></i></a></td>'
-        html += '	<td><input type="text" name="ratings['+table_row+']" class="form-control" value="" /></td>'
-        html += '</tr>'
+    ti.ready(function () {
+        document.querySelectorAll('[data-control="ratings"]').forEach((button) => {
+            button.addEventListener('click', function (event) {
+                const el = event.currentTarget,
+                    tableRow = ti.utils.data(el, 'table-row'),
+                    confirmMessage = ti.utils.data(el, 'confirm-message')
 
-        $('#ratings-field tbody').append(html)
+                let html = '<tr id="table-row'+tableRow+'">'
+                html += '	<td class="list-action text-center handle"><i class="fa fa-arrows-alt-v"></i></td>'
+                html += '	<td class="list-action handle"><a role="button" class="btn btn-outline-danger" onclick="confirm(\''+confirmMessage+'\') ? this.parentNode.parentNode.remove() : false;"><i class="fa fa-trash-alt"></i></a></td>'
+                html += '	<td><input type="text" name="ratings['+tableRow+']" class="form-control" value="" /></td>'
+                html += '</tr>'
 
-        table_row++
-        $el.data('data-table-row', table_row)
+                document.querySelectorAll('#ratings-field tbody').forEach((tbody) => tbody.insertAdjacentHTML('beforeend', html))
+
+                el.dataset.tableRow = tableRow+1
+            })
+        })
+
+        const tbody = document.querySelector('#ratings-field tbody')
+        if (tbody) {
+            Sortable.create(tbody, {
+                handle: '.handle',
+            })
+        }
     })
-
-    Sortable.create($('#ratings-field tbody').get(0), {
-        handle: '.handle',
-    })
-})
+})();

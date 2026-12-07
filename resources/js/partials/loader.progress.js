@@ -6,128 +6,118 @@
  *
  * JavaScript API:
  *
- * $('#buttons').progressIndicator({ text: 'Saving...', opaque: true }) - display the indicator in a solid (opaque) state
- * $('#buttons').progressIndicator({ centered: true }) - display the indicator aligned in the center horizontally
- * $('#buttons').progressIndicator({ size: small }) - display the indicator in small size
- * $('#buttons').progressIndicator({ text: 'Saving...' }) - display the indicator in a transparent state
- * $('#buttons').progressIndicator('hide') - hide the indicator
+ * ti.progressIndicator(el, { text: 'Saving...', opaque: true }) - display the indicator in a solid (opaque) state
+ * ti.progressIndicator(el, { centered: true }) - display the indicator aligned in the center horizontally
+ * ti.progressIndicator(el, { size: 'small' }) - display the indicator in small size
+ * ti.progressIndicator(el, { text: 'Saving...' }) - display the indicator in a transparent state
+ * ti.progressIndicator(el, 'hide') - hide the indicator
  */
-+function ($) {
-    "use strict"
+import ti from '../core'
+import {on} from '../core/events'
+import {data as getData, toElements} from '../core/utils'
 
-    var ProgressIndicator = function (element, options) {
-        this.$el = $(element)
-
+class ProgressIndicator {
+    constructor(element, options) {
+        this.el = element
         this.options = options || {}
         this.counter = 0
         this.show()
     }
 
-    ProgressIndicator.prototype.hide = function () {
+    hide() {
         this.counter--
 
         if (this.counter <= 0) {
-            $('div.progress-indicator', this.$el).remove()
-            this.$el.removeClass('in-progress')
+            this.el.querySelectorAll(':scope div.progress-indicator').forEach((node) => node.remove())
+            this.el.classList.remove('in-progress')
         }
     }
 
-    ProgressIndicator.prototype.show = function (options) {
+    show(options) {
         if (options)
             this.options = options
 
         this.hide()
 
-        var indicator = $('<div class="progress-indicator"></div>')
-        indicator.append($('<span class="ti-loading spinner-border"></span>'))
-        indicator.append($('<div></div>').text(this.options.text))
+        const indicator = document.createElement('div')
+        indicator.className = 'progress-indicator'
+        const spinner = document.createElement('span')
+        spinner.className = 'ti-loading spinner-border'
+        const text = document.createElement('div')
+        text.textContent = this.options.text === undefined ? '' : this.options.text
+        indicator.append(spinner, text)
+
         if (this.options.opaque !== undefined) {
-            indicator.addClass('is-opaque')
+            indicator.classList.add('is-opaque')
         }
         if (this.options.centered !== undefined) {
-            indicator.addClass('indicator-center')
+            indicator.classList.add('indicator-center')
         }
         if (this.options.size === 'small') {
-            indicator.addClass('size-small')
+            indicator.classList.add('size-small')
         }
 
-        this.$el.prepend(indicator)
-        this.$el.addClass('in-progress')
+        this.el.prepend(indicator)
+        this.el.classList.add('in-progress')
 
         this.counter++
     }
 
-    ProgressIndicator.prototype.destroy = function () {
-        this.$el.removeData('ti.progressIndicator')
-        this.$el = null
+    destroy() {
+        ti.widget.forget(this.el, 'progressIndicator')
+        this.el = null
     }
+}
 
-    ProgressIndicator.DEFAULTS = {
-        text: ''
-    }
+ProgressIndicator.DEFAULTS = {
+    text: '',
+}
 
-    // PROGRESS INDICATOR PLUGIN DEFINITION
-    // ============================
+// Calling the jQuery plugin again with options on an existing instance calls show(options)
+ProgressIndicator.REINVOKE = 'show'
 
-    var old = $.fn.progressIndicator
+// PROGRESS INDICATOR PLUGIN DEFINITION
+// ============================
 
-    $.fn.progressIndicator = function (option) {
-        var args = arguments;
+ti.widget('progressIndicator', ProgressIndicator, {selector: null})
 
-        return this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.progressIndicator')
-            var options = $.extend({}, ProgressIndicator.DEFAULTS, typeof option == 'object' && option)
+ti.progressIndicator = function (target, option, ...args) {
+    toElements(target).forEach((el) => {
+        const instance = ti.widget.get(el, 'progressIndicator')
+        const options = Object.assign({}, ProgressIndicator.DEFAULTS, typeof option == 'object' && option)
 
-            if (!data) {
-                if (typeof option == 'string')
-                    return;
+        if (!instance) {
+            if (typeof option == 'string') return
+            ti.widget.getOrCreate(el, 'progressIndicator', options)
+        } else if (typeof option !== 'string') {
+            instance.show(options)
+        } else {
+            instance[option](...args)
+        }
+    })
+}
 
-                $this.data('ti.progressIndicator', new ProgressIndicator(this, options))
-            } else {
-                if (typeof option !== 'string')
-                    data.show(options);
-                else {
-                    var methodArgs = [];
-                    for (var i = 1; i < args.length; i++)
-                        methodArgs.push(args[i])
+// PROGRESS INDICATOR DATA-API
+// ==============
 
-                    data[option].apply(data, methodArgs)
-                }
-            }
-        })
-    }
+on(document, 'ti:ajaxPromise', '[data-progress-indicator]', function (event, el) {
+    const container = el.closest('.progress-indicator-container'),
+        progressText = getData(el, 'progress-indicator'),
+        options = {
+            opaque: getData(el, 'progress-indicator-opaque'),
+            centered: getData(el, 'progress-indicator-centered'),
+            size: getData(el, 'progress-indicator-size'),
+        }
 
-    $.fn.progressIndicator.Constructor = ProgressIndicator
+    if (progressText)
+        options.text = progressText
 
-    // PROGRESS INDICATOR NO CONFLICT
-    // =================
+    if (container) ti.progressIndicator(container, options)
+})
 
-    $.fn.progressIndicator.noConflict = function () {
-        $.fn.progressIndicator = old
-        return this
-    }
+on(document, 'ti:ajaxFail ti:ajaxDone', '[data-progress-indicator]', function (event, el) {
+    const container = el.closest('.progress-indicator-container')
+    if (container) ti.progressIndicator(container, 'hide')
+})
 
-    // PROGRESS INDICATOR DATA-API
-    // ==============
-
-    $(document)
-        .on('ajaxPromise', '[data-progress-indicator]', function () {
-            var
-                $indicatorContainer = $(this).closest('.progress-indicator-container'),
-                progressText = $(this).data('progress-indicator'),
-                options = {
-                    opaque: $(this).data('progress-indicator-opaque'),
-                    centered: $(this).data('progress-indicator-centered'),
-                    size: $(this).data('progress-indicator-size')
-                }
-
-            if (progressText)
-                options.text = progressText
-
-            $indicatorContainer.progressIndicator(options)
-        })
-        .on('ajaxFail ajaxDone', '[data-progress-indicator]', function () {
-            $(this).closest('.progress-indicator-container').progressIndicator('hide')
-        })
-}(window.jQuery);
+export default ProgressIndicator

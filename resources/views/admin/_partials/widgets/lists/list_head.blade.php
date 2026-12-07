@@ -10,7 +10,7 @@
             <div class="form-check">
                 <input
                     type="checkbox" id="{{ 'checkboxAll-'.$listId }}"
-                    class="form-check-input" onclick="$('input[name*=\'checked\']').prop('checked', this.checked)"/>
+                    class="form-check-input" onclick="document.querySelectorAll('input[name*=\'checked\']').forEach((el) => el.checked = this.checked)"/>
                 <label class="form-check-label" for="{{ 'checkboxAll-'.$listId }}">&nbsp;</label>
             </div>
         </th>

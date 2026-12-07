@@ -9,7 +9,7 @@
         ><i class="fa fa-trash-alt"></i></a>
         <a
             class="btn border pull-right"
-            onclick="$('.carte-body').slideToggle()"
+            onclick="ti.utils.toggle('.carte-body')"
         ><i class="fa fa-pencil"></i></a>
         <h6 class="mb-1">{{ $carteInfo['name'] }}</h6>
         <p class="lead mb-1">{{ $carteInfo['url'] }}</p>

@@ -8,7 +8,8 @@
  *
  * Vanilla JS.
  */
-(function () {
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
     'use strict'
 
     const clone = (value) => JSON.parse(JSON.stringify(value))
@@ -732,7 +733,7 @@
             })
             showThumbnail()
 
-            const mediaManager = window.$ && window.$.ti && window.$.ti.mediaManager
+            const mediaManager = window.ti && ti.mediaManager
             const choose = mediaManager && mediaManager.modal ? el('button', {
                 type: 'button',
                 className: 'btn btn-light border',
@@ -755,7 +756,7 @@
         }
 
         chooseMedia(onSelect) {
-            const mediaManager = window.$ && window.$.ti && window.$.ti.mediaManager
+            const mediaManager = window.ti && ti.mediaManager
             if (!mediaManager || !mediaManager.modal) {
                 this.notify(this.t('media_unavailable'), 'warning')
                 return
@@ -1285,8 +1286,8 @@
         }
 
         notify(message, type = 'info') {
-            if (window.$ && window.$.ti && typeof window.$.ti.flashMessage === 'function') {
-                window.$.ti.flashMessage({class: type, text: message, allowDismiss: true})
+            if (window.ti && typeof ti.flashMessage === 'function') {
+                ti.flashMessage({class: type, text: message, allowDismiss: true})
                 return
             }
 

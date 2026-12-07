@@ -59,28 +59,24 @@ mix.sass(`${src}/scss/static.scss`, `${dist}/css`)
 //  Build Admin JS
 //
 mix.js(`${src}/js/app.js`, `${dist}/js`);
+mix.js(`${src}/js/jquery-compat.js`, `${dist}/js`);
 
 mix.combine([
     'node_modules/animate.css/animate.compat.css',
     'node_modules/choices.js/public/assets/styles/choices.min.css',
-    'node_modules/bootstrap-table/dist/bootstrap-table.min.css',
     'node_modules/codemirror/lib/codemirror.css',
     'node_modules/codemirror/theme/material.css',
-    'node_modules/daterangepicker/daterangepicker.css',
+    'node_modules/flatpickr/dist/flatpickr.min.css',
     'node_modules/dropzone/dist/dropzone.css',
     'node_modules/easymde/dist/easymde.min.css',
     'node_modules/fullcalendar/main.min.css',
-    'node_modules/summernote/dist/summernote-bs5.min.css',
-    `${src}/js/vendor/timesheet/timesheet.css`,
+    'node_modules/jodit/es2021/jodit.min.css',
 ], `${dist}/css/vendor.css`)
 
 mix.combine([
-    'node_modules/bootstrap-table/dist/bootstrap-table.min.js',
     'node_modules/choices.js/public/assets/scripts/choices.min.js',
-    'node_modules/inputmask/dist/jquery.inputmask.min.js',
+    'node_modules/inputmask/dist/inputmask.min.js',
     'node_modules/mustache/mustache.min.js',
-    `${src}/js/vendor/selectonic/selectonic.min.js`,
-    `${src}/js/vendor/waterfall.min.js`,
     'node_modules/sortablejs/Sortable.js',
 ], `${dist}/js/vendor.js`)
 
@@ -90,9 +86,9 @@ mix.combine([
 ], `${dist}/js/vendor.chart.js`)
 
 mix.combine([
-    'node_modules/daterangepicker/daterangepicker.js',
+    'node_modules/flatpickr/dist/flatpickr.min.js',
+    `${src}/js/widgets/flatpickr.presets.js`,
     'node_modules/fullcalendar/main.min.js',
-    `${src}/js/vendor/timesheet/timesheet.js`,
 ], `${dist}/js/vendor.datetime.js`)
 
 mix.combine([
@@ -104,7 +100,7 @@ mix.combine([
     'node_modules/codemirror/mode/javascript/javascript.js',
     'node_modules/codemirror/mode/php/php.js',
     'node_modules/codemirror/mode/xml/xml.js',
-    'node_modules/summernote/dist/summernote-bs5.min.js',
+    'node_modules/jodit/es2021/jodit.min.js',
     'node_modules/easymde/dist/easymde.min.js',
 ], `${dist}/js/vendor.editor.js`)
 
@@ -117,12 +113,6 @@ if (!mix.inProduction()) return
 mix.copyDirectory(
     'node_modules/@fortawesome/fontawesome-free/webfonts',
     `${dist}/fonts/FontAwesome`
-).copyDirectory(
-    'node_modules/summernote/dist/font',
-    `${dist}/fonts/summernote`
-).copyDirectory(
-    'node_modules/summernote/dist/lang',
-    `${dist}/js/locales/summernote`
 ).copy(
     'node_modules/fullcalendar/locales-all.min.js',
     `${dist}/js/locales/fullcalendar/locales-all.min.js`

@@ -1,215 +1,188 @@
-+function ($) {
+/*
+ * Form widget
+ *
+ * Data attributes:
+ * - data-control="formwidget" - enables the plugin on an element
+ * - data-alias - widget alias used for handler names
+ * - data-refresh-data - extra data sent when refreshing dependant fields
+ *
+ * JavaScript API:
+ * ti.widget.get(el, 'formWidget')
+ */
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
     "use strict";
 
-    // FORM WIDGET CLASS DEFINITION
-    // ============================
+    const {data: getData, extend, isVisible, stringToObj} = ti.utils
 
-    var FormWidget = function (element, options) {
-        this.$el = $(element)
-        this.$formTabs = this.$el.find('[data-control="form-tabs"]')
-        this.options = options || {}
-        this.fieldElementCache = null
+    class FormWidget {
+        constructor(element, options) {
+            this.el = element
+            this.formTabs = this.el.querySelectorAll('[data-control="form-tabs"]')
+            this.options = options || {}
+            this.fieldElementCache = null
+            this.dependantHandlers = []
 
-        this.dependantUpdateInterval = 300
-        this.dependantUpdateTimers = {}
+            this.dependantUpdateInterval = 300
+            this.dependantUpdateTimers = {}
 
-        this.init()
-    }
-
-    FormWidget.prototype.init = function () {
-
-        this.$form = this.$el.closest('form')
-
-        this.registerHandlers()
-        this.bindDependants()
-
-        this.$el.find('[data-control="inputmask"]').inputmask();
-
-        this.$el.one('dispose-control', $.proxy(this.dispose, this))
-    }
-
-    FormWidget.prototype.registerHandlers = function () {
-        this.$formTabs.on('show.bs.tab', 'a[data-bs-toggle="tab"]', $.proxy(this.onTabShown, this))
-        this.$el.on('click', '[data-field-checkboxlist-all], [data-field-checkboxlist-none]', $.proxy(this.onCheckboxListToggle, this))
-    };
-
-    FormWidget.prototype.onCheckboxListToggle = function (event) {
-        event.preventDefault()
-
-        var $link = $(event.currentTarget),
-            checked = $link.is('[data-field-checkboxlist-all]')
-
-        $link.closest('.field-checkboxlist')
-            .find('input[type="checkbox"]:not(:disabled)')
-            .prop('checked', checked)
-            .trigger('change')
-    }
-
-    FormWidget.prototype.dispose = function () {
-        this.unbindDependants()
-
-        this.$el.off('dispose-control', $.proxy(this.dispose, this))
-        this.$el.removeData('ti.formWidget')
-
-        this.$el = null
-        this.$form = null
-        this.options = null
-        this.fieldElementCache = null
-    }
-
-    FormWidget.prototype.getFieldElements = function () {
-        if (this.fieldElementCache !== null) {
-            return this.fieldElementCache
+            this.init()
         }
 
-        var $form = this.$el,
-            $nestedFields = $form.find('[data-control="formwidget"] [data-field-name]')
+        init() {
+            this.form = this.el.closest('form')
 
-        return this.fieldElementCache = $form.find('[data-field-name]').not($nestedFields)
-    }
+            this.registerHandlers()
+            this.bindDependants()
 
-    FormWidget.prototype.bindDependants = function () {
-        var self = this,
-            $fieldMap = this.getDependants()
+            this.el.querySelectorAll('[data-control="inputmask"]').forEach((input) => Inputmask().mask(input))
 
-        $.each($fieldMap, function (fieldName, toRefresh) {
-            $(document).on('change.ti.formWidget', '[data-field-name="' + fieldName + '"]',
-                $.proxy(self.onRefreshDependants, self, fieldName, toRefresh))
-        })
-    }
-
-    FormWidget.prototype.unbindDependants = function () {
-        var $fieldMap = this.getDependants()
-
-        $.each($fieldMap, function (fieldName) {
-            $(document).off('change.ti.formWidget', '[data-field-name="' + fieldName + '"]')
-        })
-    }
-
-    FormWidget.prototype.getDependants = function () {
-        if (!$('[data-field-depends]', this.$el).length) {
-            return;
+            this.onDispose = () => this.dispose()
+            this.el.addEventListener('ti:control.dispose', this.onDispose, {once: true})
         }
 
-        var $fieldMap = {},
-            $fieldElements = this.getFieldElements()
-
-        $fieldElements.filter('[data-field-depends]').each(function () {
-            var name = $(this).data('field-name'),
-                depends = $(this).data('field-depends')
-
-            $.each(depends, function (index, depend) {
-                if (!$fieldMap[depend]) {
-                    $fieldMap[depend] = {fields: []}
-                }
-
-                $fieldMap[depend].fields.push(name)
+        registerHandlers() {
+            this.formTabs.forEach((tabs) => {
+                ti.on(tabs, 'show.bs.tab', 'a[data-bs-toggle="tab"]', (event) => this.onTabShown(event))
             })
-        })
-
-        return $fieldMap
-    }
-
-    // EVENT HANDLERS
-    // ============================
-
-    FormWidget.prototype.onTabShown = function (event) {
-        // Forms shown in a modal do not remember their tab, so switching tabs sends nothing.
-        if (this.options.storeActiveTab === false) {
-            return
+            ti.on(this.el, 'click', '[data-field-checkboxlist-all], [data-field-checkboxlist-none]', (event, link) => this.onCheckboxListToggle(event, link))
         }
 
-        var selectedTab = $(event.target).attr('href')
+        onCheckboxListToggle(event, link) {
+            event.preventDefault()
 
-        this.$form.request(this.options.alias + '::onActiveTab', {
-            data: {tab: selectedTab}
-        })
-    }
+            const checked = link.matches('[data-field-checkboxlist-all]'),
+                list = link.closest('.field-checkboxlist')
 
-    FormWidget.prototype.onRefreshDependants = function (fieldName, toRefresh) {
-        var self = this,
-            $formEl = this.$form,
-            $fieldElements = this.getFieldElements()
+            if (!list) return
 
-        if (this.dependantUpdateTimers[fieldName] !== undefined) {
-            window.clearTimeout(this.dependantUpdateTimers[fieldName])
+            list.querySelectorAll('input[type="checkbox"]:not(:disabled)').forEach((checkbox) => {
+                checkbox.checked = checked
+                checkbox.dispatchEvent(new Event('change', {bubbles: true}))
+            })
         }
 
-        this.dependantUpdateTimers[fieldName] = window.setTimeout(function () {
-            var refreshData = $.extend({},
-                toRefresh,
-                paramToObj('data-refresh-data', self.options.refreshData)
-            )
+        dispose() {
+            this.unbindDependants()
 
-            $formEl.request(self.options.alias + '::onRefresh', {
-                data: refreshData
-            }).done(function () {
-                $.each(toRefresh.fields, function (key, field) {
-                    $('[data-field-name="' + field + '"]').trigger('change').progressIndicator('hide')
+            this.el.removeEventListener('ti:control.dispose', this.onDispose)
+            ti.widget.forget(this.el, 'formWidget')
+
+            this.el = null
+            this.form = null
+            this.options = null
+            this.fieldElementCache = null
+        }
+
+        getFieldElements() {
+            if (this.fieldElementCache !== null) {
+                return this.fieldElementCache
+            }
+
+            const nestedFields = Array.from(this.el.querySelectorAll('[data-control="formwidget"] [data-field-name]'))
+
+            return this.fieldElementCache = Array.from(this.el.querySelectorAll('[data-field-name]'))
+                .filter((field) => nestedFields.indexOf(field) === -1)
+        }
+
+        bindDependants() {
+            const fieldMap = this.getDependants()
+            if (!fieldMap) return
+
+            Object.keys(fieldMap).forEach((fieldName) => {
+                const selector = '[data-field-name="'+fieldName+'"]'
+                const handler = () => this.onRefreshDependants(fieldName, fieldMap[fieldName])
+                ti.on(document, 'change', selector, handler)
+                this.dependantHandlers.push([selector, handler])
+            })
+        }
+
+        unbindDependants() {
+            this.dependantHandlers.forEach(([selector, handler]) => ti.off(document, 'change', selector, handler))
+            this.dependantHandlers = []
+        }
+
+        getDependants() {
+            if (!this.el.querySelector('[data-field-depends]')) {
+                return
+            }
+
+            const fieldMap = {}
+
+            this.getFieldElements().filter((field) => field.matches('[data-field-depends]')).forEach((field) => {
+                const name = getData(field, 'field-name'),
+                    depends = getData(field, 'field-depends') || []
+
+                depends.forEach((depend) => {
+                    if (!fieldMap[depend]) {
+                        fieldMap[depend] = {fields: []}
+                    }
+
+                    fieldMap[depend].fields.push(name)
                 })
             })
-        }, this.dependantUpdateInterval)
 
-        $.each(toRefresh.fields, function (index, field) {
-            $fieldElements.filter('[data-field-name="' + field + '"]:visible')
-                .addClass('progress-indicator-container size-form-field')
-                .progressIndicator()
-        })
+            return fieldMap
+        }
+
+        // EVENT HANDLERS
+        // ============================
+
+        onTabShown(event) {
+            // Forms shown in a modal do not remember their tab, so switching tabs sends nothing.
+            if (this.options.storeActiveTab === false) {
+                return
+            }
+
+            const selectedTab = event.target.getAttribute('href')
+
+            ti.request(this.form || this.el, this.options.alias+'::onActiveTab', {
+                data: {tab: selectedTab},
+            }).catch(() => {})
+        }
+
+        onRefreshDependants(fieldName, toRefresh) {
+            const formEl = this.form || this.el,
+                fieldElements = this.getFieldElements()
+
+            if (this.dependantUpdateTimers[fieldName] !== undefined) {
+                window.clearTimeout(this.dependantUpdateTimers[fieldName])
+            }
+
+            this.dependantUpdateTimers[fieldName] = window.setTimeout(() => {
+                const refreshData = extend({},
+                    toRefresh,
+                    stringToObj('data-refresh-data', this.options.refreshData),
+                )
+
+                ti.request(formEl, this.options.alias+'::onRefresh', {
+                    data: refreshData,
+                }).then(() => {
+                    toRefresh.fields.forEach((field) => {
+                        document.querySelectorAll('[data-field-name="'+field+'"]').forEach((el) => {
+                            el.dispatchEvent(new Event('change', {bubbles: true}))
+                            ti.progressIndicator(el, 'hide')
+                        })
+                    })
+                }).catch(() => {})
+            }, this.dependantUpdateInterval)
+
+            toRefresh.fields.forEach((field) => {
+                fieldElements
+                    .filter((el) => el.matches('[data-field-name="'+field+'"]') && isVisible(el))
+                    .forEach((el) => {
+                        el.classList.add('progress-indicator-container', 'size-form-field')
+                        ti.progressIndicator(el)
+                    })
+            })
+        }
     }
 
     FormWidget.DEFAULTS = {
         alias: null,
         storeActiveTab: true,
-        refreshData: {}
+        refreshData: {},
     }
 
-    // FORM WIDGET PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.formWidget
-
-    $.fn.formWidget = function (option) {
-        var args = arguments,
-            result
-
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.formWidget')
-            var options = $.extend({}, FormWidget.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.formWidget', (data = new FormWidget(this, options)))
-            if (typeof option == 'string') result = data[option].call($this)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.formWidget.Constructor = FormWidget
-
-    // FORM WIDGET NO CONFLICT
-    // ============================
-
-    $.fn.formWidget.noConflict = function () {
-        $.fn.formWidget = old
-        return this
-    }
-
-    // FORM WIDGET DATA-API
-    // ============================
-
-    function paramToObj(name, value) {
-        if (value === undefined) value = ''
-        if (typeof value == 'object') return value
-
-        try {
-            return JSON.parse(JSON.stringify(eval("({" + value + "})")))
-        } catch (e) {
-            throw new Error('Error parsing the ' + name + ' attribute value. ' + e)
-        }
-    }
-
-    $(document).render(function () {
-        $('[data-control="formwidget"]').formWidget();
-    })
-
-}(window.jQuery);
+    ti.widget('formWidget', FormWidget, {selector: '[data-control="formwidget"]'})
+})();

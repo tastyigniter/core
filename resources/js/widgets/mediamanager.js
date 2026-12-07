@@ -1,730 +1,776 @@
 /*
  * Media manager control class
+ *
+ * Data attributes:
+ * - data-control="media-manager" - enables the plugin on a div
+ *
+ * Events:
+ * - ti:mediamanager.insert - dispatched on the element when items are chosen
  */
-+function ($) {
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
     "use strict";
 
-    if ($.ti === undefined) $.ti = {}
+    const {data: getData} = ti.utils
 
-    if ($.ti.mediaManager === undefined)
-        $.ti.mediaManager = {}
+    if (ti.mediaManager === undefined)
+        ti.mediaManager = {}
 
-    var MediaManager = function (element, options) {
-        this.$el = $(element)
-        this.$form = this.$el.closest('form')
+    /*
+     * Item selection for the media list (replaces the selectonic jQuery plugin).
+     * Click selects, Ctrl/Cmd+click toggles and Shift+click selects a range (multi mode),
+     * arrow keys move the focus/selection.
+     */
+    class MediaSelection {
+        constructor(list, options) {
+            this.list = list
+            this.options = options
+            this.focusIndex = -1
+            this.anchorIndex = -1
 
-        this.options = options
+            this.list.classList.add(options.listClass)
+            if (!this.list.hasAttribute('tabindex')) this.list.setAttribute('tabindex', '0')
 
-        this.$mediaListElement = null
-        this.dialogElement = null
-        this.dropzone = null
-
-        this.init()
-    }
-
-    MediaManager.prototype.constructor = MediaManager
-
-    MediaManager.prototype.dispose = function () {
-        this.unregisterHandlers()
-        this.clearSelectTimer()
-        this.destroySelectonic()
-        this.clearSearchTrackInputTimer()
-        this.destroyUploader()
-
-        this.$el = null
-        this.$form = null
-        this.$mediaListElement = null
-        this.navigationAjax = null
-        this.$folderTreeElement = null;
-    }
-
-    MediaManager.prototype.init = function () {
-        this.$mediaListElement = this.$el.find('[data-control="media-list"]')
-
-        this.registerHandlers()
-
-        this.initScroll()
-        this.initUploader()
-        this.initSelectonic()
-        this.initFolderTree()
-    }
-
-    MediaManager.prototype.registerHandlers = function () {
-        this.$el.on('dblclick', '[data-control="media-list"]', $.proxy(this.onChoose, this))
-        this.$el.on('click', '[data-control="media-choose"]', $.proxy(this.onChoose, this))
-        this.$el.on('click', '[data-media-control]', $.proxy(this.onControlClick, this))
-
-        this.$el.on('click', '[data-media-sort]', $.proxy(this.onSortingChanged, this))
-        this.$el.on('click', '[data-media-filter]', $.proxy(this.onFilterChanged, this))
-        this.$el.on('keyup', '[data-media-control="search"]', $.proxy(this.onSearchChanged, this))
-        this.$el.on('click', '[data-media-breadcrumb]', $.proxy(this.onBreadcrumbClick, this))
-
-        $(window).bind("load resize", $.proxy(this.initScroll, this));
-    }
-
-    MediaManager.prototype.unregisterHandlers = function () {
-
-    }
-
-    MediaManager.prototype.initScroll = function () {
-        if (!this.$el)
-            return;
-
-        $('.media-list-container', this.$mediaListElement)
-            .css('height', '67vh')
-            .css('overflow-y', 'scroll')
-    }
-
-    //
-    // Selecting
-
-    MediaManager.prototype.clearSelectTimer = function () {
-        if (this.selectTimer === null)
-            return
-
-        clearTimeout(this.selectTimer)
-        this.selectTimer = null
-    }
-
-    MediaManager.prototype.initSelectonic = function () {
-        var self = this
-
-        if (!this.$mediaListElement)
-            return
-
-        var selectonicOptions = {
-            multi: self.options.selectMode == 'multi',
-            listClass: 'selectable',
-            selectedClass: 'selected',
-            focusClass: 'focused',
-            disabledClass: 'disabled',
-            keyboard: true,
-            select: function (event, ui) {
-                self.toggleSelection(event, ui)
-            },
-            unselect: function (event, ui) {
-                self.toggleSelection(event, ui)
-            },
-            unselectAll: function (event, ui) {
-                self.toggleSelection(event, ui)
-            },
-            stop: function (event, ui) {
-                if (ui.target)
-                    self.updateStatusBar()
-            },
+            this.onClick = (event) => this.handleClick(event)
+            this.onKeyDown = (event) => this.handleKeyDown(event)
+            this.list.addEventListener('click', this.onClick)
+            if (options.keyboard) this.list.addEventListener('keydown', this.onKeyDown)
         }
 
-        this.$mediaListElement.find('.media-list').selectonic(selectonicOptions)
-    }
-
-    MediaManager.prototype.scrollToTop = function () {
-        this.$mediaListElement.animate({scrollTop: 0}, "fast");
-    }
-
-    MediaManager.prototype.selectMarkedItem = function () {
-        if (!this.$mediaListElement)
-            return;
-
-        this.selectItem('[data-media-item-marked]')
-    }
-
-    MediaManager.prototype.selectFirstItem = function () {
-        if (!this.$mediaListElement)
-            return;
-
-        this.selectItem('[data-media-item]:eq(0)')
-    }
-
-    MediaManager.prototype.selectItem = function (selector) {
-        var $mediaList = $('.media-list', this.$mediaListElement),
-            $itemElement = $(selector, $mediaList).closest('.media-item'),
-            indexPosition = $mediaList.children().index($itemElement)
-
-        if (!$itemElement.length || indexPosition < 0)
-            return;
-
-        $mediaList.selectonic('unselect')
-            .selectonic('select', indexPosition)
-            .selectonic('focus', indexPosition)
-
-        var currentScroll = $itemElement.scrollTop()
-        $mediaList.animate({
-            scrollTop: currentScroll+$itemElement.position().top-30
-        }, 0)
-    }
-
-    MediaManager.prototype.getSelectedItems = function () {
-        return this.$mediaListElement.find('.media-list').selectonic('getSelected')
-    }
-
-    MediaManager.prototype.toggleSelection = function (event, selection) {
-        if (!selection.items)
-            return;
-
-        var items = this.getSelectedItems()
-
-        if (this.isPreviewSidebarVisible()) {
-            this.selectTimer = setTimeout($.proxy(this.updateSidebar(items)), 100)
-        }
-    }
-
-    MediaManager.prototype.cancelSelection = function () {
-        if (!this.$mediaListElement)
-            return
-
-        this.$mediaListElement.find('.media-list').selectonic('unselect')
-    }
-
-    MediaManager.prototype.destroySelectonic = function () {
-        if (!this.$mediaListElement)
-            return
-
-        this.$mediaListElement.find('.media-list').selectonic('destroy')
-    }
-
-    //
-    // Navigation
-
-    MediaManager.prototype.goToFolder = function (path, resetSearch) {
-        var data = {
-            path: path,
-            resetSearch: resetSearch !== undefined ? 1 : 0
+        items() {
+            return Array.from(this.list.children).filter((el) => !el.classList.contains(this.options.disabledClass))
         }
 
-        this.execNavigationRequest('onGoToFolder', data)
-    }
-
-    MediaManager.prototype.afterNavigate = function () {
-        this.initScroll()
-        this.initUploader()
-        this.initSelectonic()
-        this.initFolderTree()
-        this.selectFirstItem()
-        this.scrollToTop()
-    }
-
-    MediaManager.prototype.refresh = function () {
-        var data = {
-            path: this.$el.find('[data-media-type="current-folder"]').val()
+        getSelected() {
+            return Array.from(this.list.children).filter((el) => el.classList.contains(this.options.selectedClass))
         }
 
-        this.execNavigationRequest('onGoToFolder', data)
-    }
+        notify(type, event, items) {
+            if (this.options[type]) this.options[type](event, {items, target: event ? event.target : null})
+        }
 
-    MediaManager.prototype.execNavigationRequest = function (handler, data, element) {
-        if (element === undefined)
-            element = this.$form
+        unselect(event) {
+            const selected = this.getSelected()
+            selected.forEach((el) => el.classList.remove(this.options.selectedClass))
+            if (selected.length) this.notify('unselectAll', event, selected)
+        }
 
-        if (this.navigationAjax !== null) {
-            try {
-                this.navigationAjax.abort()
-            } catch (e) {
+        select(index, event) {
+            const item = this.items()[index]
+            if (!item) return
+            if (!this.options.multi) this.unselect(event)
+            item.classList.add(this.options.selectedClass)
+            this.anchorIndex = index
+            this.notify('select', event, [item])
+        }
+
+        toggle(index, event) {
+            const item = this.items()[index]
+            if (!item) return
+            if (item.classList.contains(this.options.selectedClass)) {
+                item.classList.remove(this.options.selectedClass)
+                this.notify('unselect', event, [item])
+            } else {
+                item.classList.add(this.options.selectedClass)
+                this.notify('select', event, [item])
             }
-            this.releaseNavigationAjax()
+            this.anchorIndex = index
         }
 
-        $.ti.loadingIndicator.show()
-        this.navigationAjax = element.request(this.options.alias+'::'+handler, {
-            data: data
-        }).always(function () {
-            $.ti.loadingIndicator.hide()
-        }).done($.proxy(this.afterNavigate, this))
-            .always($.proxy(this.releaseNavigationAjax, this))
-    }
+        selectRange(index, event) {
+            const items = this.items(),
+                from = Math.min(this.anchorIndex < 0 ? index : this.anchorIndex, index),
+                to = Math.max(this.anchorIndex < 0 ? index : this.anchorIndex, index)
 
-    MediaManager.prototype.releaseNavigationAjax = function () {
-        this.navigationAjax = null
-    }
-
-    //
-    // Sidebar
-
-    MediaManager.prototype.isPreviewSidebarVisible = function () {
-        return !this.$el.find('[data-media-preview-container]').hasClass('hide')
-    }
-
-    MediaManager.prototype.updateSidebar = function (items) {
-        var container = this.$el[0],
-            previewContainer = container.querySelector('[data-media-preview-container]'),
-            template, previewTemplate
-
-        // Single selection
-        if (items.length == 1) {
-            var item = items[0].querySelector('[data-media-item]'),
-                previewSelector = '[data-media-file-selection-template]',
-                itemFileType = item.getAttribute('data-media-item-file-type')
-
-            if (itemFileType === 'video')
-                previewSelector = '[data-media-video-selection-template]'
-
-            if (itemFileType === 'audio')
-                previewSelector = '[data-media-audio-selection-template]'
-
-            if (itemFileType === 'image')
-                previewSelector = '[data-media-image-selection-template]'
-
-            previewTemplate = container.querySelector(previewSelector).innerHTML
-                .replace('{fileType}', itemFileType)
-                .replace('{src}', item.getAttribute('data-media-item-url'))
-                .replace('{url}', item.getAttribute('data-media-item-url'))
-
-            template = container.querySelector('[data-media-single-selection-template]').innerHTML
-            previewContainer.innerHTML = template
-                .replace('{name}', item.getAttribute('data-media-item-name'))
-                .replace('{size}', item.getAttribute('data-media-item-size'))
-                .replace('{dimension}', item.getAttribute('data-media-item-dimension'))
-                .replace('{src}', item.getAttribute('data-media-item-url'))
-                .replace('{url}', item.getAttribute('data-media-item-url'))
-                .replace('{path}', item.getAttribute('data-media-item-path'))
-                .replace('{modified}', item.getAttribute('data-media-item-modified'))
-                .replace('<div data-media-preview-placeholder></div>', previewTemplate)
-        }
-        // No selection
-        else if (items.length == 0) {
-            template = container.querySelector('[data-media-no-selection-template]').innerHTML
-            previewContainer.innerHTML = template
-        }
-        // Multiple selection
-        else {
-            template = container.querySelector('[data-media-multi-selection-template]').innerHTML
-            previewContainer.innerHTML = template
-        }
-    }
-
-    MediaManager.prototype.updateStatusBar = function () {
-        if (!this.$mediaListElement)
-            return
-
-        var totalSelected = this.getSelectedItems().length;
-        $('[data-media-total-size]').html(totalSelected);
-    }
-
-    //
-    // Uploader
-
-    MediaManager.prototype.initUploader = function () {
-        var $uploader = $('[data-control="media-upload"]', this.$mediaListElement)
-        if (!$uploader.length || this.dropzone)
-            return
-
-        var dropzoneOptions = {
-            url: this.options.url,
-            headers: {},
-            paramName: 'file_data',
-            addRemoveLinks: true,
-            maxFilesize: this.options.maxUploadSize, // MB
-            clickable: '[data-media-control="upload"]',
-            dictInvalidFileType: this.options.extensionNotAllowed,
-            dictFileTooBig: 'The uploaded file exceeds the max size allowed.',
-            accept: $.proxy(this.checkUploadAllowedType, this),
+            this.unselect(event)
+            const range = items.slice(from, to+1)
+            range.forEach((el) => el.classList.add(this.options.selectedClass))
+            this.notify('select', event, range)
         }
 
-        if (this.options.uniqueId) {
-            dropzoneOptions.headers['X-CSRF-TOKEN'] = $('meta[name="csrf-token"]').attr('content')
-            dropzoneOptions.headers['X-IGNITER-FILEUPLOAD'] = this.options.uniqueId
+        focus(index) {
+            const items = this.items()
+            items.forEach((el) => el.classList.remove(this.options.focusClass))
+            if (items[index]) items[index].classList.add(this.options.focusClass)
+            this.focusIndex = index
         }
 
-        this.dropzone = $uploader.dropzone(dropzoneOptions)[0].dropzone
-        this.dropzone.on('addedfile', $.proxy(this.uploadFileAdded, this))
-        this.dropzone.on('error', $.proxy(this.uploadError, this))
-        this.dropzone.on('sending', $.proxy(this.uploadSending, this))
-        this.dropzone.on('queuecomplete', $.proxy(this.uploadQueueComplete, this))
-    }
+        handleClick(event) {
+            const items = this.items()
+            let item = event.target
+            while (item && item.parentElement !== this.list) item = item.parentElement
+            const index = item ? items.indexOf(item) : -1
 
-    MediaManager.prototype.showUploadZone = function () {
-        this.$el.find('[data-control="media-upload"]').slideDown();
-    }
-
-    MediaManager.prototype.hideUploadZone = function () {
-        this.$el.find('[data-control="media-upload"]').slideUp();
-    }
-
-    MediaManager.prototype.checkUploadAllowedType = function (file, done) {
-        var fileExt = file.name.split('.').pop().toLowerCase();
-
-        done($.inArray(fileExt, this.options.allowedExtensions) == -1 ? this.options.extensionNotAllowed : null);
-    }
-
-    MediaManager.prototype.destroyUploader = function () {
-        if (!this.dropzone)
-            return
-
-        this.dropzone.destroy()
-        this.dropzone = null
-    }
-
-    MediaManager.prototype.uploadFileAdded = function () {
-        this.showUploadZone()
-    }
-
-    MediaManager.prototype.uploadSending = function (file, xhr, formData) {
-        formData.append('path', this.$el.find('[data-media-type="current-folder"]').val())
-    }
-
-    MediaManager.prototype.uploadError = function (file, message, xhr) {
-        $.ti.flashMessage({class: 'danger', text: message});
-    }
-
-    MediaManager.prototype.uploadQueueComplete = function () {
-        var status = false;
-
-        $.each(this.dropzone.getAcceptedFiles(), function () {
-            if (this.status === 'success')
-                status = true
-        })
-
-        if (status) this.refresh()
-    }
-
-    //
-    // Dialog
-
-    MediaManager.prototype.showDialog = function (options) {
-        Swal.fire($.extend({}, MediaManager.DIALOG_DEFAULTS, options));
-    }
-
-    //
-    // Folder Tree
-
-    MediaManager.prototype.initFolderTree = function () {
-        this.$folderTreeElement = this.$el.find('[data-media-control="folder-tree"]')
-        this.$folderTreeElement.on('click', '[data-media-control="folder-tree-item"]', $.proxy(this.onTreeNodeSelected, this))
-    }
-
-    //
-    // File and folder operations
-
-    MediaManager.prototype.createFolder = function (event) {
-        this.showDialog({
-            input: 'text',
-            text: $(event.currentTarget).data('swal-title'),
-            preConfirm: $.proxy(this.onCreateFolderSubmit, this)
-        })
-    }
-
-    MediaManager.prototype.renameFolder = function (event) {
-        if (this.$el.find('[data-media-type="current-folder"]').val() === '/') {
-            $.ti.flashMessage({text: this.options.renameDisabled, class: 'warning'});
-            return;
-        }
-
-        this.showDialog({
-            input: 'text',
-            text: $(event.currentTarget).data('swal-title'),
-            preConfirm: $.proxy(this.onRenameFolderSubmit, this)
-        })
-    }
-
-    MediaManager.prototype.deleteFolder = function (event) {
-        if (this.$el.find('[data-media-type="current-folder"]').val() === '/') {
-            $.ti.flashMessage({text: this.options.deleteDisabled, class: 'warning'});
-            return;
-        }
-
-        this.showDialog({
-            text: $(event.currentTarget).data('swal-confirm'),
-            icon: 'warning',
-            customClass: {
-                confirmButton: "btn-danger",
-            },
-            preConfirm: $.proxy(this.onDeleteFolderSubmit, this)
-        })
-    }
-
-    MediaManager.prototype.renameItem = function (event) {
-        var items = this.getSelectedItems()
-        if (items.length > 1) {
-            $.ti.flashMessage({text: this.options.selectSingleImage, class: 'danger'});
-            return
-        }
-
-        this.showDialog({
-            input: 'text',
-            text: $(event.currentTarget).data('swal-title'),
-            preConfirm: $.proxy(this.onRenameFileSubmit, this)
-        })
-    }
-
-    MediaManager.prototype.moveItems = function (event) {
-        var items = this.getSelectedItems()
-        if (!items.length) {
-            $.ti.flashMessage({text: this.options.moveEmpty, class: 'danger'});
-            return
-        }
-
-        this.showDialog({
-            input: 'select',
-            inputOptions: JSON.parse(this.$folderTreeElement.find('.folder-tree')[0].getAttribute('data-folders')),
-            text: $(event.currentTarget).data('swal-title'),
-            preConfirm: $.proxy(this.onMoveFilesSubmit, this)
-        })
-    }
-
-    MediaManager.prototype.copyItems = function (event) {
-        var items = this.getSelectedItems()
-        if (!items.length) {
-            $.ti.flashMessage({text: this.options.copyEmpty, class: 'danger'});
-            return
-        }
-
-        this.showDialog({
-            input: 'select',
-            inputOptions: JSON.parse(this.$folderTreeElement.find('.folder-tree')[0].getAttribute('data-folders')),
-            text: $(event.currentTarget).data('swal-title'),
-            preConfirm: $.proxy(this.onCopyFilesSubmit, this)
-        })
-    }
-
-    MediaManager.prototype.deleteItems = function (event) {
-        var items = this.getSelectedItems()
-        if (!items.length) {
-            $.ti.flashMessage({text: this.options.deleteEmpty, class: 'danger'});
-            return
-        }
-
-        this.showDialog({
-            text: $(event.currentTarget).data('swal-confirm'),
-            icon: 'warning',
-            customClass: {
-                confirmButton: "btn-danger",
-            },
-            preConfirm: $.proxy(this.onDeleteFilesSubmit, this)
-        })
-    }
-
-    MediaManager.prototype.clearSearchTrackInputTimer = function () {
-        if (this.searchTrackInputTimer === null)
-            return
-
-        clearTimeout(this.searchTrackInputTimer)
-        this.searchTrackInputTimer = null
-    }
-
-    // EVENT HANDLERS
-    // ============================
-
-    MediaManager.prototype.onDialogApply = function () {
-        $(this).find('form').trigger('submit.dialog')
-    }
-
-    MediaManager.prototype.onBreadcrumbClick = function (event) {
-        var path = $(event.currentTarget).data('path')
-        if (path && path.length)
-            this.goToFolder(path)
-    }
-
-    MediaManager.prototype.onTreeNodeSelected = function (event) {
-        if ($(event.currentTarget).data('path').length)
-            this.goToFolder($(event.currentTarget).data('path'));
-    }
-
-    MediaManager.prototype.onChoose = function (event) {
-        this.$el.trigger('insert.media.ti.mediamanager')
-    }
-
-    MediaManager.prototype.onControlClick = function (event) {
-        var control = $(event.currentTarget).data('media-control')
-
-        switch (control) {
-            case 'refresh':
-                this.refresh()
-                break;
-            case 'cancel-selection':
-                this.cancelSelection()
-                break;
-            case 'close-uploader':
-                this.hideUploadZone()
-                break;
-            case 'new-folder':
-                this.createFolder(event)
-                break;
-            case 'rename-folder':
-                this.renameFolder(event)
-                break;
-            case 'delete-folder':
-                this.deleteFolder(event)
-                break;
-            case 'rename-item':
-                this.renameItem(event)
-                break;
-            case 'move-item':
-                this.moveItems(event)
-                break;
-            case 'copy-item':
-                this.copyItems(event)
-                break;
-            case 'delete-item':
-                this.deleteItems(event)
-                break;
-        }
-    }
-
-    MediaManager.prototype.onSortingChanged = function (event) {
-        var data = {
-            sortBy: $(event.target).data('mediaSort'),
-            path: this.$el.find('[data-media-type="current-folder"]').val()
-        }
-
-        this.execNavigationRequest('onSetSorting', data)
-    }
-
-    MediaManager.prototype.onFilterChanged = function (event) {
-        this.execNavigationRequest('onSetFilter', {
-            filterBy: $(event.target).data('mediaFilter')
-        })
-    }
-
-    MediaManager.prototype.onSearchChanged = function (event) {
-        var self = this,
-            data = {
-                search: event.currentTarget.value,
+            if (index < 0) {
+                this.unselect(event)
+            } else if (this.options.multi && event.shiftKey) {
+                this.selectRange(index, event)
+            } else if (this.options.multi && (event.ctrlKey || event.metaKey)) {
+                this.toggle(index, event)
+            } else {
+                this.unselect(event)
+                this.select(index, event)
             }
 
-        self.clearSearchTrackInputTimer()
-
-        self.searchTrackInputTimer = window.setTimeout(function () {
-            self.execNavigationRequest('onSearch', data)
-        }, 500)
-    }
-
-    MediaManager.prototype.onCreateFolderSubmit = function (name) {
-        var data = {
-            name: name,
-            path: this.$el.find('[data-media-type="current-folder"]').val()
+            if (index >= 0) this.focus(index)
+            this.notify('stop', event, this.getSelected())
         }
 
-        $.ti.loadingIndicator.show()
-        return this.$form.request(this.options.alias+'::onCreateFolder', {
-            data: data
-        }).always(function () {
-            $.ti.loadingIndicator.hide()
-        }).done($.proxy(this.afterNavigate, this))
-    }
+        handleKeyDown(event) {
+            const items = this.items()
+            if (!items.length) return
 
-    MediaManager.prototype.onRenameFolderSubmit = function (name) {
-        var data = {
-            name: name,
-            path: this.$el.find('[data-media-type="current-folder"]').val()
+            const keys = {ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1}
+            if (keys[event.key] === undefined) return
+
+            event.preventDefault()
+            const index = Math.min(items.length-1, Math.max(0, this.focusIndex+keys[event.key]))
+            if (this.options.multi && event.shiftKey) {
+                this.selectRange(index, event)
+            } else {
+                this.unselect(event)
+                this.select(index, event)
+            }
+            this.focus(index)
+            items[index].scrollIntoView({block: 'nearest'})
+            this.notify('stop', event, this.getSelected())
         }
 
-        $.ti.loadingIndicator.show()
-        return this.$form.request(this.options.alias+'::onRenameFolder', {
-            data: data
-        }).always(function () {
-            $.ti.loadingIndicator.hide()
-        }).done($.proxy(this.afterNavigate, this))
+        destroy() {
+            this.list.removeEventListener('click', this.onClick)
+            this.list.removeEventListener('keydown', this.onKeyDown)
+            this.list.classList.remove(this.options.listClass)
+        }
     }
 
-    MediaManager.prototype.onDeleteFolderSubmit = function (event) {
-        var data = {
-            path: this.$el.find('[data-media-type="current-folder"]').val()
+    class MediaManager {
+        constructor(element, options) {
+            this.el = element
+            this.form = this.el.closest('form')
+
+            this.options = options
+
+            this.mediaListElement = null
+            this.selection = null
+            this.dialogElement = null
+            this.dropzone = null
+            this.navigationAjax = null
+            this.selectTimer = null
+            this.searchTrackInputTimer = null
+
+            this.init()
         }
 
-        $.ti.loadingIndicator.show()
-        return this.$form.request(this.options.alias+'::onDeleteFolder', {
-            data: data
-        }).always(function () {
-            $.ti.loadingIndicator.hide()
-        }).done($.proxy(this.afterNavigate, this))
-    }
+        dispose() {
+            this.unregisterHandlers()
+            this.clearSelectTimer()
+            this.destroySelection()
+            this.clearSearchTrackInputTimer()
+            this.destroyUploader()
+            ti.widget.forget(this.el, 'mediaManager')
 
-    MediaManager.prototype.onRenameFileSubmit = function (name) {
-        var items = this.getSelectedItems(),
-            item = items[0].querySelector('[data-media-item]')
-
-        var data = {
-            file: item.getAttribute('data-media-item-name'),
-            name: name,
-            path: this.$el.find('[data-media-type="current-folder"]').val()
+            this.el = null
+            this.form = null
+            this.mediaListElement = null
+            this.navigationAjax = null
+            this.folderTreeElement = null
         }
 
-        $.ti.loadingIndicator.show()
-        return this.$form.request(this.options.alias+'::onRenameFile', {
-            data: data
-        }).always(function () {
-            $.ti.loadingIndicator.hide()
-        }).done($.proxy(this.afterNavigate, this))
-    }
+        init() {
+            this.mediaListElement = this.el.querySelector('[data-control="media-list"]')
 
-    MediaManager.prototype.onMoveFilesSubmit = function (selected) {
-        var items = this.getSelectedItems(),
-            files = []
+            this.registerHandlers()
 
-        for (var i = 0, len = items.length; i < len; i++) {
-            var item = items[i].querySelector('[data-media-item]')
-            files.push({
-                'path': item.getAttribute('data-media-item-name'),
-                'type': item.getAttribute('data-media-item-type')
+            this.initScroll()
+            this.initUploader()
+            this.initSelection()
+            this.initFolderTree()
+        }
+
+        registerHandlers() {
+            ti.on(this.el, 'dblclick', '[data-control="media-list"]', (event) => this.onChoose(event))
+            ti.on(this.el, 'click', '[data-control="media-choose"]', (event) => this.onChoose(event))
+            ti.on(this.el, 'click', '[data-media-control]', (event, target) => this.onControlClick(event, target))
+
+            ti.on(this.el, 'click', '[data-media-sort]', (event, target) => this.onSortingChanged(event, target))
+            ti.on(this.el, 'click', '[data-media-filter]', (event, target) => this.onFilterChanged(event, target))
+            ti.on(this.el, 'keyup', '[data-media-control="search"]', (event, target) => this.onSearchChanged(event, target))
+            ti.on(this.el, 'click', '[data-media-breadcrumb]', (event, target) => this.onBreadcrumbClick(event, target))
+
+            this.onWindowResize = () => this.initScroll()
+            window.addEventListener('load', this.onWindowResize)
+            window.addEventListener('resize', this.onWindowResize)
+        }
+
+        unregisterHandlers() {
+            window.removeEventListener('load', this.onWindowResize)
+            window.removeEventListener('resize', this.onWindowResize)
+        }
+
+        currentFolder() {
+            const input = this.el.querySelector('[data-media-type="current-folder"]')
+            return input ? input.value : undefined
+        }
+
+        initScroll() {
+            if (!this.el || !this.mediaListElement)
+                return
+
+            this.mediaListElement.querySelectorAll('.media-list-container').forEach((el) => {
+                el.style.height = '67vh'
+                el.style.overflowY = 'scroll'
             })
         }
 
-        var data = {
-            files: files,
-            destination: selected,
-            path: this.$el.find('[data-media-type="current-folder"]').val()
+        //
+        // Selecting
+
+        clearSelectTimer() {
+            if (this.selectTimer === null)
+                return
+
+            clearTimeout(this.selectTimer)
+            this.selectTimer = null
         }
 
-        $.ti.loadingIndicator.show()
-        return this.$form.request(this.options.alias+'::onMoveFiles', {
-            data: data
-        }).always(function () {
-            $.ti.loadingIndicator.hide()
-        }).done($.proxy(this.afterNavigate, this))
-    }
+        mediaList() {
+            return this.mediaListElement ? this.mediaListElement.querySelector('.media-list') : null
+        }
 
-    MediaManager.prototype.onCopyFilesSubmit = function (selected) {
-        var items = this.getSelectedItems(),
-            files = []
+        initSelection() {
+            const list = this.mediaList()
+            if (!list)
+                return
 
-        for (var i = 0, len = items.length; i < len; i++) {
-            var item = items[i].querySelector('[data-media-item]')
-            files.push({
-                'path': item.getAttribute('data-media-item-name'),
-                'type': item.getAttribute('data-media-item-type')
+            this.destroySelection()
+            this.selection = new MediaSelection(list, {
+                multi: this.options.selectMode == 'multi',
+                listClass: 'selectable',
+                selectedClass: 'selected',
+                focusClass: 'focused',
+                disabledClass: 'disabled',
+                keyboard: true,
+                select: (event, ui) => this.toggleSelection(event, ui),
+                unselect: (event, ui) => this.toggleSelection(event, ui),
+                unselectAll: (event, ui) => this.toggleSelection(event, ui),
+                stop: (event, ui) => {
+                    if (ui.target)
+                        this.updateStatusBar()
+                },
             })
         }
 
-        var data = {
-            files: files,
-            destination: selected,
-            path: this.$el.find('[data-media-type="current-folder"]').val()
+        scrollToTop() {
+            if (this.mediaListElement) this.mediaListElement.scrollTo({top: 0, behavior: 'smooth'})
         }
 
-        $.ti.loadingIndicator.show()
-        return this.$form.request(this.options.alias+'::onCopyFiles', {
-            data: data
-        }).always(function () {
-            $.ti.loadingIndicator.hide()
-        }).done($.proxy(this.afterNavigate, this))
-    }
+        selectMarkedItem() {
+            if (!this.mediaListElement)
+                return
 
-    MediaManager.prototype.onDeleteFilesSubmit = function (event) {
-        var items = this.getSelectedItems(),
-            files = []
+            this.selectItem('[data-media-item-marked]')
+        }
 
-        for (var i = 0, len = items.length; i < len; i++) {
-            var item = items[i].querySelector('[data-media-item]')
-            files.push({
-                'path': item.getAttribute('data-media-item-name'),
-                'type': item.getAttribute('data-media-item-type')
+        selectFirstItem() {
+            if (!this.mediaListElement)
+                return
+
+            this.selectItem('[data-media-item]')
+        }
+
+        selectItem(selector) {
+            const mediaList = this.mediaList()
+            if (!mediaList || !this.selection) return
+
+            const found = mediaList.querySelector(selector),
+                itemElement = found ? found.closest('.media-item') : null,
+                indexPosition = itemElement ? Array.from(mediaList.children).indexOf(itemElement) : -1
+
+            if (!itemElement || indexPosition < 0)
+                return
+
+            this.selection.unselect()
+            this.selection.select(indexPosition)
+            this.selection.focus(indexPosition)
+
+            mediaList.scrollTop = itemElement.offsetTop-30
+        }
+
+        getSelectedItems() {
+            return this.selection ? this.selection.getSelected() : []
+        }
+
+        toggleSelection(event, selection) {
+            if (!selection.items)
+                return
+
+            const items = this.getSelectedItems()
+
+            if (this.isPreviewSidebarVisible()) {
+                this.updateSidebar(items)
+            }
+        }
+
+        cancelSelection() {
+            if (this.selection) this.selection.unselect()
+        }
+
+        destroySelection() {
+            if (this.selection) this.selection.destroy()
+            this.selection = null
+        }
+
+        //
+        // Navigation
+
+        goToFolder(path, resetSearch) {
+            const data = {
+                path: path,
+                resetSearch: resetSearch !== undefined ? 1 : 0,
+            }
+
+            this.execNavigationRequest('onGoToFolder', data)
+        }
+
+        afterNavigate() {
+            this.initScroll()
+            this.initUploader()
+            this.initSelection()
+            this.initFolderTree()
+            this.selectFirstItem()
+            this.scrollToTop()
+        }
+
+        refresh() {
+            this.execNavigationRequest('onGoToFolder', {path: this.currentFolder()})
+        }
+
+        execNavigationRequest(handler, data, element) {
+            if (element === undefined)
+                element = this.form || this.el
+
+            if (this.navigationAjax !== null) {
+                try {
+                    this.navigationAjax.abort()
+                } catch (e) {
+                }
+                this.releaseNavigationAjax()
+            }
+
+            ti.loadingIndicator.show()
+            const request = this.navigationAjax = ti.request(element, this.options.alias+'::'+handler, {
+                data: data,
+            })
+
+            request.finally(() => ti.loadingIndicator.hide())
+                .then(() => this.afterNavigate())
+                .catch(() => {})
+                .finally(() => {
+                    if (this.navigationAjax === request) this.releaseNavigationAjax()
+                })
+        }
+
+        releaseNavigationAjax() {
+            this.navigationAjax = null
+        }
+
+        //
+        // Sidebar
+
+        isPreviewSidebarVisible() {
+            const container = this.el.querySelector('[data-media-preview-container]')
+            return !!container && !container.classList.contains('hide')
+        }
+
+        updateSidebar(items) {
+            let container = this.el,
+                previewContainer = container.querySelector('[data-media-preview-container]'),
+                template, previewTemplate
+
+            // Single selection
+            if (items.length == 1) {
+                var item = items[0].querySelector('[data-media-item]'),
+                    previewSelector = '[data-media-file-selection-template]',
+                    itemFileType = item.getAttribute('data-media-item-file-type')
+
+                if (itemFileType === 'video')
+                    previewSelector = '[data-media-video-selection-template]'
+
+                if (itemFileType === 'audio')
+                    previewSelector = '[data-media-audio-selection-template]'
+
+                if (itemFileType === 'image')
+                    previewSelector = '[data-media-image-selection-template]'
+
+                previewTemplate = container.querySelector(previewSelector).innerHTML
+                    .replace('{fileType}', itemFileType)
+                    .replace('{src}', item.getAttribute('data-media-item-url'))
+                    .replace('{url}', item.getAttribute('data-media-item-url'))
+
+                template = container.querySelector('[data-media-single-selection-template]').innerHTML
+                previewContainer.innerHTML = template
+                    .replace('{name}', item.getAttribute('data-media-item-name'))
+                    .replace('{size}', item.getAttribute('data-media-item-size'))
+                    .replace('{dimension}', item.getAttribute('data-media-item-dimension'))
+                    .replace('{src}', item.getAttribute('data-media-item-url'))
+                    .replace('{url}', item.getAttribute('data-media-item-url'))
+                    .replace('{path}', item.getAttribute('data-media-item-path'))
+                    .replace('{modified}', item.getAttribute('data-media-item-modified'))
+                    .replace('<div data-media-preview-placeholder></div>', previewTemplate)
+            }
+            // No selection
+            else if (items.length == 0) {
+                template = container.querySelector('[data-media-no-selection-template]').innerHTML
+                previewContainer.innerHTML = template
+            }
+            // Multiple selection
+            else {
+                template = container.querySelector('[data-media-multi-selection-template]').innerHTML
+                previewContainer.innerHTML = template
+            }
+        }
+        updateStatusBar() {
+            if (!this.mediaListElement)
+                return
+
+            const totalSelected = this.getSelectedItems().length
+            document.querySelectorAll('[data-media-total-size]').forEach((el) => el.innerHTML = totalSelected)
+        }
+
+        //
+        // Uploader
+
+        initUploader() {
+            const uploader = this.mediaListElement ? this.mediaListElement.querySelector('[data-control="media-upload"]') : null
+            if (!uploader || this.dropzone)
+                return
+
+            const dropzoneOptions = {
+                url: this.options.url,
+                headers: {},
+                paramName: 'file_data',
+                addRemoveLinks: true,
+                maxFilesize: this.options.maxUploadSize, // MB
+                clickable: '[data-media-control="upload"]',
+                dictInvalidFileType: this.options.extensionNotAllowed,
+                dictFileTooBig: 'The uploaded file exceeds the max size allowed.',
+                accept: (file, done) => this.checkUploadAllowedType(file, done),
+            }
+
+            if (this.options.uniqueId) {
+                const token = document.querySelector('meta[name="csrf-token"]')
+                dropzoneOptions.headers['X-CSRF-TOKEN'] = token ? token.getAttribute('content') : undefined
+                dropzoneOptions.headers['X-IGNITER-FILEUPLOAD'] = this.options.uniqueId
+            }
+
+            this.dropzone = uploader.dropzone || new Dropzone(uploader, dropzoneOptions)
+            this.dropzone.on('addedfile', () => this.uploadFileAdded())
+            this.dropzone.on('error', (file, message, xhr) => this.uploadError(file, message, xhr))
+            this.dropzone.on('sending', (file, xhr, formData) => this.uploadSending(file, xhr, formData))
+            this.dropzone.on('queuecomplete', () => this.uploadQueueComplete())
+        }
+
+        showUploadZone() {
+            this.el.querySelectorAll('[data-control="media-upload"]').forEach((el) => ti.utils.show(el))
+        }
+
+        hideUploadZone() {
+            this.el.querySelectorAll('[data-control="media-upload"]').forEach((el) => ti.utils.hide(el))
+        }
+
+        checkUploadAllowedType(file, done) {
+            const fileExt = file.name.split('.').pop().toLowerCase()
+
+            done(this.options.allowedExtensions.indexOf(fileExt) == -1 ? this.options.extensionNotAllowed : null)
+        }
+
+        destroyUploader() {
+            if (!this.dropzone)
+                return
+
+            this.dropzone.destroy()
+            this.dropzone = null
+        }
+
+        uploadFileAdded() {
+            this.showUploadZone()
+        }
+
+        uploadSending(file, xhr, formData) {
+            formData.append('path', this.currentFolder())
+        }
+
+        uploadError(file, message, xhr) {
+            ti.flashMessage({class: 'danger', text: message})
+        }
+
+        uploadQueueComplete() {
+            const status = this.dropzone.getAcceptedFiles().some((file) => file.status === 'success')
+
+            if (status) this.refresh()
+        }
+
+        //
+        // Dialog
+
+        showDialog(options) {
+            Swal.fire(Object.assign({}, MediaManager.DIALOG_DEFAULTS, options))
+        }
+
+        //
+        // Folder Tree
+
+        initFolderTree() {
+            this.folderTreeElement = this.el.querySelector('[data-media-control="folder-tree"]')
+            if (!this.folderTreeElement || this.folderTreeElement._tiBound) return
+            this.folderTreeElement._tiBound = true
+            ti.on(this.folderTreeElement, 'click', '[data-media-control="folder-tree-item"]', (event, node) => this.onTreeNodeSelected(event, node))
+        }
+
+        folderOptions() {
+            const tree = this.folderTreeElement ? this.folderTreeElement.querySelector('.folder-tree') : null
+            return tree ? JSON.parse(tree.getAttribute('data-folders')) : {}
+        }
+
+        //
+        // File and folder operations
+
+        createFolder(event, target) {
+            this.showDialog({
+                input: 'text',
+                text: getData(target, 'swal-title'),
+                preConfirm: (name) => this.onCreateFolderSubmit(name),
             })
         }
 
-        var data = {
-            files: files,
-            path: this.$el.find('[data-media-type="current-folder"]').val()
+        renameFolder(event, target) {
+            if (this.currentFolder() === '/') {
+                ti.flashMessage({text: this.options.renameDisabled, class: 'warning'})
+                return
+            }
+
+            this.showDialog({
+                input: 'text',
+                text: getData(target, 'swal-title'),
+                preConfirm: (name) => this.onRenameFolderSubmit(name),
+            })
         }
 
-        $.ti.loadingIndicator.show()
-        return this.$form.request(this.options.alias+'::onDeleteFiles', {
-            data: data
-        }).always(function () {
-            $.ti.loadingIndicator.hide()
-        }).done($.proxy(this.afterNavigate, this))
-    }
+        deleteFolder(event, target) {
+            if (this.currentFolder() === '/') {
+                ti.flashMessage({text: this.options.deleteDisabled, class: 'warning'})
+                return
+            }
 
-    // MEDIA MANAGER PLUGIN DEFINITION
-    // ============================
+            this.showDialog({
+                text: getData(target, 'swal-confirm'),
+                icon: 'warning',
+                customClass: {
+                    confirmButton: "btn-danger",
+                },
+                preConfirm: () => this.onDeleteFolderSubmit(),
+            })
+        }
+
+        renameItem(event, target) {
+            const items = this.getSelectedItems()
+            if (items.length > 1) {
+                ti.flashMessage({text: this.options.selectSingleImage, class: 'danger'})
+                return
+            }
+
+            this.showDialog({
+                input: 'text',
+                text: getData(target, 'swal-title'),
+                preConfirm: (name) => this.onRenameFileSubmit(name),
+            })
+        }
+
+        moveItems(event, target) {
+            if (!this.getSelectedItems().length) {
+                ti.flashMessage({text: this.options.moveEmpty, class: 'danger'})
+                return
+            }
+
+            this.showDialog({
+                input: 'select',
+                inputOptions: this.folderOptions(),
+                text: getData(target, 'swal-title'),
+                preConfirm: (selected) => this.onMoveFilesSubmit(selected),
+            })
+        }
+
+        copyItems(event, target) {
+            if (!this.getSelectedItems().length) {
+                ti.flashMessage({text: this.options.copyEmpty, class: 'danger'})
+                return
+            }
+
+            this.showDialog({
+                input: 'select',
+                inputOptions: this.folderOptions(),
+                text: getData(target, 'swal-title'),
+                preConfirm: (selected) => this.onCopyFilesSubmit(selected),
+            })
+        }
+
+        deleteItems(event, target) {
+            if (!this.getSelectedItems().length) {
+                ti.flashMessage({text: this.options.deleteEmpty, class: 'danger'})
+                return
+            }
+
+            this.showDialog({
+                text: getData(target, 'swal-confirm'),
+                icon: 'warning',
+                customClass: {
+                    confirmButton: "btn-danger",
+                },
+                preConfirm: () => this.onDeleteFilesSubmit(),
+            })
+        }
+
+        clearSearchTrackInputTimer() {
+            if (this.searchTrackInputTimer === null)
+                return
+
+            clearTimeout(this.searchTrackInputTimer)
+            this.searchTrackInputTimer = null
+        }
+
+        // EVENT HANDLERS
+        // ============================
+
+        onBreadcrumbClick(event, target) {
+            const path = getData(target, 'path')
+            if (path !== undefined && String(path).length)
+                this.goToFolder(path)
+        }
+
+        onTreeNodeSelected(event, node) {
+            const path = getData(node, 'path')
+            if (path !== undefined && String(path).length)
+                this.goToFolder(path)
+        }
+
+        onChoose(event) {
+            ti.trigger(this.el, 'ti:mediamanager.insert')
+        }
+
+        onControlClick(event, target) {
+            switch (getData(target, 'media-control')) {
+                case 'refresh':
+                    this.refresh()
+                    break
+                case 'cancel-selection':
+                    this.cancelSelection()
+                    break
+                case 'close-uploader':
+                    this.hideUploadZone()
+                    break
+                case 'new-folder':
+                    this.createFolder(event, target)
+                    break
+                case 'rename-folder':
+                    this.renameFolder(event, target)
+                    break
+                case 'delete-folder':
+                    this.deleteFolder(event, target)
+                    break
+                case 'rename-item':
+                    this.renameItem(event, target)
+                    break
+                case 'move-item':
+                    this.moveItems(event, target)
+                    break
+                case 'copy-item':
+                    this.copyItems(event, target)
+                    break
+                case 'delete-item':
+                    this.deleteItems(event, target)
+                    break
+            }
+        }
+
+        onSortingChanged(event, target) {
+            this.execNavigationRequest('onSetSorting', {
+                sortBy: getData(target, 'media-sort'),
+                path: this.currentFolder(),
+            })
+        }
+
+        onFilterChanged(event, target) {
+            this.execNavigationRequest('onSetFilter', {
+                filterBy: getData(target, 'media-filter'),
+            })
+        }
+
+        onSearchChanged(event, target) {
+            const data = {
+                search: target.value,
+            }
+
+            this.clearSearchTrackInputTimer()
+
+            this.searchTrackInputTimer = window.setTimeout(() => {
+                this.execNavigationRequest('onSearch', data)
+            }, 500)
+        }
+
+        submitOperation(handler, data) {
+            ti.loadingIndicator.show()
+
+            return ti.request(this.form || this.el, this.options.alias+'::'+handler, {
+                data: data,
+            }).finally(() => {
+                ti.loadingIndicator.hide()
+            }).then(() => this.afterNavigate())
+        }
+
+        selectedFiles() {
+            return this.getSelectedItems().map((element) => {
+                const item = element.querySelector('[data-media-item]')
+                return {
+                    'path': item.getAttribute('data-media-item-name'),
+                    'type': item.getAttribute('data-media-item-type'),
+                }
+            })
+        }
+
+        onCreateFolderSubmit(name) {
+            return this.submitOperation('onCreateFolder', {name: name, path: this.currentFolder()})
+        }
+
+        onRenameFolderSubmit(name) {
+            return this.submitOperation('onRenameFolder', {name: name, path: this.currentFolder()})
+        }
+
+        onDeleteFolderSubmit() {
+            return this.submitOperation('onDeleteFolder', {path: this.currentFolder()})
+        }
+
+        onRenameFileSubmit(name) {
+            const item = this.getSelectedItems()[0].querySelector('[data-media-item]')
+
+            return this.submitOperation('onRenameFile', {
+                file: item.getAttribute('data-media-item-name'),
+                name: name,
+                path: this.currentFolder(),
+            })
+        }
+
+        onMoveFilesSubmit(selected) {
+            return this.submitOperation('onMoveFiles', {files: this.selectedFiles(), destination: selected, path: this.currentFolder()})
+        }
+
+        onCopyFilesSubmit(selected) {
+            return this.submitOperation('onCopyFiles', {files: this.selectedFiles(), destination: selected, path: this.currentFolder()})
+        }
+
+        onDeleteFilesSubmit() {
+            return this.submitOperation('onDeleteFiles', {files: this.selectedFiles(), path: this.currentFolder()})
+        }
+    }
 
     MediaManager.DIALOG_DEFAULTS = {
         title: '',
@@ -759,38 +805,7 @@
         extensionNotAllowed: 'File extension is not allowed.',
     }
 
-    var old = $.fn.mediaManager
+    ti.mediaManager.Selection = MediaSelection
 
-    $.fn.mediaManager = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1),
-            result = undefined
-
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.mediaManager')
-            var options = $.extend({}, MediaManager.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.mediaManager', (data = new MediaManager(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.mediaManager.Constructor = MediaManager
-
-    // MEDIA MANAGER NO CONFLICT
-    // =================
-
-    $.fn.mediaManager.noConflict = function () {
-        $.fn.mediaManager = old
-        return this
-    }
-
-    // MEDIA MANAGER DATA-API
-    // ===============
-
-    $(document).render(function () {
-        $('div[data-control=media-manager]').mediaManager()
-    })
-}(window.jQuery);
+    ti.widget('mediaManager', MediaManager, {selector: 'div[data-control=media-manager]'})
+})();

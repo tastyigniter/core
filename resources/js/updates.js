@@ -1,20 +1,421 @@
 /* ========================================================================
- * TastyIgniter: updates.js v2.2.0
+ * TastyIgniter: updates.js v3.0.0
  * https://tastyigniter.com/docs/javascript
  * ======================================================================== */
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
+    "use strict";
 
-+function ($) {
-    "use strict"
+    const {data: getData, parseHTML, show, hide} = ti.utils
+
+    /*
+     * Marketplace search autocomplete (replaces typeahead.js/Bloodhound).
+     * Markup/classes follow typeahead's (.twitter-typeahead, .tt-menu, .tt-suggestion) so existing styles apply.
+     */
+    class SearchAutocomplete {
+        constructor(input, options) {
+            this.input = input
+            this.options = options
+            this.results = []
+            this.activeIndex = -1
+            this.request = null
+
+            const wrapper = document.createElement('span')
+            wrapper.className = 'twitter-typeahead'
+            wrapper.style.position = 'relative'
+            wrapper.style.display = 'inline-block'
+            input.before(wrapper)
+            wrapper.append(input)
+            input.classList.add('tt-input')
+            input.setAttribute('autocomplete', 'off')
+
+            this.menu = document.createElement('div')
+            this.menu.className = 'tt-menu'
+            this.menu.style.position = 'absolute'
+            this.menu.style.top = '100%'
+            this.menu.style.left = '0'
+            this.menu.style.zIndex = '100'
+            this.menu.style.display = 'none'
+            this.dataset = document.createElement('div')
+            this.dataset.className = 'tt-dataset tt-dataset-items'
+            this.menu.append(this.dataset)
+            wrapper.append(this.menu)
+
+            input.addEventListener('input', ti.utils.debounce(() => this.search(input.value), 300))
+            input.addEventListener('keydown', (event) => this.onKeyDown(event))
+            input.addEventListener('blur', () => setTimeout(() => this.close(), 150))
+            input.addEventListener('focus', () => {
+                if (this.results.length) this.open()
+            })
+        }
+
+        search(query) {
+            query = query.trim()
+            if (!query.length) {
+                this.results = []
+                this.close()
+                return
+            }
+
+            if (this.request) this.request.abort()
+            const controller = this.request = new AbortController()
+
+            this.options.onRequest()
+            const url = this.options.url.replace('%QUERY', encodeURIComponent(query))
+
+            fetch(url, {
+                headers: {'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json'},
+                credentials: 'same-origin',
+                signal: controller.signal,
+            })
+                .then((response) => response.json())
+                .then((response) => {
+                    const items = (response && response.hasOwnProperty('data')) ? response.data : []
+                    this.results = items.slice(0, this.options.limit)
+                    this.render(query)
+                })
+                .catch(() => {})
+                .finally(() => {
+                    if (this.request === controller) {
+                        this.request = null
+                        this.options.onReceive()
+                    }
+                })
+        }
+
+        render(query) {
+            this.activeIndex = -1
+            this.dataset.replaceChildren()
+
+            if (!this.results.length) {
+                this.dataset.innerHTML = this.options.notFound
+            } else {
+                this.results.forEach((item, index) => {
+                    const suggestion = document.createElement('div')
+                    suggestion.className = 'tt-suggestion tt-selectable'
+                    suggestion.innerHTML = this.options.suggestion(item)
+                    if (this.options.highlight) this.highlight(suggestion, query)
+                    suggestion.addEventListener('mousedown', (event) => {
+                        event.preventDefault()
+                        this.select(index)
+                    })
+                    this.dataset.append(suggestion)
+                })
+            }
+
+            this.open()
+        }
+
+        highlight(node, query) {
+            const pattern = new RegExp('('+query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')+')', 'gi')
+            const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+            const textNodes = []
+            while (walker.nextNode()) textNodes.push(walker.currentNode)
+            textNodes.forEach((text) => {
+                if (!pattern.test(text.nodeValue)) return
+                pattern.lastIndex = 0
+                const span = document.createElement('span')
+                span.innerHTML = text.nodeValue.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                    .replace(pattern, '<strong class="tt-highlight">$1</strong>')
+                text.replaceWith(...span.childNodes)
+            })
+        }
+
+        select(index) {
+            const item = this.results[index]
+            if (!item) return
+            this.input.value = item[this.options.display] || ''
+            this.close()
+            this.options.onSelect(item)
+        }
+
+        onKeyDown(event) {
+            const suggestions = this.dataset.querySelectorAll('.tt-suggestion')
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                if (!suggestions.length) return
+                event.preventDefault()
+                this.activeIndex = (this.activeIndex+(event.key === 'ArrowDown' ? 1 : -1)+suggestions.length) % suggestions.length
+                suggestions.forEach((el, i) => el.classList.toggle('tt-cursor', i === this.activeIndex))
+            } else if (event.key === 'Enter' && this.activeIndex >= 0) {
+                event.preventDefault()
+                this.select(this.activeIndex)
+            } else if (event.key === 'Escape') {
+                this.close()
+            }
+        }
+
+        open() {
+            this.menu.style.display = 'block'
+            this.menu.classList.add('tt-open')
+        }
+
+        close() {
+            this.menu.style.display = 'none'
+            this.menu.classList.remove('tt-open')
+        }
+    }
 
     // UPDATES CLASS DEFINITION
     // =========================
 
-    var Updates = function (element, options) {
-        this.options = options
-        this.$container = $(element)
-        this.$itemModal = null
+    class Updates {
+        constructor(element, options) {
+            this.options = options
+            this.container = element
+            this.itemModal = null
 
-        this.init()
+            this.init()
+        }
+
+        init() {
+            this.bindSearch(this.options.searchInput)
+
+            ti.on(document, 'click', '#update-carte', (event, button) => this.onUpdateCarteClick(event, button))
+            ti.on(document, 'click', '[data-control="apply-updates"]', (event, button) => this.onApplyUpdateClick(event, button))
+            ti.on(document, 'click', '[data-control="apply-install"]', (event) => this.onApplyInstallClick(event))
+
+            ti.on(document, 'click', '[data-release-notes-toggle]', (event, toggle) => this.onReleaseNotesToggleClick(event, toggle))
+
+            this.initReleaseNotes = this.initReleaseNotes.bind(this)
+            window.addEventListener('resize', this.initReleaseNotes)
+            document.addEventListener('ti:render', this.initReleaseNotes)
+            this.initReleaseNotes()
+        }
+
+        // Show the toggle only when the release notes overflow their clamped (collapsed) height.
+        initReleaseNotes() {
+            document.querySelectorAll('[data-release-notes]').forEach((releaseNotes) => {
+                const body = releaseNotes.querySelector('.release-notes-body')
+
+                if (!body || releaseNotes.classList.contains('expanded')) return
+
+                releaseNotes.querySelectorAll('[data-release-notes-toggle]').forEach((toggle) => {
+                    toggle.classList.toggle('d-none', body.scrollHeight <= body.clientHeight)
+                })
+            })
+        }
+
+        onReleaseNotesToggleClick(event, toggle) {
+            event.preventDefault()
+
+            const releaseNotes = toggle.closest('[data-release-notes]'),
+                expanded = !releaseNotes.classList.contains('expanded')
+
+            releaseNotes.classList.toggle('expanded', expanded)
+            toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false')
+            toggle.textContent = expanded ? toggle.dataset.labelLess : toggle.dataset.labelMore
+        }
+
+        createModal() {
+            this.itemModal = parseHTML(Updates.TEMPLATES.modal).firstElementChild
+            document.body.append(this.itemModal)
+            this.itemModal.addEventListener('hidden.bs.modal', (event) => this.clearModal(event))
+
+            const modal = new bootstrap.Modal(this.itemModal, {backdrop: 'static', keyboard: false})
+            modal.show()
+        }
+
+        openModal(itemToOpen, context) {
+            if (!itemToOpen || !context) return
+
+            this.itemModal = null
+            this.createModal()
+            this.itemModal.querySelector('.modal-title').innerHTML = itemToOpen.title
+
+            this.options.itemInModal = Object.assign({}, context, itemToOpen)
+            this.loadModal()
+        }
+
+        loadModal() {
+            if (!this.options.itemInModal) return
+
+            const context = this.options.itemInModal
+
+            this.itemModal.querySelector('.item-details').innerHTML = Mustache.render(Updates.TEMPLATES.modalBody, context)
+            this.itemModal.querySelector('.modal-footer').innerHTML = Mustache.render(Updates.TEMPLATES.modalFooter, context)
+        }
+
+        clearModal(event) {
+            this.itemModal = null
+            this.options.itemInModal = null
+            event.currentTarget.remove()
+        }
+
+        showProgressBar() {
+            if (!this.itemModal) {
+                this.createModal()
+            }
+
+            const modalContent = this.itemModal.querySelector('.modal-content')
+
+            modalContent.querySelectorAll(':scope > div').forEach((el) => hide(el))
+            this.itemModal.querySelectorAll('.modal-header').forEach((el) => hide(el))
+            modalContent.innerHTML = Updates.TEMPLATES.progressBar
+        }
+
+        setProgressBar(message, context) {
+            const container = document.getElementById('progressBar')
+            if (!container) return
+
+            const messageEl = container.querySelector('.message'),
+                spinner = container.querySelector('.spinner'),
+                icon = container.querySelector('.icon')
+
+            if (message) {
+                if (context === 'danger') {
+                    message = '<span class="text-danger">'+message+'</span>'
+                }
+
+                messageEl.insertAdjacentHTML('beforeend', message+'<br>')
+            }
+
+            if (context) {
+                icon.classList.add('fas', 'fa-3x', 'text-'+context, 'fa-circle-'+(context == 'danger' ? 'exclamation' : 'check'))
+                if (spinner) spinner.remove()
+
+                if (context === 'danger') {
+                    this.appendModalFooter('<button type="button" class="btn btn-secondary btn-block" data-bs-dismiss="modal" aria-hidden="true">Close</button>')
+                }
+            }
+        }
+
+        appendModalFooter(html) {
+            if (!this.itemModal) return
+            this.itemModal.querySelector('.modal-content').insertAdjacentHTML('beforeend', '<div class="modal-footer">'+html+'</div>')
+        }
+
+        handleInstallOrUpdateResponse(json) {
+            this.setProgressBar(json.message, json.success ? 'success' : 'danger')
+
+            if (json.redirect) {
+                setTimeout(() => {
+                    this.appendModalFooter('<a class="btn btn-secondary btn-block" href="'+json.redirect+'">Close</a>')
+                })
+            }
+        }
+
+        setButtonDisabled(button, disabled) {
+            button.setAttribute('disable', disabled ? 'true' : 'false')
+            button.classList.toggle('disabled', disabled)
+        }
+
+        onUpdateCarteClick(event, button) {
+            const icon = button.querySelector('.fa'),
+                form = button.closest('#carte-form'),
+                modal = button.closest('#carte-modal')
+
+            if (button.classList.contains('disabled')) return
+
+            this.setButtonDisabled(button, true)
+            if (icon) {
+                icon.classList.remove('fa-arrow-right')
+                icon.classList.add('fa-spinner', 'fa-spin')
+            }
+
+            ti.request(form || button, 'onApplyCarte').catch(() => {
+                if (modal) bootstrap.Modal.getOrCreateInstance(modal).hide()
+            }).finally(() => {
+                this.setButtonDisabled(button, false)
+                if (icon) {
+                    icon.classList.remove('fa-spinner', 'fa-spin')
+                    icon.classList.add('fa-arrow-right')
+                }
+            })
+        }
+
+        onApplyInstallClick(event) {
+            const button = event.target,
+                modal = button.closest('.modal')
+
+            if (button.classList.contains('disabled')) return
+
+            this.setButtonDisabled(button, true)
+
+            const item = this.options.itemInModal
+            this.showProgressBar()
+            ti.request('onApplyItems', {
+                data: {
+                    item: {
+                        code: item.code,
+                        name: item.name,
+                        type: item.type,
+                        version: item.version,
+                        package: item.package,
+                        action: item.action,
+                    },
+                },
+            }).then((json) => {
+                this.handleInstallOrUpdateResponse(json)
+            }).catch(() => {
+                if (modal) bootstrap.Modal.getOrCreateInstance(modal).hide()
+            }).finally(() => {
+                this.setButtonDisabled(button, false)
+            })
+
+            this.options.itemsToApply = []
+        }
+
+        onApplyUpdateClick(event, button) {
+            if (button.classList.contains('disabled')) return
+
+            this.setButtonDisabled(button, true)
+
+            this.showProgressBar()
+            ti.request('onApplyUpdate').then((json) => {
+                this.handleInstallOrUpdateResponse(json)
+            }).catch(() => {}).finally(() => {
+                this.setButtonDisabled(button, false)
+            })
+        }
+
+        bindSearch(selector) {
+            const field = document.querySelector(selector)
+            if (!field) return
+
+            const container = field.closest(this.options.searchContainer),
+                searchType = getData(field, 'search-type'),
+                searchAction = getData(field, 'search-action'),
+                template = Updates.TEMPLATES.suggestion
+
+            Mustache.parse(template)
+
+            const icons = (selector) => container ? container.querySelectorAll(selector) : []
+
+            this.search = new SearchAutocomplete(field, {
+                url: searchAction+'?filter[type]='+searchType+'&filter[search]=%QUERY',
+                limit: 15,
+                highlight: true,
+                display: 'name',
+                notFound: [
+                    '<div class="empty-message">',
+                    'Unable to find any '+searchType+' that match the current query <br>',
+                    '<b>If you have not already attached a carte key, please do so from the updates page</b>',
+                    '</div>',
+                ].join('\n'),
+                suggestion: (context) => Mustache.render(template, context),
+                onRequest: () => {
+                    icons('.fa-icon').forEach((el) => hide(el))
+                    icons('.fa-icon.loading').forEach((el) => {
+                        el.classList.add('fa-pulse')
+                        show(el)
+                    })
+                },
+                onReceive: () => {
+                    icons('.fa-icon').forEach((el) => show(el))
+                    icons('.fa-icon.loading').forEach((el) => hide(el))
+                },
+                onSelect: (context) => {
+                    this.openModal({
+                        title: 'Add '+context.name,
+                        code: context.code,
+                        type: context.type,
+                        ver: context.version,
+                        action: 'install',
+                        submit: context.installed ? 'Already Added' : 'Add '+context.type,
+                    }, context)
+                },
+            })
+        }
     }
 
     Updates.DEFAULTS = {
@@ -25,275 +426,7 @@
         updateSteps: [],
         itemInModal: null,
         itemsToApply: [],
-        installedItems: []
-    }
-
-    Updates.prototype.init = function () {
-        this.bindSearch(this.options.searchInput)
-
-        $(document).on('click', '#update-carte', $.proxy(this.onUpdateCarteClick, this))
-
-        $(document).on('click', '[data-control="apply-updates"]', $.proxy(this.onApplyUpdateClick, this))
-
-        $(document).on('click', '[data-control="apply-install"]', $.proxy(this.onApplyInstallClick, this))
-
-        $(document).on('click', '[data-release-notes-toggle]', $.proxy(this.onReleaseNotesToggleClick, this))
-
-        $(window).on('resize', $.proxy(this.initReleaseNotes, this))
-    }
-
-    // Show the toggle only when the release notes overflow their clamped (collapsed) height.
-    Updates.prototype.initReleaseNotes = function () {
-        $('[data-release-notes]').each(function () {
-            var $releaseNotes = $(this),
-                body = $releaseNotes.find('.release-notes-body').get(0)
-
-            if (!body || $releaseNotes.hasClass('expanded')) return
-
-            $releaseNotes.find('[data-release-notes-toggle]').toggleClass('d-none', body.scrollHeight <= body.clientHeight)
-        })
-    }
-
-    Updates.prototype.onReleaseNotesToggleClick = function (event) {
-        event.preventDefault()
-
-        var $toggle = $(event.currentTarget),
-            $releaseNotes = $toggle.closest('[data-release-notes]'),
-            expanded = !$releaseNotes.hasClass('expanded')
-
-        $releaseNotes.toggleClass('expanded', expanded)
-        $toggle.attr('aria-expanded', expanded ? 'true' : 'false')
-            .text(expanded ? $toggle.data('labelLess') : $toggle.data('labelMore'))
-    }
-
-    Updates.prototype.openModal = function (itemToOpen, context) {
-
-        this.$itemModal = $(Updates.TEMPLATES.modal)
-
-        if (!itemToOpen || !context) return
-
-        this.$container.after(this.$itemModal)
-        this.$itemModal.find('.modal-title').html(itemToOpen.title)
-
-        this.options.itemInModal = $.extend({}, context, itemToOpen)
-        this.loadModal()
-
-        var modal = new bootstrap.Modal(this.$itemModal, {backdrop: 'static', keyboard: false})
-
-        modal.show()
-        this.$itemModal.on('hidden.bs.modal', $.proxy(this.clearModal, this))
-    }
-
-    Updates.prototype.loadModal = function () {
-        if (!this.options.itemInModal) return
-
-        var context = this.options.itemInModal,
-            bodyHtml = Mustache.render(Updates.TEMPLATES.modalBody, context),
-            footerHtml = Mustache.render(Updates.TEMPLATES.modalFooter, context)
-
-        this.$itemModal.find('.item-details').html(bodyHtml)
-        this.$itemModal.find('.modal-footer').html(footerHtml)
-    }
-
-    Updates.prototype.clearModal = function (event) {
-        var $modal = $(event.currentTarget)
-
-        this.$itemModal = null
-        this.options.itemInModal = null
-        $modal.remove()
-    }
-
-    Updates.prototype.showProgressBar = function () {
-        if (!this.$itemModal) {
-            this.$itemModal = $(Updates.TEMPLATES.modal)
-            this.$container.after(this.$itemModal)
-            var modal = new bootstrap.Modal(this.$itemModal, {backdrop: 'static', keyboard: false})
-
-            modal.show()
-            this.$itemModal.on('hidden.bs.modal', $.proxy(this.clearModal, this))
-        }
-
-        var $modalContent = this.$itemModal.find('.modal-content')
-
-        $('> div', $modalContent).slideUp()
-        $('.modal-header', this.$itemModal).slideUp()
-        $modalContent.html(Updates.TEMPLATES.progressBar)
-    }
-
-    Updates.prototype.setProgressBar = function (message, context) {
-        var $container = $('#progressBar'),
-            $message = $container.find('.message'),
-            $spinner = $container.find('.spinner'),
-            $icon = $container.find('.icon')
-
-        if (message) {
-            if (context === 'danger') {
-                message = '<span class="text-danger">'+message+'</span>';
-            }
-
-            $message.append(message+'<br>')
-        }
-
-        if (context) {
-            $icon.addClass('fas fa-3x text-'+context+' fa-circle-'+(context == 'danger' ? 'exclamation' : 'check'))
-            $spinner.remove()
-
-            if (context === 'danger') {
-                this.$itemModal.find('.modal-content').append([
-                    '<div class="modal-footer">',
-                    '<button type="button" class="btn btn-secondary btn-block" data-bs-dismiss="modal" aria-hidden="true">Close</button>',
-                    '</div>'
-                ].join(''))
-            }
-        }
-    }
-
-    Updates.prototype.handleInstallOrUpdateResponse = function (json) {
-        var self = this
-        self.setProgressBar(json.message, json.success ? 'success' : 'danger')
-
-        if (json.redirect) {
-            setTimeout(function () {
-                self.$itemModal.find('.modal-content').append([
-                    '<div class="modal-footer">',
-                    '<a class="btn btn-secondary btn-block" href="'+json.redirect+'">Close</a>',
-                    '</div>'
-                ].join(''))
-            });
-        }
-    }
-
-    Updates.prototype.onUpdateCarteClick = function (event) {
-        var $button = $(event.currentTarget),
-            $icon = $button.find('.fa'),
-            $form = $button.closest('#carte-form'),
-            $modal = $button.closest('#carte-modal')
-
-        if ($button.hasClass('disabled')) return
-
-        $button.attr('disable', true).addClass('disabled')
-        $icon.removeClass('fa-arrow-right').addClass('fa-spinner fa-spin')
-
-        $form.request('onApplyCarte').always(function () {
-            $button.attr('disable', false).removeClass('disabled')
-            $icon.removeClass('fa-spinner fa-spin').addClass('fa-arrow-right')
-        }).fail(function (xhr) {
-            $modal.modal('hide')
-        })
-    }
-
-    Updates.prototype.onApplyInstallClick = function (event) {
-        var self = this,
-            $button = $(event.target),
-            $modal = $button.closest('.modal')
-
-        if ($button.hasClass('disabled')) return
-
-        $button.attr('disable', true).addClass('disabled')
-
-        this.showProgressBar()
-        $.request('onApplyItems', {
-            data: {
-                item: {
-                    code: this.options.itemInModal.code,
-                    name: this.options.itemInModal.name,
-                    type: this.options.itemInModal.type,
-                    version: this.options.itemInModal.version,
-                    package: this.options.itemInModal.package,
-                    action: this.options.itemInModal.action
-                }
-            }
-        }).always(function () {
-            $button.attr('disable', false).removeClass('disabled')
-        }).fail(function (xhr) {
-            $modal.modal('hide')
-        }).done(function (json) {
-            self.handleInstallOrUpdateResponse(json)
-        })
-
-        this.options.itemsToApply = []
-    }
-
-    Updates.prototype.onApplyUpdateClick = function (event) {
-        var self = this,
-            $button = $(event.currentTarget)
-
-        if ($button.hasClass('disabled')) return
-
-        $button.attr('disable', true).addClass('disabled')
-
-        this.showProgressBar()
-        $.request('onApplyUpdate').always(function () {
-            $button.attr('disable', false).removeClass('disabled')
-        }).done(function (json) {
-            self.handleInstallOrUpdateResponse(json)
-        })
-    }
-
-    Updates.prototype.bindSearch = function (field) {
-        var self = this,
-            $field = $(field),
-            $container = $field.closest(this.options.searchContainer),
-            searchType = $field.data('searchType'),
-            searchAction = $field.data('searchAction')
-
-        if ($field.length === 0) return
-
-        var template = Updates.TEMPLATES.suggestion
-
-        Mustache.parse(template)
-        var suggestionTemplate = function (context) {
-            return Mustache.render(template, context)
-        }
-
-        var engine = new Bloodhound({
-            datumTokenizer: Bloodhound.tokenizers.obj.whitespace('value'),
-            queryTokenizer: Bloodhound.tokenizers.whitespace,
-            name: 'items',
-            method: 'POST',
-            limit: 15,
-            remote: {
-                url: searchAction+'?filter[type]='+searchType+'&filter[search]=%QUERY',
-                wildcard: '%QUERY',
-                transform: function (response) {
-                    return (response && response.hasOwnProperty('data')) ? response.data : []
-                }
-            },
-        })
-
-        engine.initialize()
-
-        $(field).typeahead({
-            highlight: true
-        }, {
-            name: 'items',
-            display: 'name',
-            source: engine.ttAdapter(),
-            templates: {
-                notFound: [
-                    '<div class="empty-message">',
-                    'Unable to find any '+searchType+' that match the current query <br>',
-                    '<b>If you have not already attached a carte key, please do so from the updates page</b>',
-                    '</div>'
-                ].join('\n'),
-                suggestion: suggestionTemplate
-            }
-        }).on('typeahead:asyncrequest', function (object, query, data) {
-            $('.fa-icon', $container).hide()
-            $('.fa-icon.loading', $container).addClass('fa-pulse').show()
-        }).on('typeahead:asyncreceive', function (object, query, data) {
-            $('.fa-icon', $container).show()
-            $('.fa-icon.loading', $container).hide()
-        }).on('typeahead:select', function (object, context) {
-            self.openModal({
-                title: 'Add '+context.name,
-                code: context.code,
-                type: context.type,
-                ver: context.version,
-                action: 'install',
-                submit: context.installed ? 'Already Added' : 'Add '+context.type
-            }, context)
-        })
+        installedItems: [],
     }
 
     Updates.TEMPLATES = {
@@ -357,29 +490,5 @@
         ].join(''),
     }
 
-    // UPDATES PLUGIN DEFINITION
-    // ==========================
-
-    if ($.ti === undefined) $.ti = {}
-
-    $.fn.updates = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.updates')
-            var options = $.extend({}, Updates.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.updates', (data = new Updates(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.updates.Constructor = Updates
-
-    $(document).render(function () {
-        $('body').updates().updates('initReleaseNotes')
-    })
-
-}(jQuery)
+    ti.widget('updates', Updates, {selector: 'body'})
+})();

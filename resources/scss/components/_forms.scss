@@ -175,8 +175,108 @@
   }
 }
 
-.daterangepicker td.active,
-.daterangepicker td.active:hover,
-.daterangepicker .ranges li.active {
-  background-color: $primary;
+// Date range picker (flatpickr)
+// Selectors are prefixed with .flatpickr-calendar to outrank flatpickr's own
+// day rules (e.g. .flatpickr-day.selected.nextMonthDay), which use its default blue.
+// Opaque tint: a translucent one darkens where neighbouring days' shadows overlap
+$flatpickr-range-bg: mix($primary, $white, 12%);
+
+.flatpickr-calendar {
+  font-family: inherit;
+  border: 1px solid $border-color;
+  border-radius: $border-radius;
+  box-shadow: $box-shadow;
+
+  .flatpickr-day {
+    &.today {
+      border-color: $primary;
+    }
+
+    &.selected,
+    &.startRange,
+    &.endRange,
+    &.selected.inRange,
+    &.startRange.inRange,
+    &.endRange.inRange,
+    &.selected:hover,
+    &.startRange:hover,
+    &.endRange:hover,
+    &.selected:focus,
+    &.startRange:focus,
+    &.endRange:focus,
+    &.selected.prevMonthDay,
+    &.startRange.prevMonthDay,
+    &.endRange.prevMonthDay,
+    &.selected.nextMonthDay,
+    &.startRange.nextMonthDay,
+    &.endRange.nextMonthDay {
+      background: $primary;
+      border-color: $primary;
+      color: $white;
+    }
+
+    &.inRange,
+    &.prevMonthDay.inRange,
+    &.nextMonthDay.inRange,
+    &.today.inRange,
+    &.inRange:hover {
+      background: $flatpickr-range-bg;
+      border-color: transparent;
+      // 1px spread also fills the 1px gap flatpickr leaves between rows
+      box-shadow: -5px 0 0 1px $flatpickr-range-bg, 5px 0 0 1px $flatpickr-range-bg;
+    }
+
+    &.selected.startRange + .endRange:not(:nth-child(7n+1)),
+    &.startRange.startRange + .endRange:not(:nth-child(7n+1)),
+    &.endRange.startRange + .endRange:not(:nth-child(7n+1)) {
+      box-shadow: -10px 0 0 $primary;
+    }
+  }
+}
+
+// The calendar is absolutely positioned, so near the right edge "width: auto" would
+// shrink it; size it to its two columns instead and keep both from shrinking.
+.flatpickr-calendar.has-presets {
+  width: max-content;
+
+  &.open {
+    display: flex;
+  }
+
+  .flatpickr-presets {
+    flex: 0 0 9.5rem;
+    min-width: 0;
+    margin: 0;
+    padding: .5rem 0;
+    border-right: 1px solid $border-color;
+  }
+
+  .flatpickr-preset {
+    display: block;
+    width: 100%;
+    padding: .375rem 1rem;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: $body-color;
+    font-size: $font-size-sm;
+    text-align: start;
+    text-decoration: none;
+
+    &:hover,
+    &:focus {
+      background-color: $gray-100;
+    }
+
+    &.active {
+      background-color: $primary;
+      color: $white;
+    }
+  }
+
+  .flatpickr-main {
+    position: relative;
+    flex: 0 0 307.875px;
+    width: 307.875px;
+  }
 }

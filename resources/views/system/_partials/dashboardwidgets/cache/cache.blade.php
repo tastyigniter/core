@@ -20,7 +20,7 @@
     <button
         type="button"
         data-request="{{ $this->getEventHandler('onClearCache') }}"
-        data-request-success="$('#cache-sizes').replaceWith(data.partial)"
+        data-request-success="ti.utils.insertHTML(document.getElementById('cache-sizes'), data.partial, 'replace')"
         class="btn btn-default"
     ><i class="fa fa-trash"></i>&nbsp;&nbsp;@lang('igniter::admin.text_clear')</button>
 </div>

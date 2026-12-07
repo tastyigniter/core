@@ -36,7 +36,7 @@
                             class="btn btn-link p-0 fw-bold text-decoration-none"
                             type="button"
                             data-request="{{ $onClearHandler }}"
-                            data-request-before-update="$('#{{ $filterId }}-button').dropdown('hide')"
+                            data-request-before-update="bootstrap.Dropdown.getOrCreateInstance('#{{ $filterId }}-button').hide()"
                             data-attach-loading
                         >@lang('igniter::admin.text_clear')</button>
                     </div>

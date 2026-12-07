@@ -1,122 +1,154 @@
-+function ($) {
+/*
+ * Record editor modal
+ *
+ * new ti.recordEditor.modal({
+ *     alias: 'statuseditor', recordId: 1,
+ *     onLoad(data) {}, onSubmit(context) {}, onSave(context, response) {}, onFail(context, response) {}, onClose() {},
+ * })
+ *
+ * Data API: <button data-toggle="record-editor" data-alias="..." data-record-id="...">
+ *
+ * Events:
+ * - ti:recordEditor.modalShown (window) - detail: {element}; preventDefault() skips onLoad and form bindings
+ */
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
     "use strict";
 
-    if ($.ti.recordEditor === undefined)
-        $.ti.recordEditor = {}
+    if (ti.recordEditor === undefined)
+        ti.recordEditor = {}
 
-    var RecordEditorModal = function (options) {
-        this.modal = null
-        this.$modalRootElement = null
+    // Already loaded (the script can be registered by several widgets)
+    if (ti.recordEditor.modal !== undefined)
+        return
 
-        this.options = $.extend({}, RecordEditorModal.DEFAULTS, options)
+    // jQuery-style attribute names used by callers (e.g. ariaHidden) → real attribute names
+    const ATTRIBUTE_NAMES = {ariaHidden: 'aria-hidden', ariaLabelled: 'aria-labelledby', className: 'class'}
 
-        this.options.attributes = $.extend({}, {
-            id: this.options.alias + '-record-editor-modal',
-            ariaLabelled: '#' + this.options.alias + '-record-editor-modal'
-        }, this.options.attributes)
+    class RecordEditorModal {
+        constructor(options) {
+            this.modal = null
+            this.modalRootElement = null
+            this.modalElement = null
 
-        this.init()
-        this.show()
-    }
+            this.options = Object.assign({}, RecordEditorModal.DEFAULTS, options)
 
-    RecordEditorModal.prototype.dispose = function () {
-        this.$modalElement.remove()
-        this.$modalRootElement.remove()
-        this.$modalElement = null
-        this.$modalRootElement = null
-        delete RecordEditorModal.DEFAULTS.recordDataCache[this.options.alias]
-    }
+            this.options.attributes = Object.assign({}, {
+                id: this.options.alias+'-record-editor-modal',
+                ariaLabelled: '#'+this.options.alias+'-record-editor-modal',
+            }, this.options.attributes)
 
-    RecordEditorModal.prototype.init = function () {
-        this.$modalRootElement = $('<div/>', this.options.attributes)
+            this.init()
+            this.show()
+        }
 
-        this.$modalRootElement.one('hide.bs.modal', $.proxy(this.onModalHidden, this))
-        this.$modalRootElement.one('shown.bs.modal', $.proxy(this.onModalShown, this))
-    }
+        dispose() {
+            if (this.modalElement) this.modalElement.remove()
+            if (this.modalRootElement) this.modalRootElement.remove()
+            this.modalElement = null
+            this.modalRootElement = null
+            delete RecordEditorModal.DEFAULTS.recordDataCache[this.options.alias]
+        }
 
-    RecordEditorModal.prototype.show = function () {
-        this.$modalRootElement.html(
-            '<div class="modal-dialog"><div class="modal-content"><div class="modal-body"><div class="text-center">'
-            + '<div class="ti-loading spinner-border fa-3x fa-fw" role="status"></div><div class="fw-bold mt-2">Loading...</div>'
-            + '</div></div></div></div>'
-        );
+        init() {
+            const root = this.modalRootElement = document.createElement('div')
+            Object.keys(this.options.attributes).forEach((name) => {
+                const value = this.options.attributes[name]
+                if (value === undefined || value === null) return
+                root.setAttribute(ATTRIBUTE_NAMES[name] || name, value)
+            })
 
-        $('body').append(this.$modalRootElement)
+            root.addEventListener('hide.bs.modal', (event) => this.onModalHidden(event), {once: true})
+            root.addEventListener('shown.bs.modal', (event) => this.onModalShown(event), {once: true})
+        }
 
-        this.modal = new bootstrap.Modal('#' + this.options.attributes.id)
-        this.modal.show()
-    }
+        show() {
+            this.modalRootElement.innerHTML =
+                '<div class="modal-dialog"><div class="modal-content"><div class="modal-body"><div class="text-center">'
+                +'<div class="ti-loading spinner-border fa-3x fa-fw" role="status"></div><div class="fw-bold mt-2">Loading...</div>'
+                +'</div></div></div></div>'
 
-    RecordEditorModal.prototype.hide = function () {
-        if (this.$modalElement)
-            this.modal.hide()
-    }
+            document.body.append(this.modalRootElement)
 
-    RecordEditorModal.prototype.handleFormSetup = function (event, context) {
-        if (this.$modalElement.find('form').data('request') !== context.handler)
-            return
+            this.modal = new bootstrap.Modal(this.modalRootElement)
+            this.modal.show()
+        }
 
-        if (this.options.onSubmit !== undefined)
-            this.options.onSubmit.call(this, context)
-    }
+        hide() {
+            if (this.modalElement)
+                this.modal.hide()
+        }
 
-    RecordEditorModal.prototype.handleFormError = function (event, context, textStatus, jqXHR) {
-        if (this.$modalElement.find('form').data('request') !== context.handler)
-            return
+        isOwnForm(context) {
+            const form = this.modalElement ? this.modalElement.querySelector('form') : null
+            return form && ti.utils.data(form, 'request') === context.handler
+        }
 
-        if (this.options.onFail !== undefined)
-            this.options.onFail.call(this, context, jqXHR)
-    }
+        handleFormSetup(event) {
+            const {context} = event.detail
+            if (!this.isOwnForm(context))
+                return
 
-    RecordEditorModal.prototype.handleFormDone = function (event, context, textStatus, jqXHR) {
-        if (this.$modalElement.find('form').data('request') !== context.handler)
-            return
+            if (this.options.onSubmit !== undefined)
+                this.options.onSubmit.call(this, context)
+        }
 
-        if (this.options.onSave !== undefined)
-            this.options.onSave.call(this, context, jqXHR)
-    }
+        handleFormError(event) {
+            const {context, response} = event.detail
+            if (!this.isOwnForm(context))
+                return
 
-    RecordEditorModal.prototype.onRecordLoaded = function (data) {
-        this.$modalElement.html(data.result);
+            if (this.options.onFail !== undefined)
+                this.options.onFail.call(this, context, response)
+        }
 
-        var _event = jQuery.Event('recordEditorModalShown')
-        $(window).trigger(_event, [this.$modalElement])
-        if (_event.isDefaultPrevented()) return
+        handleFormDone(event) {
+            const {context, response} = event.detail
+            if (!this.isOwnForm(context))
+                return
 
-        if (this.options.onLoad !== undefined)
-            this.options.onLoad.call(this, data)
+            if (this.options.onSave !== undefined)
+                this.options.onSave.call(this, context, response)
+        }
 
-        var $form = this.$modalElement.find('form')
+        onRecordLoaded(data) {
+            ti.utils.insertHTML(this.modalElement, data.result)
 
-        $form.on('ajaxSetup', $.proxy(this.handleFormSetup, this))
-        $form.on('ajaxError', $.proxy(this.handleFormError, this))
-        $form.on('ajaxDone', $.proxy(this.handleFormDone, this))
-    }
+            if (ti.trigger(window, 'ti:recordEditor.modalShown', {element: this.modalElement}, {bubbles: false}).defaultPrevented) return
 
-    RecordEditorModal.prototype.onModalHidden = function (event) {
-        this.dispose()
+            if (this.options.onLoad !== undefined)
+                this.options.onLoad.call(this, data)
 
-        if (this.options.onClose !== undefined)
-            this.options.onClose.call(this)
-    }
+            const form = this.modalElement.querySelector('form')
+            if (!form) return
 
-    RecordEditorModal.prototype.onModalShown = function (event) {
-        var self = this,
-            handler = this.options.handler ? this.options.handler : this.options.alias + '::onLoadRecord',
-            recordData = this.options.recordData ? this.options.recordData : {recordId: this.options.recordId}
+            form.addEventListener('ti:ajaxSetup', (event) => this.handleFormSetup(event))
+            form.addEventListener('ti:ajaxError', (event) => this.handleFormError(event))
+            form.addEventListener('ti:ajaxDone', (event) => this.handleFormDone(event))
+        }
 
-        self.$modalElement = $(event.target)
+        onModalHidden(event) {
+            this.dispose()
 
-        if (this.options.alias)
-            RecordEditorModal.DEFAULTS.recordDataCache[this.options.alias] = recordData
+            if (this.options.onClose !== undefined)
+                this.options.onClose.call(this)
+        }
 
-        $.request(handler, {
-            data: recordData,
-        }).done($.proxy(this.onRecordLoaded, this)).fail(function () {
-            self.$modalElement.modal('hide')
-        }).always(function () {
-            // self.$modalElement.modal('handleUpdate')
-        })
+        onModalShown(event) {
+            const handler = this.options.handler ? this.options.handler : this.options.alias+'::onLoadRecord',
+                recordData = this.options.recordData ? this.options.recordData : {recordId: this.options.recordId}
+
+            this.modalElement = event.target
+
+            if (this.options.alias)
+                RecordEditorModal.DEFAULTS.recordDataCache[this.options.alias] = recordData
+
+            ti.request(handler, {
+                data: recordData,
+            }).then((data) => this.onRecordLoaded(data)).catch(() => {
+                if (this.modalElement) bootstrap.Modal.getOrCreateInstance(this.modalElement).hide()
+            })
+        }
     }
 
     RecordEditorModal.DEFAULTS = {
@@ -135,29 +167,26 @@
             tabindex: -1,
             ariaHidden: true,
         },
-        recordDataCache: {}
+        recordDataCache: {},
     }
 
-    $.ti.recordEditor.modal = RecordEditorModal
+    ti.recordEditor.modal = RecordEditorModal
 
-    $(document).on('click', '[data-toggle="record-editor"]', function (event) {
-        var $button = $(event.currentTarget),
-            options = $.extend({
-                onSave: function () {
-                    this.hide()
-                }
-            }, $button.data())
+    ti.on(document, 'click', '[data-toggle="record-editor"]', function (event, button) {
+        const options = Object.assign({
+            onSave: function () {
+                this.hide()
+            },
+        }, ti.utils.dataOptions(button))
 
         event.preventDefault()
 
-        new $.ti.recordEditor.modal(options)
+        new ti.recordEditor.modal(options)
     })
 
-    $.ajaxPrefilter(function (options) {
-        if (!$.isEmptyObject(RecordEditorModal.DEFAULTS.recordDataCache)) {
-            if (!options.headers) options.headers = {}
-            options.headers['X-IGNITER-RECORD-EDITOR-REQUEST-DATA'] = JSON.stringify(RecordEditorModal.DEFAULTS.recordDataCache)
+    ti.request.headerProviders.push(function () {
+        if (Object.keys(RecordEditorModal.DEFAULTS.recordDataCache).length) {
+            return {'X-IGNITER-RECORD-EDITOR-REQUEST-DATA': JSON.stringify(RecordEditorModal.DEFAULTS.recordDataCache)}
         }
     })
-}(window.jQuery);
-
+})();

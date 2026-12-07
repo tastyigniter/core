@@ -1,89 +1,85 @@
-+function ($) {
-    "use strict";
+/*
+ * Admin UI glue: sidebar, tooltips, alerts, stacked modals, modal content and the asset manager.
+ */
+import ti from '../core'
+import {on} from '../core/events'
+import {isVisible, ready} from '../core/utils'
 
-    $("#navSidebar").on('show.bs.collapse', function () {
-        $('.sidebar').addClass('show')
-    }).on('hide.bs.collapse', function () {
-        $('.sidebar').removeClass('show')
+ready(() => {
+    const navSidebar = document.getElementById('navSidebar')
+    if (!navSidebar) return
+
+    navSidebar.addEventListener('show.bs.collapse', () => {
+        document.querySelectorAll('.sidebar').forEach((el) => el.classList.add('show'))
     })
-
-    $(document).render(function () {
-        $('a[title], span[title], button[title]', document).not('[data-bs-toggle=dropdown]').tooltip({placement: 'bottom'});
-        $('.alert', document).alert();
-    });
-
-    // Multiple Modal Fix
-    $(document).on('show.bs.modal', '.modal', function () {
-        var zIndex = 1040 + (10 * $('.modal:visible').length + 1)
-        $(this).css('z-index', zIndex)
-        $('.modal-backdrop').not('.modal-stack').css('z-index', zIndex - 2).addClass('modal-stack')
-        setTimeout(function () {
-            $('.modal-backdrop').not('.modal-stack').css('z-index', zIndex - 1).addClass('modal-stack')
-        }, 0)
+    navSidebar.addEventListener('hide.bs.collapse', () => {
+        document.querySelectorAll('.sidebar').forEach((el) => el.classList.remove('show'))
     })
+})
 
-    $(document).on('hidden.bs.modal', '.modal', function () {
-        $('.modal:visible').length && $(document.body).addClass('modal-open')
+ti.render(function () {
+    document.querySelectorAll('a[title], span[title], button[title]').forEach((el) => {
+        if (el.matches('[data-bs-toggle=dropdown]')) return
+        bootstrap.Tooltip.getOrCreateInstance(el, {placement: 'bottom'})
     })
+    document.querySelectorAll('.alert').forEach((el) => bootstrap.Alert.getOrCreateInstance(el))
+})
 
-    // Varying modal content
-    $(document).on('show.bs.modal', '.modal', function (event) {
-        var $modal = $(this),
-            $button = $(event.relatedTarget)
+const visibleModals = () => Array.from(document.querySelectorAll('.modal')).filter(isVisible)
 
-        if (!$button.length)
-            return
+// Multiple Modal Fix
+on(document, 'show.bs.modal', '.modal', function (event, modal) {
+    const zIndex = 1040+(10 * visibleModals().length+1)
+    modal.style.zIndex = zIndex
 
-        $.each($button.get(0).attributes, function (index, attribute) {
-            if (/^data-modal-/.test(attribute.name)) {
-                var attrName = attribute.name.substr(11),
-                    attrValue = attribute.value
+    const stackBackdrops = (offset) => {
+        document.querySelectorAll('.modal-backdrop:not(.modal-stack)').forEach((backdrop) => {
+            backdrop.style.zIndex = zIndex-offset
+            backdrop.classList.add('modal-stack')
+        })
+    }
 
-                $modal.find('[data-modal-html="' + attrName + '"]').html(attrValue)
-                $modal.find('[data-modal-text="' + attrName + '"]').text(attrValue)
-                $modal.find('[data-modal-input="' + attrName + '"]').val(attrValue)
-            }
-        });
-    })
+    stackBackdrops(2)
+    setTimeout(() => stackBackdrops(1), 0)
+})
 
-    /*
-     * Ensure the CSRF token is added to all AJAX requests.
-     */
-    $.ajaxPrefilter(function (options) {
-        var token = $('meta[name="csrf-token"]').attr('content')
+on(document, 'hidden.bs.modal', '.modal', function () {
+    visibleModals().length && document.body.classList.add('modal-open')
+})
 
-        if (token) {
-            if (!options.headers) options.headers = {}
-            options.headers['X-CSRF-TOKEN'] = token
+// Varying modal content
+on(document, 'show.bs.modal', '.modal', function (event, modal) {
+    const button = event.relatedTarget
+    if (!button) return
+
+    Array.from(button.attributes).forEach((attribute) => {
+        if (/^data-modal-/.test(attribute.name)) {
+            const attrName = attribute.name.substr(11),
+                attrValue = attribute.value
+
+            modal.querySelectorAll('[data-modal-html="'+attrName+'"]').forEach((el) => el.innerHTML = attrValue)
+            modal.querySelectorAll('[data-modal-text="'+attrName+'"]').forEach((el) => el.textContent = attrValue)
+            modal.querySelectorAll('[data-modal-input="'+attrName+'"]').forEach((el) => el.value = attrValue)
         }
     })
-}(window.jQuery);
+})
 
 /*
  * Asset Manager
  *
  * Usage: assetManager.load({ css:[], js:[], img:[] }, onLoadedCallback)
  */
+const AssetManager = function () {
+    const o = {
+        load(collection, callback) {
+            let jsList = (collection.js) ? collection.js : [],
+                cssList = (collection.css) ? collection.css : []
+            const imgList = (collection.img) ? collection.img : []
 
-AssetManager = function () {
+            jsList = jsList.filter((item) => !document.querySelector('head script[src="'+item+'"]'))
+            cssList = cssList.filter((item) => !document.querySelector('head link[href="'+item+'"]'))
 
-    var o = {
-
-        load: function (collection, callback) {
-            console.log(collection)
-            var jsList = (collection.js) ? collection.js : [],
-                cssList = (collection.css) ? collection.css : [],
-                imgList = (collection.img) ? collection.img : []
-
-            jsList = $.grep(jsList, function (item) {
-                return $('head script[src="' + item + '"]').length == 0
-            })
-
-            cssList = $.grep(cssList, function (item) {
-                return $('head link[href="' + item + '"]').length == 0
-            })
-
-            var cssCounter = 0,
+            let cssCounter = 0,
                 jsLoaded = false,
                 imgLoaded = false
 
@@ -97,7 +93,7 @@ AssetManager = function () {
                 checkLoaded()
             })
 
-            $.each(cssList, function (index, source) {
+            cssList.forEach((source) => {
                 o.loadStyleSheet(source, function () {
                     cssCounter++
                     checkLoaded()
@@ -126,17 +122,15 @@ AssetManager = function () {
         /*
          * Loads StyleSheet files
          */
-        loadStyleSheet: function (source, callback) {
-            var cssElement = document.createElement('link')
+        loadStyleSheet(source, callback) {
+            const cssElement = document.createElement('link')
 
             cssElement.setAttribute('rel', 'stylesheet')
             cssElement.setAttribute('type', 'text/css')
             cssElement.setAttribute('href', source)
             cssElement.addEventListener('load', callback, false)
 
-            if (typeof cssElement != 'undefined') {
-                document.getElementsByTagName('head')[0].appendChild(cssElement)
-            }
+            document.head.appendChild(cssElement)
 
             return cssElement
         },
@@ -144,12 +138,12 @@ AssetManager = function () {
         /*
          * Loads JavaScript files in sequence
          */
-        loadJavaScript: function (sources, callback) {
+        loadJavaScript(sources, callback) {
             if (sources.length <= 0)
                 return callback()
 
-            var source = sources.shift(),
-                jsElement = document.createElement('script');
+            const source = sources.shift(),
+                jsElement = document.createElement('script')
 
             jsElement.setAttribute('type', 'text/javascript')
             jsElement.setAttribute('src', source)
@@ -157,32 +151,31 @@ AssetManager = function () {
                 o.loadJavaScript(sources, callback)
             }, false)
 
-            if (typeof jsElement != 'undefined') {
-                document.getElementsByTagName('head')[0].appendChild(jsElement)
-            }
+            document.head.appendChild(jsElement)
         },
 
         /*
          * Loads Image files
          */
-        loadImage: function (sources, callback) {
+        loadImage(sources, callback) {
             if (sources.length <= 0)
                 return callback()
 
-            var loaded = 0
-            $.each(sources, function (index, source) {
-                var img = new Image()
+            let loaded = 0
+            sources.forEach((source) => {
+                const img = new Image()
                 img.onload = function () {
                     if (++loaded == sources.length && callback)
                         callback()
                 }
                 img.src = source
             })
-        }
+        },
+    }
 
-    };
+    return o
+}
 
-    return o;
-};
-
-assetManager = new AssetManager();
+window.AssetManager = AssetManager
+window.assetManager = new AssetManager()
+ti.assetManager = window.assetManager

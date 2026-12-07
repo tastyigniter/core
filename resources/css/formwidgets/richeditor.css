@@ -1,24 +1,17 @@
-.note-editor.note-frame {
+.field-richeditor .jodit-container:not(.jodit_inline) {
   border-color: var(--bs-gray-300);
 }
-.note-editor.note-frame .note-toolbar {
+
+.field-richeditor .jodit-toolbar__box:not(:empty) {
   background-color: var(--bs-gray-200);
   border-radius: 3px 3px 0 0;
 }
-.note-editor.note-frame .note-toolbar .btn-group .btn + .btn {
-  margin-left: -1px;
-}
 
-.note-editor.note-frame .note-statusbar {
+.field-richeditor .jodit-status-bar {
   background-color: var(--bs-gray-200);
   border-top: 1px solid var(--bs-gray-300);
-  margin-top: -1px;
 }
 
-.note-editor.note-frame .note-status-output {
-  height: 11px;
-}
-
-.note-editor .note-editable {
+.field-richeditor .jodit-wysiwyg {
   background-color: var(--bs-white);
 }

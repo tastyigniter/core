@@ -1,16 +1,16 @@
 /**
  * Load required plugins.
  */
-window.$ = window.jQuery = require('jquery');
 window.Popper = require('@popperjs/core');
 window.bootstrap = require('bootstrap');
 window.Cookies = require('js-cookie');
 window.moment = require('moment');
 
 window.Swal = require('sweetalert2/dist/sweetalert2.js');
-require('js-cookie');
-window.Dropzone = require("dropzone");
+const dropzone = require('dropzone');
+window.Dropzone = dropzone.Dropzone || dropzone.default || dropzone;
 
+require('./core');
 require('./partials/request');
 require('./partials/loader.bar');
 require('./partials/loader.progress');
