@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Igniter\System\Classes;
 
 use Igniter\Flame\Pagic\TemplateSandbox;
-use Igniter\Flame\Support\StringParser;
 use Igniter\System\Classes\MailBuilder\CompileContext;
 use Igniter\System\Classes\MailBuilder\MailBuilder;
 use Igniter\System\Classes\MailBuilder\MailVariables;
@@ -57,6 +56,9 @@ class MailManager
 
     /** Theme CSS used instead of the saved mail theme, while previewing unsaved colours. */
     protected ?string $customCssOverride = null;
+
+    /** Placeholder data of the views being rendered, for partials rendered inside them. */
+    protected array $placeholderDataStack = [];
 
     public function applyMailerConfigValues(): void
     {
@@ -303,11 +305,27 @@ class MailManager
 
     public function renderView(string $content, array $data = []): HtmlString
     {
+        return $this->renderViewWithPlaceholders($content, $data, $data);
+    }
+
+    /**
+     * Renders the view with Blade. Legacy `{variable}` placeholders are read
+     * from the view source only, never from the rendered values.
+     */
+    protected function renderViewWithPlaceholders(string $content, array $data, array $placeholderData): HtmlString
+    {
         $this->registerBladeDirectives();
 
-        $content = Blade::render($content, $data);
+        $placeholders = new MailPlaceholders($placeholderData);
+        $this->placeholderDataStack[] = $placeholderData;
 
-        return new HtmlString((new StringParser)->parse($content, $data));
+        try {
+            $content = Blade::render($placeholders->protect($content), $data);
+        } finally {
+            array_pop($this->placeholderDataStack);
+        }
+
+        return new HtmlString($placeholders->restore($content));
     }
 
     public function startPartial(string $code, array $params = []): void
@@ -334,7 +352,10 @@ class MailManager
         $content = $partial->text ?: $partial->html;
         $content = $this->isRenderingHtml ? $partial->html : $content;
 
-        return $this->renderView($content, $params);
+        // Placeholders in the partial may also use variables of the view it is rendered in
+        $placeholderData = array_merge(end($this->placeholderDataStack) ?: [], $params);
+
+        return $this->renderViewWithPlaceholders($content, $params, $placeholderData);
     }
 
     //
