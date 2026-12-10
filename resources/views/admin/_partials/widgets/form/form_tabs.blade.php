@@ -20,6 +20,7 @@
         <div
             @class([
                 'tab-pane p-3',
+                $tabs->getPaneCssClass($name),
                 'active' => (('#'.$tabs->section.'tab-'.$loop->iteration) == $activeTab)
             ])
             id="{{ $tabs->section.'tab-'.$loop->iteration }}">

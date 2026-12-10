@@ -20,6 +20,7 @@ it('constructs correctly', function() {
         ->and($formTabs->suppressTabs)->toBeTrue()
         ->and($formTabs->section)->toBe('outside')
         ->and($formTabs->cssClass)->toBeNull()
+        ->and($formTabs->paneCssClass)->toBe([])
         ->and($formTabs->getIterator())->toBeIterable()
         ->and($formTabs->hasFields())->toBeFalse()
         ->and($formTabs->offsetSet('newField', $this->formField))->toBeNull()
@@ -76,4 +77,14 @@ it('gets all fields correctly', function() {
     $formTabs->addField('testField', $this->formField, 'Test Tab');
 
     expect($formTabs->getAllFields())->toHaveKey('testField');
+});
+
+it('returns the pane css class for a tab', function() {
+    $formTabs = new FormTabs('primary', [
+        'paneCssClass' => ['Rule' => 'bg-light'],
+    ]);
+
+    expect($formTabs->paneCssClass)->toBe(['Rule' => 'bg-light'])
+        ->and($formTabs->getPaneCssClass('Rule'))->toBe('bg-light')
+        ->and($formTabs->getPaneCssClass('Logs'))->toBeNull();
 });
