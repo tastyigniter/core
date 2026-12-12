@@ -413,6 +413,13 @@ if (!function_exists('page_url')) {
     }
 }
 
+if (!function_exists('safe_redirect_url')) {
+    function safe_redirect_url(mixed $url, string $fallback): string
+    {
+        return MainHelper::safeRedirectUrl($url, $fallback);
+    }
+}
+
 if (!function_exists('site_url')) {
     /**
      * Site URL

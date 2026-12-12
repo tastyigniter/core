@@ -190,6 +190,19 @@ it('does not store the active tab when storeActiveTab is off', function() {
         ->and($this->formWidget->render())->toContain('data-store-active-tab="false"');
 });
 
+it('adds pane css class to the matching tab pane', function() {
+    $this->widgetConfig['tabs']['paneCssClass'] = ['tab1' => 'bg-light custom-pane'];
+
+    $formWidget = new Form($this->controller, $this->widgetConfig);
+    $formWidget->bindToController();
+
+    $html = $formWidget->render(['section' => 'primary']);
+
+    expect($html)->toMatch('/<div\s+class="tab-pane p-3 bg-light custom-pane[^"]*"\s+id="primarytab-1"/')
+        ->and($html)->toMatch('/<div\s+class="tab-pane p-3[^"]*"\s+id="primarytab-2"/')
+        ->and($html)->not->toMatch('/class="[^"]*custom-pane[^"]*"\s+id="primarytab-2"/');
+});
+
 it('adds field correctly', function() {
     $fields = ['testField' => ['label' => 'Test Field']];
     $this->formWidget->addFields($fields);

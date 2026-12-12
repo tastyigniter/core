@@ -6,6 +6,7 @@ namespace Igniter\Tests\System\Classes;
 
 use Igniter\System\Classes\MailManager;
 use Igniter\System\Models\MailLayout;
+use Igniter\System\Models\MailPartial;
 use Igniter\System\Models\MailTemplate;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
@@ -211,4 +212,88 @@ it('resolves the mail logo url', function() {
     setting()->set('mail_logo', 'mail-logo.png');
 
     expect($manager->resolveLogoUrl(['site_logo' => 'logo.png']))->not->toBe('');
+});
+
+it('does not expand placeholders inside rendered variable values', function() {
+    $manager = resolve(MailManager::class);
+    $data = [
+        'full_name' => '<a href="https://evil.example">x</a>',
+        'contact_message' => 'hi {full_name} {order_menus}[{menu_name}]{/order_menus}',
+        'order_menus' => [['menu_name' => '<i>menu</i>']],
+    ];
+    $template = new MailTemplate([
+        'subject' => 'Contact {{ $contact_message }}',
+        'body' => 'Message: {{ $contact_message }}',
+        'plain_body' => 'Message: {{ $contact_message }}',
+    ]);
+
+    expect($manager->renderView('{{ $contact_message }}', $data)->toHtml())
+        ->toBe('hi {full_name} {order_menus}[{menu_name}]{/order_menus}')
+        ->and($manager->renderTemplate($template, $data)->toHtml())
+        ->toBe("<p>Message: hi {full_name} {order_menus}[{menu_name}]{/order_menus}</p>\n")
+        ->and($manager->renderTextTemplate($template, $data)->toHtml())
+        ->toBe('Message: hi {full_name} {order_menus}[{menu_name}]{/order_menus}')
+        ->and($manager->renderSubject($template, $data))
+        ->toBe('Contact hi {full_name} {order_menus}[{menu_name}]{/order_menus}');
+});
+
+it('does not expand placeholders inside values rendered in the layout', function() {
+    $manager = resolve(MailManager::class);
+    $template = new MailTemplate(['subject' => 'Subject', 'body' => '{{ $comment }}']);
+    $layout = new MailLayout;
+    $layout->layout = '{!! $body !!} {{ $comment }}';
+    $template->setRelation('layout', $layout);
+
+    expect($manager->renderTemplate($template, ['comment' => '{name}', 'name' => '<b>x</b>'])->toHtml())
+        ->toBe("<p>{name}</p>\n {name}");
+});
+
+it('expands escaped placeholders from the template source', function() {
+    $manager = resolve(MailManager::class);
+    $data = ['first_name' => '<b>Sam</b> & Co', 'reset_link' => 'https://example.com/reset?a=1&b=2'];
+    $template = new MailTemplate([
+        'subject' => 'Hi {first_name}',
+        'body' => 'Hi {first_name}, {missing}',
+        'plain_body' => 'Hi {first_name}',
+    ]);
+
+    expect($manager->renderView('Hi {first_name} {missing}', $data)->toHtml())
+        ->toBe('Hi &lt;b&gt;Sam&lt;/b&gt; &amp; Co {missing}')
+        ->and($manager->renderTemplate($template, $data)->toHtml())
+        ->toBe("<p>Hi &lt;b&gt;Sam&lt;/b&gt; &amp; Co, {missing}</p>\n")
+        ->and($manager->renderTextTemplate($template, $data)->toHtml())
+        ->toBe('Hi <b>Sam</b> & Co')
+        ->and($manager->renderSubject($template, $data))
+        ->toBe('Hi <b>Sam</b> & Co');
+    $template->body = "@partial('button', ['url' => '{reset_link}'])\nReset\n@endpartial";
+    $template->plain_body = "@partial('button', ['url' => '{reset_link}'])\nReset\n@endpartial";
+
+    expect($manager->renderTemplate($template, $data)->toHtml())
+        ->toContain('href="https://example.com/reset?a=1&amp;b=2"')
+        ->and($manager->renderTextTemplate($template, $data)->toHtml())
+        ->toBe('Reset <https://example.com/reset?a=1&b=2>');
+});
+
+it('expands partial source placeholders with the variables of the view it is rendered in', function() {
+    $manager = resolve(MailManager::class);
+    MailPartial::create(['code' => 'test_placeholders', 'html' => '{site_name}: {label} {{ $label }}', 'text' => '']);
+
+    $data = ['site_name' => '<b>Site</b>', 'comment' => '<i>{site_name}</i>'];
+
+    expect($manager->renderView("@partial('test_placeholders', ['label' => '[{site_name}]'])\n@endpartial", $data)->toHtml())
+        ->toBe('&lt;b&gt;Site&lt;/b&gt;: [&lt;b&gt;Site&lt;/b&gt;] [&lt;b&gt;Site&lt;/b&gt;]')
+        ->and($manager->renderView("@partial('test_placeholders', ['label' => \$comment])\n@endpartial", $data)->toHtml())
+        ->toBe('&lt;b&gt;Site&lt;/b&gt;: &lt;i&gt;{site_name}&lt;/i&gt; &lt;i&gt;{site_name}&lt;/i&gt;');
+});
+
+it('expands the body and slot placeholders as rendered html', function() {
+    $manager = resolve(MailManager::class);
+    MailPartial::create(['code' => 'test_slot', 'html' => '<div>{slot}</div>', 'text' => '']);
+    $template = new MailTemplate(['subject' => 'Subject', 'body' => "**{name}**\n\n@partial('test_slot')\n{{ \$comment }}\n@endpartial"]);
+    $layout = new MailLayout;
+    $layout->layout = '<main>{body}</main>';
+    $template->setRelation('layout', $layout);
+
+    expect($manager->renderTemplate($template, ['name' => '<i>x</i>', 'comment' => '{body}<b>c</b>'])->toHtml())
+        ->toBe("<main><p><strong>&lt;i&gt;x&lt;/i&gt;</strong></p>\n<div>{body}&lt;b&gt;c&lt;/b&gt;</div>\n</main>");
 });
