@@ -265,8 +265,8 @@ it('expands escaped placeholders from the template source', function() {
         ->toBe('Hi <b>Sam</b> & Co')
         ->and($manager->renderSubject($template, $data))
         ->toBe('Hi <b>Sam</b> & Co');
-
-    $template->body = $template->plain_body = "@partial('button', ['url' => '{reset_link}'])\nReset\n@endpartial";
+    $template->body = "@partial('button', ['url' => '{reset_link}'])\nReset\n@endpartial";
+    $template->plain_body = "@partial('button', ['url' => '{reset_link}'])\nReset\n@endpartial";
 
     expect($manager->renderTemplate($template, $data)->toHtml())
         ->toContain('href="https://example.com/reset?a=1&amp;b=2"')
