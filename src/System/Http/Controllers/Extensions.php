@@ -109,14 +109,14 @@ class Extensions extends AdminController
             $extensionManager->deleteExtension($extensionCode);
             flash()->success(sprintf(lang('igniter::admin.alert_success'), 'Extension deleted '));
 
-            return $this->redirectBack();
+            return $this->redirect('extensions');
         }
 
         // Extension must be disabled before it can be deleted
         if (!$extensionClass->disabled) {
             flash()->warning(sprintf(lang('igniter::admin.alert_error_nothing'), lang('igniter::admin.text_deleted').lang('igniter::system.extensions.alert_is_installed')));
 
-            return $this->redirectBack();
+            return $this->redirect('extensions');
         }
 
         // Lets display a delete confirmation screen

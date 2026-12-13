@@ -67,7 +67,7 @@ it('fails to load extension delete page when extension is not found', function()
 
     actingAsSuperUser()
         ->get(route('igniter.system.extensions', ['slug' => 'delete/igniter.tests']))
-        ->assertRedirect();
+        ->assertRedirect(admin_url('extensions'));
 });
 
 it('fails to load extension delete page when extension is not disabled', function() {
@@ -83,7 +83,7 @@ it('fails to load extension delete page when extension is not disabled', functio
 
     actingAsSuperUser()
         ->get(route('igniter.system.extensions', ['slug' => 'delete/igniter.tests']))
-        ->assertRedirect();
+        ->assertRedirect(admin_url('extensions'));
 });
 
 it('loads extension readme', function() {

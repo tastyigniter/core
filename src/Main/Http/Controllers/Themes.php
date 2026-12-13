@@ -153,7 +153,7 @@ class Themes extends AdminController
                 lang('igniter::admin.text_deleted').lang('igniter::system.themes.text_theme_is_active'),
             ));
 
-            return $this->redirectBack();
+            return $this->redirect('themes');
         }
 
         // Theme not found in filesystem so delete from database
@@ -163,7 +163,7 @@ class Themes extends AdminController
             $model->delete();
             flash()->success(sprintf(lang('igniter::admin.alert_success'), 'Theme deleted '));
 
-            return $this->redirectBack();
+            return $this->redirect('themes');
         }
 
         // Let's display a delete confirmation screen

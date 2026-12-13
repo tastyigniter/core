@@ -39,7 +39,7 @@ it('redirects when unable to delete an active theme', function() {
 
     actingAsSuperUser()
         ->get(route('igniter.main.themes', ['slug' => 'delete/tests-theme']))
-        ->assertRedirect();
+        ->assertRedirect(admin_url('themes'));
 });
 
 it('deletes and redirect when theme exists in database and not filesystem', function() {
@@ -49,7 +49,7 @@ it('deletes and redirect when theme exists in database and not filesystem', func
 
     actingAsSuperUser()
         ->get(route('igniter.main.themes', ['slug' => 'delete/no-theme']))
-        ->assertRedirect();
+        ->assertRedirect(admin_url('themes'));
 });
 
 it('loads delete theme page', function() {
