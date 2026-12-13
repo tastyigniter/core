@@ -87,6 +87,19 @@ it('sorts by date when fetching files', function() {
     expect($result[0])->name->toBe('file3.jpg');
 });
 
+it('sorts by extension when fetching files', function() {
+    $filesystem = mock(Filesystem::class);
+    Storage::shouldReceive('disk')->andReturn($filesystem);
+    $filesystem->shouldReceive('files')->andReturn(['b.png', 'a.jpg', 'c.gif']);
+    $filesystem->shouldReceive('lastModified')->andReturn(now()->timestamp);
+    $filesystem->shouldReceive('size')->andReturn(1024);
+    $filesystem->shouldReceive('url')->andReturn('http://example.com/file.jpg');
+
+    $result = $this->mediaLibrary->fetchFiles('/', ['extension', 'ascending']);
+
+    expect(array_column($result, 'name'))->toBe(['c.gif', 'a.jpg', 'b.png']);
+});
+
 it('returns file contents when get is called', function() {
     $filesystem = mock(Filesystem::class);
     Storage::shouldReceive('disk')->andReturn($filesystem);

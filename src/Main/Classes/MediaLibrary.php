@@ -408,6 +408,9 @@ class MediaLibrary
                     }
 
                     return $a->size < $b->size ? 1 : 0;
+                case 'extension':
+                    return strcasecmp(pathinfo((string)$a->path, PATHINFO_EXTENSION), pathinfo((string)$b->path, PATHINFO_EXTENSION))
+                        ?: strcasecmp((string)$a->path, (string)$b->path);
             }
         });
 

@@ -120,7 +120,7 @@ class MediaManager extends BaseWidget
     public function onSetSorting(): array
     {
         $data = $this->validate(post(), [
-            'sortBy' => ['required', 'in:name,size,date'],
+            'sortBy' => ['required', 'in:name,size,date,extension'],
             'path' => ['string', 'starts_with:/', 'not_regex:(\.\.)', $this->validateFileExists()],
         ]);
 

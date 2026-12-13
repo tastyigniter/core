@@ -83,6 +83,15 @@ it('starts a newly chosen sort field in the default direction', function() {
         ->and($this->mediaManagerWidget->getSession('media_sort_by'))->toBe(['size', 'descending']);
 });
 
+it('sets sorting by type', function() {
+    request()->request->add(['sortBy' => 'extension', 'path' => '/test-folder']);
+    app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
+    $mediaLibrary->shouldReceive('exists')->with('/test-folder')->andReturnTrue();
+    prepareMediaLibraryForRender($mediaLibrary);
+    expect($this->mediaManagerWidget->onSetSorting())->toBeArray()
+        ->and($this->mediaManagerWidget->getSession('media_sort_by'))->toBe(['extension', 'descending']);
+});
+
 it('fails validation when setting sorting', function() {
     request()->request->add(['sortBy' => 'name', 'direction' => 'invalid', 'path' => '/test-folder']);
     app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
