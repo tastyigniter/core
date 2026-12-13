@@ -108,11 +108,13 @@ it('sets filter correctly', function() {
 });
 
 it('sets search term correctly', function() {
-    expect(fn() => $this->mediaManagerWidget->onSearch())->toThrow(ValidationException::class);
-
     request()->request->add(['search' => 'filename']);
     expect($this->mediaManagerWidget->onSearch())->toBeArray()
         ->and($this->mediaManagerWidget->getSession('media_search'))->toBe('filename');
+
+    request()->request->set('search', null);
+    expect($this->mediaManagerWidget->onSearch())->toBeArray()
+        ->and($this->mediaManagerWidget->getSession('media_search'))->toBe('');
 });
 
 it('throws exception when validation fails in onGoToFolder', function() {

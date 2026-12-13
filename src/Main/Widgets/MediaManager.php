@@ -154,10 +154,11 @@ class MediaManager extends BaseWidget
     public function onSearch(): array
     {
         $data = $this->validate(post(), [
-            'search' => ['required', 'string'],
+            'search' => ['nullable', 'string'],
         ]);
 
-        $this->setSearchTerm(array_get($data, 'search'));
+        // An empty term clears the search.
+        $this->setSearchTerm((string)array_get($data, 'search'));
 
         $this->prepareVars();
 
