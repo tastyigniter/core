@@ -588,7 +588,8 @@ class MediaManager extends BaseWidget
     {
         $sort = $this->getSortBy();
         $direction = 'descending';
-        if ($sort && in_array($direction, $sort)) {
+        // Choosing the field already sorted by flips its direction; another field starts afresh.
+        if ($sort && ($sort[0] ?? null) === $sortBy && ($sort[1] ?? null) === 'descending') {
             $direction = 'ascending';
         }
 
