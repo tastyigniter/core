@@ -58,15 +58,17 @@ it('renders with editor config', function() {
         ->and($config['theme'])->toHaveCount(18)
         ->and($config['lang'])->toHaveKey('undo')
         ->and(collect($config['blocks'])->firstWhere('code', 'legacy')['hidden'])->toBeTrue()
-        ->and($widget->vars['blocks'])->toHaveCount(3);
+        ->and($widget->vars['blocks'])->toHaveCount(2);
 });
 
 it('loads saved blocks and starter blocks', function() {
     $saved = ($this->makeWidget)(new MailTemplate, 'template', json_encode([['id' => 'b1', 'code' => 'divider']]));
     $layout = ($this->makeWidget)(new MailLayout, 'layout', null, 'blocks');
     $partial = ($this->makeWidget)(new MailPartial, 'partial', null, 'blocks');
+    $template = ($this->makeWidget)(new MailTemplate, 'template', null);
 
     expect(array_column($saved->getBlocks(), 'code'))->toBe(['divider'])
+        ->and(array_column($template->getBlocks(), 'code'))->toBe(['heading', 'text'])
         ->and(array_column($layout->getBlocks(), 'code'))->toBe(['header', 'content_slot', 'footer'])
         ->and(array_column($partial->getBlocks(), 'code'))->toBe(['slot']);
 });
