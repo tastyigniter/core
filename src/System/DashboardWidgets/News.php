@@ -41,7 +41,7 @@ class News extends BaseDashboardWidget
                 'label' => 'igniter::admin.dashboard.text_news_count',
                 'default' => 6,
                 'type' => 'select',
-                'options' => range(1, 10),
+                'options' => array_combine(range(1, 10), range(1, 10)),
                 'validationRule' => 'required|integer',
             ],
         ];
