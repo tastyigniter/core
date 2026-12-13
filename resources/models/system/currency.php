@@ -159,6 +159,9 @@ $config['form']['fields'] = [
         'label' => 'igniter::system.currencies.label_rate',
         'type' => 'number',
         'span' => 'right',
+        'attributes' => [
+            'step' => 'any',
+        ],
     ],
     'symbol_position' => [
         'label' => 'igniter::system.currencies.label_symbol_position',

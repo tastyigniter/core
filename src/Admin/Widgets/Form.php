@@ -600,6 +600,18 @@ class Form extends BaseWidget
     }
 
     /**
+     * Number fields keep their decimals only when the field's step attribute
+     * allows them, e.g. 'attributes' => ['step' => 'any'].
+     */
+    protected function castNumberFieldValue(FormField $field, mixed $value): int|float
+    {
+        $step = array_get($field->attributes, 'field.step');
+        $allowsDecimals = $step === 'any' || (is_numeric($step) && floor((float)$step) !== (float)$step);
+
+        return $allowsDecimals && is_numeric($value) ? $value + 0 : (int)$value;
+    }
+
+    /**
      * Returns post data from a submitted form.
      */
     public function getSaveData(): array
@@ -629,8 +641,10 @@ class Form extends BaseWidget
                 $this->dataArraySet($result, $parts, $value);
             } elseif ($value !== false) {
                 $value = match ($field->type) {
-                    // Number and switch fields should be converted to integers
-                    'number', 'switch' => !is_null($value) ? (int)$value : null,
+                    // Number fields are converted to integers, unless their step allows
+                    // decimals ("any" or a fraction), and switch fields to integers.
+                    'number' => !is_null($value) ? $this->castNumberFieldValue($field, $value) : null,
+                    'switch' => !is_null($value) ? (int)$value : null,
                     default => $value,
                 };
 

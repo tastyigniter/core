@@ -467,6 +467,29 @@ it('returns save data', function() {
         ->and($saveData['status_name'])->toBe('Test Value');
 });
 
+it('keeps the decimals of a number field only when its step allows them', function() {
+    request()->request->add([
+        'whole' => '1.25',
+        'any' => '1.25',
+        'fraction' => '0.5',
+        'blank' => null,
+    ]);
+    $this->widgetConfig['fields']['whole'] = ['type' => 'number'];
+    $this->widgetConfig['fields']['any'] = ['type' => 'number', 'attributes' => ['step' => 'any']];
+    $this->widgetConfig['fields']['fraction'] = ['type' => 'number', 'attributes' => ['step' => '0.01']];
+    $this->widgetConfig['fields']['blank'] = ['type' => 'number', 'attributes' => ['step' => 'any']];
+
+    $formWidget = new Form($this->controller, $this->widgetConfig);
+    $formWidget->bindToController();
+
+    $saveData = $formWidget->getSaveData();
+
+    expect($saveData['whole'])->toBe(1)
+        ->and($saveData['any'])->toBe(1.25)
+        ->and($saveData['fraction'])->toBe(0.5)
+        ->and($saveData['blank'])->toBeNull();
+});
+
 it('skips disabled, hidden and private field from save data', function() {
     $this->widgetConfig['fields'] = [
         'status_name' => [],
