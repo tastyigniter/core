@@ -73,14 +73,14 @@ it('sets ascending sorting correctly', function() {
         ->and($this->mediaManagerWidget->getSession('media_folder'))->toBe('/test-folder');
 });
 
-it('starts a newly chosen sort field in the default direction', function() {
+it('starts a newly chosen sort field ascending', function() {
     $this->mediaManagerWidget->putSession('media_sort_by', ['name', 'descending']);
     request()->request->add(['sortBy' => 'size', 'path' => '/test-folder']);
     app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
     $mediaLibrary->shouldReceive('exists')->with('/test-folder')->andReturnTrue();
     prepareMediaLibraryForRender($mediaLibrary);
     expect($this->mediaManagerWidget->onSetSorting())->toBeArray()
-        ->and($this->mediaManagerWidget->getSession('media_sort_by'))->toBe(['size', 'descending']);
+        ->and($this->mediaManagerWidget->getSession('media_sort_by'))->toBe(['size', 'ascending']);
 });
 
 it('sets sorting by type', function() {
@@ -89,7 +89,7 @@ it('sets sorting by type', function() {
     $mediaLibrary->shouldReceive('exists')->with('/test-folder')->andReturnTrue();
     prepareMediaLibraryForRender($mediaLibrary);
     expect($this->mediaManagerWidget->onSetSorting())->toBeArray()
-        ->and($this->mediaManagerWidget->getSession('media_sort_by'))->toBe(['extension', 'descending']);
+        ->and($this->mediaManagerWidget->getSession('media_sort_by'))->toBe(['extension', 'ascending']);
 });
 
 it('fails validation when setting sorting', function() {

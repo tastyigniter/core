@@ -587,11 +587,12 @@ class MediaManager extends BaseWidget
 
     protected function setSortBy(string $sortBy)
     {
+        // Choosing the field already sorted by flips its direction; another
+        // field starts ascending, as the manager does.
         $sort = $this->getSortBy();
-        $direction = 'descending';
-        // Choosing the field already sorted by flips its direction; another field starts afresh.
-        if ($sort && ($sort[0] ?? null) === $sortBy && ($sort[1] ?? null) === 'descending') {
-            $direction = 'ascending';
+        $direction = 'ascending';
+        if (($sort[0] ?? null) === $sortBy && ($sort[1] ?? null) !== 'descending') {
+            $direction = 'descending';
         }
 
         $sortBy = [$sortBy, $direction];
