@@ -79,6 +79,15 @@ class MailTemplates extends AdminController
         $this->asExtension('ListController')->index();
     }
 
+    public function create(?string $context = null): void
+    {
+        // Registered templates, layouts and partials are only written to the
+        // database on a sync; the create form needs them, e.g. to list layouts.
+        MailTemplate::syncAll();
+
+        $this->asExtension('FormController')->create($context);
+    }
+
     public function formExtendFields(Form $form): void
     {
         if ($form->context != 'create' && $field = $form->getField('code')) {

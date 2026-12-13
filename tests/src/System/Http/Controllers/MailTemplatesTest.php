@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Igniter\Tests\System\Http\Controllers;
 
 use Igniter\System\Classes\MailManager;
+use Igniter\System\Models\MailLayout;
+use Igniter\System\Models\MailPartial;
 use Igniter\System\Models\MailTemplate;
 
 it('loads mail templates index page', function() {
@@ -18,6 +20,24 @@ it('loads mail templates create page', function() {
         ->get(route('igniter.system.mail_templates', ['slug' => 'create']))
         ->assertOk();
 });
+
+it('syncs the registered mail records before showing a create page', function(string $route) {
+    MailTemplate::query()->delete();
+    MailLayout::query()->delete();
+    MailPartial::query()->delete();
+
+    actingAsSuperUser()
+        ->get(route($route, ['slug' => 'create']))
+        ->assertOk();
+
+    expect(MailLayout::query()->where('code', 'default')->exists())->toBeTrue()
+        ->and(MailTemplate::query()->count())->toBeGreaterThan(0)
+        ->and(MailPartial::query()->count())->toBeGreaterThan(0);
+})->with([
+    'igniter.system.mail_templates',
+    'igniter.system.mail_layouts',
+    'igniter.system.mail_partials',
+]);
 
 it('loads mail templates edit page', function() {
     $mailTemplate = MailTemplate::create();

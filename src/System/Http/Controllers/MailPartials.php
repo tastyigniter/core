@@ -13,6 +13,7 @@ use Igniter\Flame\Database\Model;
 use Igniter\System\Http\Controllers\Concerns\HasMailBuilder;
 use Igniter\System\Http\Requests\MailPartialRequest;
 use Igniter\System\Models\MailPartial;
+use Igniter\System\Models\MailTemplate;
 
 class MailPartials extends AdminController
 {
@@ -69,6 +70,15 @@ class MailPartials extends AdminController
         parent::__construct();
 
         AdminMenu::setContext('mail_templates', 'design');
+    }
+
+    public function create(?string $context = null): void
+    {
+        // Registered templates, layouts and partials are only written to the
+        // database on a sync; the create form needs them, e.g. to list layouts.
+        MailTemplate::syncAll();
+
+        $this->asExtension('FormController')->create($context);
     }
 
     public function formExtendFields(Form $form): void
