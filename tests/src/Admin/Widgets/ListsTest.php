@@ -103,6 +103,14 @@ it('renders correctly', function() {
     expect($this->listsWidget->render())->toBeString();
 });
 
+it('renders the bulk actions total as the number of matching records across pages', function() {
+    $this->listsWidget->pageLimit = 1;
+
+    $total = Status::count();
+    expect($total)->toBeGreaterThan(1)
+        ->and($this->listsWidget->render())->toContain('data-action-total-records="'.$total.'"');
+});
+
 it('prepares var correctly', function() {
     $this->listsWidget->prepareVars();
 
