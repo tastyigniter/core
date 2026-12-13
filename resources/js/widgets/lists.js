@@ -1,6 +1,6 @@
 // Submit list filter form on select change
 $(function () {
-    $(document).on('change', '.filter-scope select, .filter-scope input[type="checkbox"]', function (event) {
+    $(document).on('change', '.filter-scope select, .filter-scope input[type="checkbox"], .filter-scope input[type="date"]', function (event) {
         $(event.currentTarget).closest('form').submit()
     })
 })
