@@ -52,7 +52,7 @@
         return Swal.fire(FlashMessage.parseOptions(options)).then((result) => {
             if (result.isConfirmed) {
                 confirmCallback()
-            } else if (result.isDismissed) {
+            } else if (result.isDismissed && typeof cancelCallback === 'function') {
                 cancelCallback()
             }
         })
