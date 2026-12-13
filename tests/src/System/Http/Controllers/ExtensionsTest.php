@@ -249,7 +249,7 @@ it('updates extension settings', function() {
         ->assertOk();
 });
 
-it('flashes error when updates extension settings fails validation', function() {
+it('returns field errors when extension settings fail validation', function() {
     Extension::create([
         'name' => 'Igniter.Tests',
         'status' => 1,
@@ -269,7 +269,8 @@ it('flashes error when updates extension settings fails validation', function() 
             'X-Requested-With' => 'XMLHttpRequest',
             'X-IGNITER-REQUEST-HANDLER' => 'onSave',
         ])
-        ->assertOk();
+        ->assertStatus(406)
+        ->assertJsonStructure(['X_IGNITER_ERROR_FIELDS' => ['field']]);
 });
 
 it('updates extension settings and redirects to settings page', function() {

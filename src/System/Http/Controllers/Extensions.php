@@ -22,7 +22,6 @@ use Igniter\System\Models\Settings;
 use Igniter\System\Traits\ManagesUpdates;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request as HttpRequest;
-use Illuminate\Support\Facades\Request;
 
 class Extensions extends AdminController
 {
@@ -210,9 +209,7 @@ class Extensions extends AdminController
             });
         }
 
-        if ($this->formValidate($model, $this->formWidget) === false) {
-            return Request::ajax() ? ['#notification' => $this->makePartial('flash')] : false;
-        }
+        $this->formValidate($model, $this->formWidget);
 
         /** @var SettingsModel $model */
         if ($model->set($saveData)) {
@@ -310,13 +307,13 @@ class Extensions extends AdminController
         return $result ?: $model;
     }
 
-    protected function formValidate(Model $model, Form $form): array|false|null
+    protected function formValidate(Model $model, Form $form): ?array
     {
         if (!isset($form->config['rules'])) {
             return null;
         }
 
-        return $this->validatePasses($form->getSaveData(),
+        return $this->validate($form->getSaveData(),
             $form->config['rules'],
             array_get($form->config, 'validationMessages', []),
             array_get($form->config, 'validationAttributes', []),
