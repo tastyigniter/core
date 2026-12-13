@@ -36,6 +36,14 @@ it('ensures root path exists in listed folders', function() {
     expect($this->mediaLibrary->listAllFolders(null, ['exclude']))->toBe(['/', 'folder1', 'folder2/subfolder']);
 });
 
+it('lists folders relative to the library root', function() {
+    $filesystem = mock(Filesystem::class);
+    Storage::shouldReceive('disk')->andReturn($filesystem);
+    $filesystem->shouldReceive('directories')->andReturn(['media/uploads/folder1', 'media/uploads/folder2/subfolder']);
+
+    expect($this->mediaLibrary->listAllFolders())->toBe(['/', 'folder1', 'folder2/subfolder']);
+});
+
 it('lists files from cached', function() {
     Cache::put('main.media.contents', base64_encode(serialize([
         'single.directories./' => ['file1.jpg', 'file2.jpg'],

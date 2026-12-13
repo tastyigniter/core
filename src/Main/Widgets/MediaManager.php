@@ -515,15 +515,17 @@ class MediaManager extends BaseWidget
     {
         $result = [];
 
-        $currentFolder = $this->getCurrentFolder();
+        $currentFolder = '/'.trim($this->getCurrentFolder(), '/');
         $folderList = $this->getMediaLibrary()->listAllFolders();
 
         foreach ($folderList as $value) {
-            if ($value == $currentFolder) {
+            // Paths from the library root, as the other handlers expect: "/" or "/x/sub"
+            $path = '/'.trim($value, '/');
+            if ($path === $currentFolder) {
                 continue;
             }
 
-            $result[$value] = ($value != static::ROOT_FOLDER ? '/' : '').$value;
+            $result[$path] = $path;
         }
 
         return $result;

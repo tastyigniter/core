@@ -52,6 +52,17 @@ it('links the breadcrumb to the root and each parent folder', function() {
         ->and($html)->toContain('data-path="/uploads"');
 });
 
+it('lists folders as paths from the library root, without the current folder', function() {
+    $this->mediaManagerWidget->putSession('media_folder', '/uploads');
+    app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
+    $mediaLibrary->shouldReceive('listAllFolders')->andReturn(['/', 'uploads', 'uploads/menus']);
+    prepareMediaLibraryForRender($mediaLibrary);
+
+    $this->mediaManagerWidget->render();
+
+    expect($this->mediaManagerWidget->vars['folderList'])->toBe(['/' => '/', '/uploads/menus' => '/uploads/menus']);
+});
+
 it('loads assets correctly', function() {
     Assets::shouldReceive('addCss')->once()->with('mediamanager.css', 'mediamanager-css');
     Assets::shouldReceive('addJs')->once()->with('mediamanager.js', 'mediamanager-js');
