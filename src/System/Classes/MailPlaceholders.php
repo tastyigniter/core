@@ -130,7 +130,7 @@ class MailPlaceholders
                 };
             }
 
-            return is_scalar($value) ? e((string)$value) : '';
+            return is_scalar($value) ? MailMarkdownGuard::escape((string)$value) : '';
         }, $content);
     }
 }

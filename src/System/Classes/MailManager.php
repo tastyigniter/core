@@ -109,9 +109,17 @@ class MailManager
      */
     public function render(string $content, array $data = []): HtmlString
     {
-        $html = $this->renderView($content, $data);
+        // Variable values are held back while Markdown parses the template, so
+        // Markdown syntax in a value stays text instead of becoming markup.
+        $guard = MailMarkdownGuard::begin();
 
-        return Markdown::parse($html->toHtml());
+        try {
+            $html = Blade::usingEchoFormat(MailMarkdownGuard::ECHO_FORMAT, fn(): string => $this->renderView($content, $data)->toHtml());
+
+            return new HtmlString($guard->restore(Markdown::parse($html)->toHtml()));
+        } finally {
+            MailMarkdownGuard::end($guard);
+        }
     }
 
     /**
@@ -323,6 +331,9 @@ class MailManager
         } finally {
             array_pop($this->placeholderDataStack);
         }
+
+        // Values held back from Markdown may hold placeholder markers of this view
+        MailMarkdownGuard::current()?->transform($placeholders->restore(...));
 
         return new HtmlString($placeholders->restore($content));
     }
