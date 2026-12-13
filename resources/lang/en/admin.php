@@ -58,6 +58,7 @@ return [
     'button_new' => '<i class="fa fa-plus"></i>&nbsp;&nbsp;New',
     'button_delete' => '<i class="fa fa-trash-o"></i>&nbsp;&nbsp;Delete',
     'button_add' => 'Add',
+    'button_back' => 'Back',
     'button_continue' => 'Continue',
     'button_save' => '<i class="fa fa-save"></i>&nbsp;&nbsp;Save',
     'button_save_close' => '<i class="fa fa-save"></i>&nbsp;&nbsp;Save & Close',

@@ -300,6 +300,8 @@ return [
         'text_visible_set' => 'set',
         'text_visible_empty' => 'empty',
         'js_always_visible' => 'Always (no condition)',
+        'js_toolbar' => 'Mail builder toolbar',
+        'js_subject_placeholder' => 'Subject',
         'js_reset_template' => 'Reset to default',
         'js_confirm_reset' => 'This deletes the saved version from the database and uses the registered content instead. Your changes are lost. Continue?',
         'js_add_block' => 'Add block',
