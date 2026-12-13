@@ -120,6 +120,9 @@ class Lists extends BaseWidget
 
     protected array $bulkActionWidgets = [];
 
+    /** The page limit from the list configuration, before any saved setup. */
+    protected int $defaultPageLimit = 20;
+
     #[Override]
     public function initialize(): void
     {
@@ -138,7 +141,8 @@ class Lists extends BaseWidget
             'refreshInterval',
         ]);
 
-        $this->pageLimit = $this->getSession('page_limit', $this->pageLimit ?? 20);
+        $this->defaultPageLimit = $this->pageLimit ?? 20;
+        $this->pageLimit = $this->getSession('page_limit', $this->defaultPageLimit);
 
         if ($this->showPagination == 'auto') {
             $this->showPagination = $this->pageLimit && $this->pageLimit > 0;
@@ -1019,6 +1023,8 @@ class Lists extends BaseWidget
         $this->forgetSession('visible');
         $this->forgetSession('order');
         $this->forgetSession('page_limit');
+
+        $this->pageLimit = $this->defaultPageLimit;
 
         return $this->onRefresh();
     }

@@ -622,6 +622,17 @@ it('handles onResetSetup action', function() {
 
 });
 
+it('applies the configured page limit when the setup is reset', function() {
+    $this->listsWidget->putSession('page_limit', 40);
+    $listsWidget = new Lists($this->controller, $this->widgetConfig);
+    expect($listsWidget->pageLimit)->toBe(40);
+
+    $listsWidget->onResetSetup();
+
+    expect($listsWidget->pageLimit)->toBe(20)
+        ->and($listsWidget->vars['records']->perPage())->toBe(20);
+});
+
 it('handles onBulkAction action', function() {
     request()->query->add([
         'code' => 'delete',
