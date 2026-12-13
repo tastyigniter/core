@@ -400,6 +400,11 @@
                     'data-progress-indicator': this.t('saving'),
                 }, this.t('reset_template')) : null,
             )))
+
+            // Without a notice to carry it, Reset is offered in the toolbar, so a
+            // registered template that has been customised can still be reset.
+            const toolbarReset = this.element.querySelector('[data-mail-builder-reset]')
+            if (toolbarReset) toolbarReset.hidden = !canReset || notices.length > 0
         }
 
         renderPalette() {

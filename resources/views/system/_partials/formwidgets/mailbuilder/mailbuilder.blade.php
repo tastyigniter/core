@@ -46,6 +46,15 @@
                 </div>
                 <button
                     type="button"
+                    class="btn btn-outline-danger"
+                    data-request="onReset"
+                    data-request-confirm="@lang('igniter::system.mail_builder.js_confirm_reset')"
+                    data-progress-indicator="@lang('igniter::admin.text_saving')"
+                    data-mail-builder-reset
+                    hidden
+                >@lang('igniter::system.mail_builder.js_reset_template')</button>
+                <button
+                    type="button"
                     class="btn btn-primary"
                     data-request="onSave"
                     data-progress-indicator="@lang('igniter::admin.text_saving')"
