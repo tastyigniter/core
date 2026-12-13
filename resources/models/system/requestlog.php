@@ -60,7 +60,7 @@ $config['list']['columns'] = [
 ];
 
 $config['form']['fields'] = [
-    'currency_id' => [
+    'id' => [
         'label' => 'lang:igniter::admin.column_id',
         'type' => 'number',
         'span' => 'left',
