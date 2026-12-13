@@ -8,7 +8,26 @@ use Igniter\Flame\Exception\SystemException;
 use Igniter\Flame\Support\Facades\File;
 use Igniter\System\Classes\MailManager;
 use Igniter\System\Models\MailPartial;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\View;
+
+it('stores the partial parameters as a list', function() {
+    // Kept first: a later test flushes the model's event listeners.
+    $partial = MailPartial::create([
+        'code' => 'test-partial-params',
+        'name' => 'Test partial params',
+        'is_custom' => true,
+        'params' => [
+            '1' => ['name' => 'first', 'label' => 'First'],
+            '2' => ['name' => 'second', 'label' => 'Second'],
+        ],
+    ]);
+
+    $stored = json_decode((string)DB::table('mail_partials')->where('partial_id', $partial->getKey())->value('params'), true);
+
+    expect(array_is_list($stored))->toBeTrue()
+        ->and(array_column($stored, 'name'))->toBe(['first', 'second']);
+});
 
 it('returns partial when found by code', function() {
     $mailManager = mock(MailManager::class);
