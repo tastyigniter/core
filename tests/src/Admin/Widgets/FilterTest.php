@@ -137,15 +137,18 @@ it('clears correctly', function() {
 
     $this->filterWidget->onSubmit();
 
-    expect($this->filterWidget->getScopeValue('status'))->toEqual('value')
-        ->and($this->filterWidget->onClear())->toBeNull();
+    $containerId = '~#'.$this->filterWidget->getId('container');
 
-    $this->filterWidget->bindEvent('filter.submit', fn($params): array => ['triggered']);
+    expect($this->filterWidget->getScopeValue('status'))->toEqual('value')
+        ->and($this->filterWidget->onClear())->toHaveKey($containerId);
+
+    $this->filterWidget->bindEvent('filter.submit', fn($params): array => ['#list' => 'refreshed']);
 
     $response = $this->filterWidget->onClear();
 
     expect($this->filterWidget->getScopeValue('status'))->toBeNull()
-        ->and($response)->toEqual(['triggered']);
+        ->and($response)->toHaveKey('#list', 'refreshed')
+        ->and($response[$containerId])->toContain('id="'.$this->filterWidget->getId('container').'"');
 });
 
 it('returns select options', function() {

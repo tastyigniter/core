@@ -1,4 +1,4 @@
-<div class="d-flex px-3 py-2">
+<div id="{{ $this->getId('container') }}" class="d-flex px-3 py-2">
     @if($search)
         <div class="filter-search flex-grow-1">{!! $search !!}</div>
     @endif

@@ -172,14 +172,18 @@ class Filter extends BaseWidget
 
         $this->defineFilterScopes();
 
+        // Redraw the filter and search controls, so they no longer show
+        // (and send again) the values that were just cleared.
+        $redraw = ['~#'.$this->getId('container') => $this->render()];
+
         $result = $this->fireEvent('filter.submit', [$params]);
         if ($result && is_array($result)) {
             [$redirect] = $result;
 
-            return ($redirect instanceof RedirectResponse) ? $redirect : array_collapse($result);
+            return ($redirect instanceof RedirectResponse) ? $redirect : array_merge(array_collapse($result), $redraw);
         }
 
-        return null;
+        return $redraw;
     }
 
     public function getSelectOptions(string $scopeName): array

@@ -229,7 +229,14 @@ class ListController extends ControllerAction
                 $widget->setSearchTerm($searchWidget->getActiveTerm());
             }
 
-            $filterWidget->bindEvent('filter.submit', fn() => $widget->onRefresh());
+            $filterWidget->bindEvent('filter.submit', function() use ($widget, $filterWidget) {
+                // Clearing the filters also clears the search term.
+                if ($searchWidget = $filterWidget->getSearchWidget()) {
+                    $widget->setSearchTerm($searchWidget->getActiveTerm());
+                }
+
+                return $widget->onRefresh();
+            });
 
             $filterWidget->bindEvent('filter.extendScopesBefore', function() use ($filterWidget) {
                 $this->controller->listFilterExtendScopesBefore($filterWidget);
