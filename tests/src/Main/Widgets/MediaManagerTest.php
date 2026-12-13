@@ -40,6 +40,18 @@ it('renders correctly', function() {
         ]);
 });
 
+it('links the breadcrumb to the root and each parent folder', function() {
+    $this->mediaManagerWidget->putSession('media_folder', '/uploads/menus');
+    app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
+    prepareMediaLibraryForRender($mediaLibrary);
+
+    $html = $this->mediaManagerWidget->render();
+
+    expect(array_column($this->mediaManagerWidget->vars['breadcrumbs'], 'link'))->toBe(['/', '/uploads', '/uploads/menus'])
+        ->and($html)->toContain('data-media-breadcrumb')
+        ->and($html)->toContain('data-path="/uploads"');
+});
+
 it('loads assets correctly', function() {
     Assets::shouldReceive('addCss')->once()->with('mediamanager.css', 'mediamanager-css');
     Assets::shouldReceive('addJs')->once()->with('mediamanager.js', 'mediamanager-js');

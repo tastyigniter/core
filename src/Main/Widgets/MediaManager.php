@@ -696,11 +696,11 @@ class MediaManager extends BaseWidget
         $folder = $this->getCurrentFolder();
         if ($folderArray = explode('/', $folder)) {
             $tmpPath = '';
-            $result[] = ['name' => '<i class="fa fa-home"></i>'];
+            $result[] = ['name' => '<i class="fa fa-home"></i>', 'link' => static::ROOT_FOLDER];
             foreach ($folderArray as $p_dir) {
                 $tmpPath .= $p_dir.'/';
                 if ($p_dir !== '') {
-                    $result[] = ['name' => $p_dir, 'link' => $tmpPath];
+                    $result[] = ['name' => e($p_dir), 'link' => '/'.trim($tmpPath, '/')];
                 }
             }
         }
