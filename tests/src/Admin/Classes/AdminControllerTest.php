@@ -254,6 +254,45 @@ it('processes handler and returns handler flash message response', function() {
         ->and($response['result'])->toContain('This is a string response');
 });
 
+it('keeps a flash message with double quotes whole in the notification markup', function(string $kind) {
+    request()->headers->set('X-Requested-With', 'XMLHttpRequest');
+    request()->headers->set('X-IGNITER-REQUEST-HANDLER', 'onAjax');
+    $message = 'Docket queued for printer "Kitchen <b>One</b>"';
+
+    $controller = new class extends AdminController
+    {
+        public static string $kind;
+
+        public static string $message;
+
+        public function onAjax(): string
+        {
+            $flash = flash()->success(self::$message);
+            if (self::$kind === 'overlay') {
+                $flash->overlay();
+            }
+
+            return '';
+        }
+
+        public function index(): string
+        {
+            return '';
+        }
+    };
+    $controller::$kind = $kind;
+    $controller::$message = $message;
+
+    $response = $controller->remap('index');
+
+    $document = new \DOMDocument;
+    @$document->loadHTML('<html><body>'.$response['#notification'].'</body></html>');
+    $element = (new \DOMXPath($document))->query('//*[@data-html]')->item(0);
+
+    // The script reads the message as HTML from the attribute, so the markup it carries still renders.
+    expect($element?->getAttribute('data-html'))->toBe($message);
+})->with(['message', 'overlay']);
+
 it('processes handler and throws validation errors', function() {
     request()->headers->set('X-Requested-With', 'XMLHttpRequest');
     request()->headers->set('X-IGNITER-REQUEST-HANDLER', 'onAjax');
