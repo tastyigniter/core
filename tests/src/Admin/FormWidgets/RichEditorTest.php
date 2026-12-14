@@ -62,3 +62,13 @@ it('renders correctly', function() {
 
     $this->richEditorWidget->render();
 })->throws(Exception::class);
+
+it('returns no toolbar buttons when none are configured', function() {
+    $widget = new RichEditor($this->controller, $this->formField, [
+        'model' => new TestModel,
+    ]);
+
+    $widget->prepareVars();
+
+    expect($widget->vars['toolbarButtons'])->toBeNull();
+});

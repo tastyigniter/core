@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Igniter\Tests\Admin\Classes;
 
+use DOMDocument;
+use DOMXPath;
 use Igniter\Admin\Classes\AdminController;
 use Igniter\Admin\Classes\BaseWidget;
 use Igniter\Admin\Widgets\Menu;
@@ -285,9 +287,9 @@ it('keeps a flash message with double quotes whole in the notification markup', 
 
     $response = $controller->remap('index');
 
-    $document = new \DOMDocument;
+    $document = new DOMDocument;
     @$document->loadHTML('<html><body>'.$response['#notification'].'</body></html>');
-    $element = (new \DOMXPath($document))->query('//*[@data-html]')->item(0);
+    $element = (new DOMXPath($document))->query('//*[@data-html]')->item(0);
 
     // The script reads the message as HTML from the attribute, so the markup it carries still renders.
     expect($element?->getAttribute('data-html'))->toBe($message);

@@ -17,6 +17,7 @@ use Igniter\System\Facades\Assets;
 use Igniter\System\Models\Currency;
 use Igniter\User\Models\User;
 use InvalidArgumentException;
+use ReflectionProperty;
 
 beforeEach(function() {
     $this->controller = new class extends AdminController
@@ -728,4 +729,14 @@ it('throws exception when bulk action widget class does not exists', function() 
     $listsWidget->bindToController();
 
     $listsWidget->prepareVars();
+});
+
+it('discards a preset sort column that is not sortable', function() {
+    $this->listsWidget->defaultSort = ['status_id', 'asc'];
+    (new ReflectionProperty(Lists::class, 'sortColumn'))->setValue($this->listsWidget, 'not_a_column');
+
+    $this->listsWidget->prepareVars();
+
+    expect($this->listsWidget->vars['sortColumn'])->toBe('status_id')
+        ->and($this->listsWidget->vars['sortDirection'])->toBe('asc');
 });

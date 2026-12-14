@@ -725,3 +725,28 @@ function pendingMigrationsSetup(): array
 
     return [$updateManager, $pendingName];
 };
+
+it('returns no pending migrations when the migrations table does not exist', function() {
+    $migrator = mock(Migrator::class);
+    $migrator->shouldReceive('repositoryExists')->andReturnFalse();
+    app()->instance('migrator', $migrator);
+    app()->instance(Migrator::class, $migrator);
+
+    $updateManager = new UpdateManager;
+    $updateManager->clearPendingMigrationsCache();
+
+    expect($updateManager->getPendingMigrations())->toBe([]);
+
+    $updateManager->clearPendingMigrationsCache();
+});
+
+it('does not sync carte licence when carte key is missing', function() {
+    config(['igniter-system.carteKey' => null]);
+    Settings::setPref(['carte_key' => '', 'carte_info' => ['id' => 1]]);
+    Http::fake();
+
+    resolve(UpdateManager::class)->syncCarteLicence();
+
+    Http::assertNothingSent();
+    expect(params('carte_info'))->toBe(['id' => 1]);
+});

@@ -218,3 +218,18 @@ it('returns last element of suffix array', function() {
 
     expect($model->permalink_slug)->toBe('hello-world-world');
 });
+
+it('does not truncate slug when maximum length is disabled', function() {
+    $model = new class extends Page
+    {
+        protected $permalinkable = [
+            'permalink_slug' => ['source' => 'title', 'maximumLength' => 0],
+        ];
+    };
+
+    $model->title = str_repeat('Long Title ', 30);
+    $model->language_id = 1;
+    $model->save();
+
+    expect(strlen((string)$model->permalink_slug))->toBeGreaterThan(250);
+});

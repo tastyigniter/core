@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Igniter\Tests\Main\Http\Controllers;
 
+use Igniter\Admin\Facades\Template;
 use Igniter\Main\Classes\Theme;
 use Igniter\Main\Classes\ThemeManager;
+use Igniter\Main\Http\Controllers\Themes;
 use Igniter\Main\Models\Theme as ThemeModel;
 use Igniter\System\Facades\Assets;
+use ReflectionMethod;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 it('loads themes index page', function() {
@@ -181,4 +184,13 @@ it('serves a theme screenshot for the themes list', function() {
 
 it('returns not found for a theme screenshot that does not exist', function() {
     actingAsSuperUser()->get(admin_url('themes/screenshot/missing-theme'))->assertNotFound();
+});
+
+it('does not offer the page builder button for a theme without buildable pages', function() {
+    app()->instance(ThemeManager::class, $themeManager = mock(ThemeManager::class));
+    $themeManager->shouldReceive('findTheme')->with('missing-theme')->andReturnNull();
+    Template::shouldReceive('setButton')->never();
+
+    $controller = resolve(Themes::class);
+    (new ReflectionMethod($controller, 'offerPageBuilderButton'))->invoke($controller, 'missing-theme');
 });

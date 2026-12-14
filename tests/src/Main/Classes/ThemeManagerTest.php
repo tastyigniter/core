@@ -421,3 +421,8 @@ it('creates child theme successfully', function() {
         ->and($childTheme->description)->toBe('A Test theme for TastyIgniter front-end')
         ->and($childTheme->data)->toBe([]);
 });
+
+it('throws exception when renaming a theme source-root file to itself', function() {
+    expect(fn() => $this->themeManager->renameFile('_files/test-file', '_files/test-file', 'tests-theme'))
+        ->toThrow(SystemException::class, 'Theme template file already exists: _files/test-file');
+});

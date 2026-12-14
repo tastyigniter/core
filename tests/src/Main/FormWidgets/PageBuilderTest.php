@@ -6,8 +6,10 @@ namespace Igniter\Tests\Main\FormWidgets;
 
 use Igniter\Admin\Classes\FormField;
 use Igniter\Flame\Exception\FlashException;
+use Igniter\Flame\Support\Facades\File;
 use Igniter\Main\Classes\BlockManager;
 use Igniter\Main\Classes\Theme;
+use Igniter\Main\Classes\ThemeManager;
 use Igniter\Main\Events\ThemeGetActiveEvent;
 use Igniter\Main\FormWidgets\PageBuilder;
 use Igniter\Main\Models\ThemePage;
@@ -250,4 +252,49 @@ it('builds settings forms with their own model, not the parent form model', func
         ->and($models['pagebuilderAssetsForm'])->toBeInstanceOf(ThemePage::class)->not->toBe($parentModel)
         ->and($models['pagebuilderBlockForm'])->not->toBe($parentModel)
         ->and($models['pagebuilderBlockForm']->exists)->toBeFalse();
+});
+
+it('skips preloading field assets in preview mode', function() {
+    $html = ($this->makeWidget)(['previewMode' => true])->render();
+
+    expect($html)->toContain('data-control="page-builder"');
+});
+
+it('loads the form to name a new page', function() {
+    request()->request->add(['recordId' => '']);
+
+    $html = ($this->makeWidget)(['showPages' => true])->onLoadPageName();
+
+    expect($html)->toContain('onCreatePage')
+        ->toContain('name="pageCode" value=""');
+});
+
+it('loads the form to rename a page made with the builder', function() {
+    $path = sys_get_temp_dir().'/pagebuilder-widget-theme-'.uniqid();
+    File::makeDirectory($path.'/_layouts', 0777, true);
+    File::makeDirectory($path.'/_pages', 0777, true);
+    File::put($path.'/_layouts/default.blade.php', "---\ndescription: Default\n---\n@themePage");
+    File::put($path.'/_pages/about.blade.php', "---\ntitle: 'About us'\npermalink: /about\nlayout: default\n---\n@themeBlocks");
+
+    $theme = new Theme($path, ['code' => 'pagebuilder-widget-theme']);
+    $themeManager = resolve(ThemeManager::class);
+    $themeManager->themes['pagebuilder-widget-theme'] = $theme;
+    $themeManager->bootTheme($theme);
+
+    try {
+        request()->request->add(['recordId' => 'about']);
+
+        $html = ($this->makeWidget)([
+            'showPages' => true,
+            'themeCode' => 'pagebuilder-widget-theme',
+            'pageCode' => 'about',
+        ])->onLoadPageName();
+
+        expect($html)->toContain('onRenamePage')
+            ->toContain('name="pageCode" value="about"')
+            ->toContain('value="About us"');
+    } finally {
+        unset($themeManager->themes['pagebuilder-widget-theme']);
+        File::deleteDirectory($path);
+    }
 });

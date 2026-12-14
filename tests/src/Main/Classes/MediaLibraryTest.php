@@ -309,3 +309,22 @@ it('returns folder size', function() {
 
     expect($this->mediaLibrary->folderSize('/'))->toBe(3072);
 });
+
+it('reads stream contents when put is called with a resource', function() {
+    $filesystem = mock(Filesystem::class);
+    Storage::shouldReceive('disk')->andReturn($filesystem);
+    $filesystem->shouldReceive('put')->withArgs(fn(string $path, string $contents): bool => $path === 'media/uploads/file.jpg' && $contents === "\xFF\xD8\xFF\xD9")->andReturnTrue();
+
+    $stream = fopen('php://memory', 'r+');
+    fwrite($stream, "\xFF\xD8\xFF\xD9");
+    rewind($stream);
+
+    expect($this->mediaLibrary->put('file.jpg', $stream))->toBeTrue();
+
+    fclose($stream);
+});
+
+it('rejects non-string contents when put is called', function() {
+    expect(fn() => $this->mediaLibrary->put('file.jpg', ['not', 'a', 'string']))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_unsafe_file_content'));
+});

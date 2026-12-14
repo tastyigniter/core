@@ -147,3 +147,11 @@ it('updates and deletes a record successfully', function() {
     expect($this->finder->delete())->toBeTrue()
         ->and($this->finder->getSource())->toEqual($this->source);
 });
+
+it('returns results from memory cache when available', function() {
+    MemorySource::$cache['memory_cache_key'] = [['fileName' => 'cached-page']];
+
+    expect($this->finder->remember(10, 'memory_cache_key')->getCached())->toBe([['fileName' => 'cached-page']]);
+
+    MemorySource::$cache = [];
+});

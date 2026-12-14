@@ -7,6 +7,7 @@ namespace Igniter\Tests\Flame\Support;
 use Igniter\Flame\Database\Attach\Manipulator;
 use Igniter\Flame\Exception\ApplicationException;
 use Igniter\Flame\Support\MediaUploadValidator;
+use ReflectionMethod;
 
 beforeEach(function() {
     $this->validator = resolve(MediaUploadValidator::class);
@@ -102,3 +103,64 @@ it('rejects unsafe filenames when reducing to a basename', function(string $file
     'dot' => ['.'],
     'trailing slash' => ['/'],
 ]);
+
+it('rejects filenames containing null bytes or parent traversal', function(string $filename) {
+    expect(fn() => $this->validator->validateFilename($filename))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_invalid_path'));
+})->with([
+    'null byte' => ["photo.php\0.jpg"],
+    'parent traversal' => ['../photo.jpg'],
+]);
+
+it('rejects svg that sanitizes to nothing', function() {
+    expect(fn() => $this->validator->validateAndSanitize('logo.svg', 'not an svg document'))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_unsafe_file_content'));
+});
+
+it('rejects non-image content with unsafe payloads', function(string $payload) {
+    expect(fn() => $this->validator->validateAndSanitize('notes.txt', $payload))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_unsafe_file_content'));
+})->with([
+    'explicit php tag' => ['hello <?php echo 1; ?>'],
+    'short open tag' => ['hello <? echo 1; ?>'],
+    'embedded script' => ['hello <script>alert(1)</script>'],
+]);
+
+it('accepts safe non-image content', function() {
+    expect($this->validator->validateAndSanitize('notes.txt', '<?xml version="1.0"?><notes/>'))
+        ->toBe('<?xml version="1.0"?><notes/>');
+});
+
+it('rejects image content with apache directives', function() {
+    $payload = "\xFF\xD8\xFF".'SetHandler application/x-httpd-php';
+
+    expect(fn() => $this->validator->validateAndSanitize('photo.jpg', $payload))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_unsafe_file_content'));
+});
+
+it('validates webp image signatures', function() {
+    $payload = 'RIFF'."\x00\x00\x00\x00".'WEBPVP8 ';
+
+    expect($this->validator->validateAndSanitize('photo.webp', $payload))->toBe($payload)
+        ->and(fn() => $this->validator->validateAndSanitize('photo.webp', 'RIFF'."\x00\x00\x00\x00".'AVI '))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_invalid_image_content'))
+        ->and(fn() => $this->validator->validateAndSanitize('photo.webp', 'not a webp'))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_invalid_image_content'));
+});
+
+it('rejects images whose content does not match the extension signature', function() {
+    expect(fn() => $this->validator->validateAndSanitize('photo.gif', 'not a gif'))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_invalid_image_content'));
+});
+
+it('skips signature checks for image extensions without known magic bytes', function() {
+    config(['igniter-system.assets.media.imageExtensions' => ['avif']]);
+
+    expect($this->validator->validateAndSanitize('photo.avif', 'avif-bytes', ['avif']))->toBe('avif-bytes');
+});
+
+it('skips signature checks for svg image content', function() {
+    $method = new ReflectionMethod(MediaUploadValidator::class, 'assertValidImageContent');
+
+    expect($method->invoke($this->validator, '<svg/>', 'svg'))->toBeNull();
+});

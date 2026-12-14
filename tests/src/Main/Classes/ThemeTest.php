@@ -320,3 +320,17 @@ it('throws exception when getting template class for an invalid directory name',
     $theme = new Theme($this->themePath);
     expect(fn() => $theme->getTemplateClass('_invalid'))->toThrow(RuntimeException::class, 'Source Model not found for [_invalid].');
 });
+
+it('returns default theme code from config when database is missing', function() {
+    Event::fake();
+    Igniter::shouldReceive('hasDatabase')->andReturn(false);
+    config(['igniter-system.defaultTheme' => 'configThemeCode']);
+
+    expect(Theme::getActiveCode())->toBe('configThemeCode');
+});
+
+it('fills the child flag from config', function() {
+    $theme = new Theme('/path/to/theme', ['code' => 'themeCode', 'child' => false]);
+
+    expect($theme->child)->toBeFalse();
+});

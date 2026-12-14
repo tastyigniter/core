@@ -46,3 +46,13 @@ it('leaves output without markers unchanged', function() {
 
     expect($placeholders->restore('{name} {list}{name}{/list}'))->toBe('{name} {list}{name}{/list}');
 });
+
+it('keeps nested list placeholders as text when the row field is not a list', function() {
+    $placeholders = new MailPlaceholders([
+        'order_menus' => [['menu_name' => 'Pizza', 'menu_options' => 'none']],
+    ]);
+
+    $protected = $placeholders->protect('{order_menus}[{menu_name}{menu_options}({menu_name}){/menu_options}]{/order_menus}');
+
+    expect($placeholders->restore($protected))->toBe('[Pizza{menu_options}(Pizza){/menu_options}]');
+});

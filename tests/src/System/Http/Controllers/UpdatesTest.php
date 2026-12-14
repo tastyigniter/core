@@ -23,3 +23,18 @@ it('flashes error when requesting update list fails', function() {
         ->post(route('igniter.system.updates'))
         ->assertOk();
 });
+
+it('syncs carte licence when loading updates index page with a valid carte', function() {
+    $updateManager = mock(UpdateManager::class);
+    app()->instance(UpdateManager::class, $updateManager);
+    $updateManager->shouldReceive('hasValidCarte')->andReturnTrue();
+    $updateManager->shouldReceive('syncCarteLicence')->once();
+    $updateManager->shouldReceive('getCarteInfo')->andReturnNull();
+    $updateManager->shouldReceive('hasLicenceWarning')->andReturnFalse();
+    $updateManager->shouldReceive('requestUpdateList')->andThrow(new Exception('Error requesting update list'));
+    $updateManager->shouldReceive('hasPendingMigrations')->andReturnFalse();
+
+    actingAsSuperUser()
+        ->get(route('igniter.system.updates'))
+        ->assertOk();
+});

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Tests\System\Rules;
 
 use Igniter\System\Models\Currency;
+use Igniter\System\Rules\Currency as CurrencyRule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 
@@ -88,4 +89,40 @@ it('rejects non-numeric strings', function() {
     );
 
     expect($validator->fails())->toBeTrue();
+});
+
+it('fails validation with the numeric message for invalid values', function() {
+    $message = null;
+
+    (new CurrencyRule)->validate('price', 'free', function(string $fail) use (&$message): void {
+        $message = $fail;
+    });
+
+    expect($message)->toBe('validation.numeric');
+});
+
+it('rejects values that are neither strings nor numbers', function() {
+    expect((new CurrencyRule)->passes('price', null))->toBeFalse()
+        ->and((new CurrencyRule)->passes('price', ['11']))->toBeFalse();
+});
+
+it('ignores the thousand sign when it matches the decimal sign', function() {
+    Currency::factory()->create([
+        'decimal_sign' => ',',
+        'thousand_sign' => ',',
+    ])->makeDefault();
+    Currency::clearDefaultModels();
+
+    expect((new CurrencyRule)->passes('price', '1234,56'))->toBeTrue()
+        ->and((new CurrencyRule)->passes('price', '1,234,56'))->toBeFalse();
+});
+
+it('rejects strings not matching the default currency format', function() {
+    Currency::factory()->create([
+        'decimal_sign' => ',',
+        'thousand_sign' => '.',
+    ])->makeDefault();
+    Currency::clearDefaultModels();
+
+    expect((new CurrencyRule)->passes('price', 'free'))->toBeFalse();
 });
