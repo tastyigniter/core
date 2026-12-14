@@ -71,6 +71,8 @@ class Extensions extends AdminController
         AdminMenu::setContext('settings', 'system');
         AdminMenu::setPreviousUrl('settings');
 
+        $this->authorizeSettings();
+
         throw_if(!strlen((string)$vendor) || !strlen((string)$extension),
             new FlashException(lang('igniter::system.extensions.alert_setting_missing_id')),
         );
@@ -184,6 +186,8 @@ class Extensions extends AdminController
 
     public function edit_onSave(string $action, ?string $vendor = null, ?string $extension = null, ?string $context = null): array|false|RedirectResponse
     {
+        $this->authorizeSettings();
+
         throw_if(!strlen((string)$vendor) || !strlen((string)$extension),
             new FlashException(lang('igniter::system.extensions.alert_setting_missing_id')),
         );
@@ -323,5 +327,15 @@ class Extensions extends AdminController
     protected function extensionHasMigrations(string $extensionCode): bool
     {
         return array_key_exists($extensionCode, Igniter::migrationPath());
+    }
+
+    /**
+     * Extension settings are settings: the any-of gate lets Admin.Extensions alone through, so Site.Settings is checked too.
+     */
+    protected function authorizeSettings(): void
+    {
+        throw_unless($this->getUser()->hasPermission('Site.Settings'),
+            new FlashException(lang('igniter::admin.alert_user_restricted')),
+        );
     }
 }
