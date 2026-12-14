@@ -386,38 +386,36 @@ class UpdateManager
 
     public function getInstalledItems(?string $type = null): array
     {
-        if ($this->installedItems) {
-            return ($type && isset($this->installedItems[$type]))
-                ? $this->installedItems[$type] : $this->installedItems;
+        if (!$this->installedItems) {
+            $installedItems = [];
+
+            $extensionVersions = Extension::pluck('version', 'name');
+            foreach ($extensionVersions as $code => $version) {
+                $installedItems['extensions'][] = [
+                    'name' => $code,
+                    'ver' => $version,
+                    'type' => 'extension',
+                ];
+            }
+
+            $themeVersions = Theme::pluck('version', 'code');
+            foreach ($themeVersions as $code => $version) {
+                $installedItems['themes'][] = [
+                    'name' => $code,
+                    'ver' => $version,
+                    'type' => 'theme',
+                ];
+            }
+
+            // Kept grouped by type, so a later call for one type gets only that type.
+            $this->installedItems = $installedItems;
         }
-
-        $installedItems = [];
-
-        $extensionVersions = Extension::pluck('version', 'name');
-        foreach ($extensionVersions as $code => $version) {
-            $installedItems['extensions'][] = [
-                'name' => $code,
-                'ver' => $version,
-                'type' => 'extension',
-            ];
-        }
-
-        $themeVersions = Theme::pluck('version', 'code');
-        foreach ($themeVersions as $code => $version) {
-            $installedItems['themes'][] = [
-                'name' => $code,
-                'ver' => $version,
-                'type' => 'theme',
-            ];
-        }
-
-        $this->installedItems = array_collapse($installedItems);
 
         if (!is_null($type)) {
-            return $installedItems[$type] ?? [];
+            return $this->installedItems[$type] ?? [];
         }
 
-        return $this->installedItems;
+        return array_collapse($this->installedItems);
     }
 
     public function requestItemDetail(array $params): array

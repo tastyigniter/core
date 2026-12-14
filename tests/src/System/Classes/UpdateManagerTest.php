@@ -312,6 +312,7 @@ it('syncs carte licence metadata', function() {
 
 it('returns extensions installed items correctly', function() {
     Extension::create(['name' => 'extension1', 'version' => '1.0.0']);
+    Theme::create(['code' => 'test-installed-theme', 'name' => 'Test installed theme', 'version' => '1.0.0']);
     $expectedResponse = [
         'data' => [
             ['code' => 'extension1', 'icon' => null],
@@ -323,8 +324,12 @@ it('returns extensions installed items correctly', function() {
 
     $result = $updateManager->getInstalledItems('extensions');
 
+    // The second call reads the cached items, which must still hold only extensions.
     expect($result)->toBeArray()
-        ->and($result)->toBe($updateManager->getInstalledItems('extensions'));
+        ->and(array_unique(array_column($result, 'type')))->toBe(['extension'])
+        ->and($updateManager->getInstalledItems('extensions'))->toBe($result)
+        ->and(array_column($updateManager->getInstalledItems('themes'), 'name'))->toContain('test-installed-theme')
+        ->and(array_column($updateManager->getInstalledItems(), 'name'))->toContain('extension1', 'test-installed-theme');
 });
 
 it('marks update as ignored', function() {
