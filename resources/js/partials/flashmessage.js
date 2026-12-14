@@ -29,7 +29,9 @@
             return FlashMessage.overlay(options)
         }
 
-        options = $.extend(FlashMessage.TOAST_DEFAULTS, options, FlashMessage.getIcon(options))
+        // Merge into a new object: extending TOAST_DEFAULTS itself would carry one toast's text, html
+        // and icon over to the next
+        options = $.extend({}, FlashMessage.TOAST_DEFAULTS, options, FlashMessage.getIcon(options))
 
         return Swal.fire(FlashMessage.parseOptions(options))
     }
