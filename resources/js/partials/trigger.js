@@ -85,15 +85,35 @@
         this.$el.trigger('ti.triggerOn.afterUpdate', status)
     }
 
+    // While the fade runs, and after it with its fill mode, the field's opacity animation gives it
+    // a stacking context of its own, so an open dropdown in it (a Choices list) is painted under
+    // the next field. The classes go once the fade has played.
+    TriggerOn.prototype.toggleFadeIn = function (visible) {
+        var $el = this.$el
+
+        $el.off('animationend.ti.triggerapi')
+
+        if (!visible) {
+            $el.removeClass('animated fadeIn')
+            return
+        }
+
+        $el.addClass('animated fadeIn').on('animationend.ti.triggerapi', function (event) {
+            if (event.target !== event.currentTarget) return
+
+            $el.off('animationend.ti.triggerapi').removeClass('animated fadeIn')
+        })
+    }
+
     TriggerOn.prototype.updateTargetAction = function (action, status) {
         if (action == 'show') {
+            this.toggleFadeIn(status)
             this.$el
-                .toggleClass('animated fadeIn', status)
                 .toggleClass('hide', !status)
                 .trigger('hide.ti.triggerapi', [!status])
         } else if (action == 'hide') {
+            this.toggleFadeIn(!status)
             this.$el
-                .toggleClass('animated fadeIn', !status)
                 .toggleClass('hide', status)
                 .trigger('hide.ti.triggerapi', [status])
         } else if (action == 'enable') {
