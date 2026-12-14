@@ -118,6 +118,8 @@ it('loads theme file if exists', function() {
 });
 
 it('returns active theme code from event', function() {
+    // TestCase answers this event by name to pin tests-theme; that answer would come first.
+    Event::forget(ThemeGetActiveEvent::eventName());
     Event::listen(ThemeGetActiveEvent::class, fn(): string => 'activeThemeCode');
     expect(Theme::getActiveCode())->toBe('activeThemeCode');
 });
@@ -130,6 +132,8 @@ it('returns default theme code from config when no active theme', function() {
     Event::fake();
     Igniter::shouldReceive('hasDatabase')->andReturn(true);
     \Igniter\Main\Models\Theme::clearDefaultModel();
+    // The shared testbench database can hold another package's default theme row.
+    \Igniter\Main\Models\Theme::query()->update(['is_default' => 0]);
     \Igniter\Main\Models\Theme::factory()->create([
         'name' => 'Default Theme',
         'code' => 'defaultThemeCode',
