@@ -12,11 +12,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\View;
 
 it('stores the partial parameters as a list', function() {
-    // An earlier test in the same process may have booted the model against another
-    // event dispatcher, so register its beforeSave hook again on the current one.
-    MailPartial::flushEventListeners();
-    MailPartial::clearBootedModels();
-
     $partial = MailPartial::create([
         'code' => 'test-partial-params',
         'name' => 'Test partial params',
@@ -103,7 +98,8 @@ it('creates partials if not exist', function() {
         'test_code' => 'test_path',
     ]);
 
-    File::shouldReceive('get')->once()->andReturn("name = Test Partial\n===\ntext_content\n===\nhtml_content\n");
+    // Read once to create the partial, then again when the non-custom partial is fetched below.
+    File::shouldReceive('get')->twice()->andReturn("name = Test Partial\n===\ntext_content\n===\nhtml_content\n");
     View::shouldReceive('make->getPath')->andReturn('test_path');
 
     MailPartial::createPartials();

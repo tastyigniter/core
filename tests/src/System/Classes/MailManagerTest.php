@@ -276,7 +276,7 @@ it('expands escaped placeholders from the template source', function() {
 
 it('expands partial source placeholders with the variables of the view it is rendered in', function() {
     $manager = resolve(MailManager::class);
-    MailPartial::create(['code' => 'test_placeholders', 'html' => '{site_name}: {label} {{ $label }}', 'text' => '']);
+    MailPartial::create(['code' => 'test_placeholders', 'is_custom' => true, 'html' => '{site_name}: {label} {{ $label }}', 'text' => '']);
 
     $data = ['site_name' => '<b>Site</b>', 'comment' => '<i>{site_name}</i>'];
 
@@ -288,7 +288,7 @@ it('expands partial source placeholders with the variables of the view it is ren
 
 it('expands the body and slot placeholders as rendered html', function() {
     $manager = resolve(MailManager::class);
-    MailPartial::create(['code' => 'test_slot', 'html' => '<div>{slot}</div>', 'text' => '']);
+    MailPartial::create(['code' => 'test_slot', 'is_custom' => true, 'html' => '<div>{slot}</div>', 'text' => '']);
     $template = new MailTemplate(['subject' => 'Subject', 'body' => "**{name}**\n\n@partial('test_slot')\n{{ \$comment }}\n@endpartial"]);
     $layout = new MailLayout;
     $layout->layout = '<main>{body}</main>';

@@ -22,7 +22,7 @@ class MailLayoutFactory extends Factory
             'layout' => $this->faker->randomHtml(),
             'layout_css' => $this->faker->text(),
             'plain_layout' => $this->faker->text(),
-            'is_locked' => $this->faker->boolean(),
+            'is_locked' => true, // Its random code has no registered view to fill an unlocked layout from.
             'status' => $this->faker->boolean(),
         ];
     }

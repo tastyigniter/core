@@ -61,6 +61,7 @@ it('creates mail partial and opens the builder', function() {
 it('saves builder blocks into the partial using its parameters', function() {
     $mailPartial = MailPartial::create([
         'code' => 'test_partial',
+        'is_custom' => true,
         'name' => 'Test Partial',
         'params' => [['name' => 'promo_code', 'label' => 'Promo code']],
     ]);

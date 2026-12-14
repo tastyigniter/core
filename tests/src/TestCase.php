@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Igniter\Tests;
 
+use Closure;
+use Igniter\Flame\Database\Model;
 use Igniter\Flame\ServiceProvider;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Classes\ThemeManager;
@@ -23,6 +25,17 @@ use Override;
 abstract class TestCase extends \Orchestra\Testbench\TestCase
 {
     use DatabaseTransactions;
+
+    #[Override]
+    protected function setUp(): void
+    {
+        // Each test boots a new application with its own event dispatcher, and Laravel clears
+        // its booted models for it. Forget which models had their before/after hooks registered
+        // too, so they register again on the new dispatcher instead of being left without them.
+        Closure::bind(fn() => static::$eventsBooted = [], null, Model::class)();
+
+        parent::setUp();
+    }
 
     #[Override]
     protected function getPackageProviders($app)
