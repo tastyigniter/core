@@ -6,6 +6,7 @@ namespace Igniter\Tests\System\Models\Concerns;
 
 use Facades\Igniter\System\Helpers\MailHelper;
 use Igniter\System\Models\Concerns\SendsMailTemplate;
+use Mockery;
 use Symfony\Component\Mime\Address;
 
 it('returns reply to correctly', function() {
@@ -74,7 +75,7 @@ it('sends mail with additional variables', function() {
 it('sends mail to valid recipients', function() {
     MailHelper::shouldReceive('queueTemplate')->once()->with('view', [], [
         new Address('test@example.com', 'Test User'),
-    ]);
+    ], null);
     $model = new class
     {
         use SendsMailTemplate;
@@ -82,6 +83,30 @@ it('sends mail to valid recipients', function() {
         public function mailGetRecipients(string $type): array
         {
             return [['test@example.com', 'Test User']];
+        }
+    };
+
+    $model->mailSend('view', 'admin');
+});
+
+it('sends mail with the reply to address of the recipient type', function() {
+    MailHelper::shouldReceive('queueTemplate')->once()->with('view', [], [
+        new Address('staff@example.com', 'Staff'),
+    ], Mockery::on(fn($replyTo): bool => $replyTo instanceof Address
+        && $replyTo->getAddress() === 'customer@example.com'
+        && $replyTo->getName() === 'Customer'));
+    $model = new class
+    {
+        use SendsMailTemplate;
+
+        public function mailGetRecipients(string $type): array
+        {
+            return [['staff@example.com', 'Staff']];
+        }
+
+        public function mailGetReplyTo(?string $type = null): array
+        {
+            return $type === 'admin' ? ['customer@example.com', 'Customer'] : [];
         }
     };
 
