@@ -18,7 +18,7 @@ class MailHelper
     public function queueTemplate(string $view, array $vars, $callback = null, ?Address $replyTo = null)
     {
         $mailable = AnonymousTemplateMailable::create($view)->applyCallback($callback)->withSerializedData($vars);
-        if ($replyTo) {
+        if ($replyTo instanceof Address) {
             $mailable->replyTo($replyTo->getAddress(), $replyTo->getName() ?: null);
         }
 

@@ -165,7 +165,7 @@ class Filter extends BaseWidget
         return null;
     }
 
-    public function onClear(...$params)
+    public function onClear(...$params): RedirectResponse|array
     {
         $this->resetSession();
         $this->searchWidget?->resetSession();
