@@ -12,7 +12,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\View;
 
 it('stores the partial parameters as a list', function() {
-    // Kept first: a later test flushes the model's event listeners.
+    // An earlier test in the same process may have booted the model against another
+    // event dispatcher, so register its beforeSave hook again on the current one.
+    MailPartial::flushEventListeners();
+    MailPartial::clearBootedModels();
+
     $partial = MailPartial::create([
         'code' => 'test-partial-params',
         'name' => 'Test partial params',
