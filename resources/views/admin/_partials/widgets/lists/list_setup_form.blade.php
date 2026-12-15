@@ -82,7 +82,7 @@
                 class="btn btn-link fw-bold text-decoration-none text-danger mr-auto"
                 data-request="{{ $this->getEventHandler('onResetSetup')}}"
                 data-request-before-update="$('#{{ $this->getId() }}-setup-modal').modal('hide')"
-                data-progress-indicator="@lang('igniter::admin.text_resetting')"
+                data-progress-indicator="{{ __('igniter::admin.text_resetting') }}"
             >@lang('igniter::admin.list.button_reset_setup')</button>
             <button
                 type="button"
@@ -94,7 +94,7 @@
                 class="btn btn-primary"
                 data-request="{{ $this->getEventHandler('onApplySetup')}}"
                 data-request-before-update="$('#{{ $this->getId() }}-setup-modal').modal('hide')"
-                data-progress-indicator="@lang('igniter::admin.text_saving')"
+                data-progress-indicator="{{ __('igniter::admin.text_saving') }}"
             >@lang('igniter::admin.list.button_apply_setup')</button>
         </div>
     </div>

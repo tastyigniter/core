@@ -21,7 +21,7 @@
                                         @if ($item == 'core' && $hasErrors)
                                             <i
                                                 class="text-danger fa fa-exclamation-triangle fa-fw fs-4"
-                                                title="@lang('igniter::system.settings.alert_settings_errors')"
+                                                title="{{ __('igniter::system.settings.alert_settings_errors') }}"
                                             ></i>
                                         @elseif ($category->icon)
                                             <i class="text-black-50 {{ $category->icon }} fa-fw fs-4"></i>

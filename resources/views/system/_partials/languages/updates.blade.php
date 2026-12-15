@@ -44,7 +44,7 @@
                     id="apply-updates"
                     class="btn btn-primary"
                     data-control="apply-updates"
-                    data-progress-indicator="@lang('igniter::admin.text_loading')"
+                    data-progress-indicator="{{ __('igniter::admin.text_loading') }}"
                 >@lang('igniter::system.languages.button_apply_update')</button>
             @endif
         </div>

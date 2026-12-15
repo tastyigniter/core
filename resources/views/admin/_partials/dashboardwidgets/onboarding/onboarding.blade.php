@@ -12,7 +12,7 @@
                 <a class="list-group-item bg-transparent px-0" href="{{ $step->url }}">
                 <span class="fa-stack float-left mr-3 my-2">
                     <i class="fa fa-circle fa-stack-2x"></i>
-                    <i class="fa @lang($step->icon) fa-stack-1x fa-inverse"></i>
+                    <i class="fa {{ __($step->icon) }} fa-stack-1x fa-inverse"></i>
                 </span>
                     <b class="d-block text-truncate">@lang($step->label)</b>
                     <span class="text-muted">@lang($step->description)</span>

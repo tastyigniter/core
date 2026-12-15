@@ -46,7 +46,7 @@
                         type="button"
                         class="dropdown-item"
                         data-request="{{ $this->getEventHandler('onSetAsDefault') }}"
-                        data-request-confirm="@lang('igniter::admin.dashboard.alert_set_default_confirm')"
+                        data-request-confirm="{{ __('igniter::admin.dashboard.alert_set_default_confirm') }}"
                         data-attach-loading
                         tabindex="-1"
                     >@lang('igniter::admin.dashboard.button_set_default')</button>
@@ -55,9 +55,9 @@
                     type="button"
                     class="dropdown-item text-danger"
                     data-request="{{ $this->getEventHandler('onResetWidgets') }}"
-                    data-request-confirm="@lang('igniter::admin.alert_warning_confirm')"
+                    data-request-confirm="{{ __('igniter::admin.alert_warning_confirm') }}"
                     data-attach-loading
-                    title="@lang('igniter::admin.dashboard.button_reset_widgets')"
+                    title="{{ __('igniter::admin.dashboard.button_reset_widgets') }}"
                     tabindex="-1"
                 >@lang('admin::lang.dashboard.button_reset_widgets')</button>
             </li>

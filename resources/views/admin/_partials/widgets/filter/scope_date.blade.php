@@ -10,7 +10,7 @@
             class="form-control datepicker-input"
             name="{{ $this->getScopeName($scope) }}"
             value="{{ $scope->value ? make_carbon($scope->value)->format('Y-m-d') : '' }}"
-            placeholder="@lang($scope->label)"
+            placeholder="{{ __($scope->label) }}"
             autocomplete="off"
             pattern="\d{4}-\d{2}-\d{2}"
             {!! $scope->disabled ? 'disabled="disabled"' : '' !!}

@@ -12,7 +12,7 @@
                     <i class="fa fa-plus"></i>
                 </a>
             @else
-                <i class="find-remove-button fa fa-times-circle" title="@lang('igniter::admin.text_remove')"></i>
+                <i class="find-remove-button fa fa-times-circle" title="{{ __('igniter::admin.text_remove') }}"></i>
                 <div class="icon-container">
                     <span data-find-name>{{ $this->getMediaName($mediaItem) }}</span>
                 </div>

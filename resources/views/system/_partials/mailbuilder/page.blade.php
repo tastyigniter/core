@@ -2,7 +2,7 @@
     <a
         class="btn shadow-none border-none ps-0"
         href="{{ admin_url($builderUrl) }}"
-        aria-label="@lang('igniter::admin.button_back')"
+        aria-label="{{ __('igniter::admin.button_back') }}"
     ><i class="fa fa-angle-left fs-4 align-bottom"></i></a>
     <h4 class="page-title mb-0 lh-base">
         <span>{!! Template::getHeading() !!}</span>

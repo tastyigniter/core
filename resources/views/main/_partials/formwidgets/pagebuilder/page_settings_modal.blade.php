@@ -9,7 +9,7 @@
     <div class="modal-content">
         <div class="modal-header">
             <h4 class="modal-title">{{ sprintf(lang('igniter::main.builder.text_page_settings'), $pageLabel) }}</h4>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@lang('igniter::admin.button_close')"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('igniter::admin.button_close') }}"></button>
         </div>
         <div class="modal-body p-0">
             {!! $formWidget->render() !!}

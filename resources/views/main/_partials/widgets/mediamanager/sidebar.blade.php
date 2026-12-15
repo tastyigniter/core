@@ -8,7 +8,7 @@
             <button
                 type="button"
                 class="btn btn-sm btn-light text-danger"
-                title="@lang('igniter::main.media_manager.button_cancel')"
+                title="{{ __('igniter::main.media_manager.button_cancel') }}"
                 data-media-control="cancel-selection">
                 <i class="fa fa-times"></i>
             </button>
@@ -16,9 +16,9 @@
             <button
                 type="button"
                 class="btn btn-sm btn-light"
-                title="@lang('igniter::main.media_manager.button_rename')"
+                title="{{ __('igniter::main.media_manager.button_rename') }}"
                 data-media-control="rename-item"
-                data-swal-title="@lang('igniter::main.media_manager.text_file_name')"
+                data-swal-title="{{ __('igniter::main.media_manager.text_file_name') }}"
                 {{ !$this->getSetting('enable_rename') ? 'disabled' : '' }}>
                 <i class="fa fa-pencil"></i>
             </button>
@@ -26,9 +26,9 @@
             <button
                 type="button"
                 class="btn btn-sm btn-light"
-                title="@lang('igniter::main.media_manager.button_move')"
+                title="{{ __('igniter::main.media_manager.button_move') }}"
                 data-media-control="move-item"
-                data-swal-title="@lang('igniter::main.media_manager.text_move_destination_folder')"
+                data-swal-title="{{ __('igniter::main.media_manager.text_move_destination_folder') }}"
                 {{ !$this->getSetting('enable_move') ? 'disabled' : '' }}>
                 <i class="fa fa-folder-open"></i>
             </button>
@@ -36,9 +36,9 @@
             <button
                 type="button"
                 class="btn btn-sm btn-light"
-                title="@lang('igniter::main.media_manager.button_copy')"
+                title="{{ __('igniter::main.media_manager.button_copy') }}"
                 data-media-control="copy-item"
-                data-swal-title="@lang('igniter::main.media_manager.text_copy_destination_folder')"
+                data-swal-title="{{ __('igniter::main.media_manager.text_copy_destination_folder') }}"
                 {{ !$this->getSetting('enable_copy') ? 'disabled' : '' }}>
                 <i class="fa fa-clipboard"></i>
             </button>
@@ -46,9 +46,9 @@
             <button
                 type="button"
                 class="btn btn-sm btn-light text-danger"
-                title="@lang('igniter::main.media_manager.button_delete')"
+                title="{{ __('igniter::main.media_manager.button_delete') }}"
                 data-media-control="delete-item"
-                data-swal-confirm="@lang('igniter::admin.alert_warning_confirm')"
+                data-swal-confirm="{{ __('igniter::admin.alert_warning_confirm') }}"
                 {{ !$this->getSetting('enable_delete') ? 'disabled' : '' }}>
                 <i class="fa fa-trash"></i>
             </button>
@@ -85,7 +85,7 @@
             <button
                 type="button"
                 class="btn btn-sm btn-light text-danger"
-                title="@lang('igniter::main.media_manager.button_cancel')"
+                title="{{ __('igniter::main.media_manager.button_cancel') }}"
                 data-media-control="cancel-selection">
                 <i class="fa fa-times"></i>
             </button>
@@ -93,7 +93,7 @@
             <button
                 type="button"
                 class="btn btn-sm btn-light"
-                title="@lang('igniter::main.media_manager.button_move')"
+                title="{{ __('igniter::main.media_manager.button_move') }}"
                 data-media-control="move-item"
                 {{ !$this->getSetting('enable_move') ? 'disabled' : '' }}>
                 <i class="fa fa-folder-open"></i>
@@ -102,7 +102,7 @@
             <button
                 type="button"
                 class="btn btn-sm btn-light"
-                title="@lang('igniter::main.media_manager.button_copy')"
+                title="{{ __('igniter::main.media_manager.button_copy') }}"
                 data-media-control="copy-item"
                 {{ !$this->getSetting('enable_copy') ? 'disabled' : '' }}>
                 <i class="fa fa-clipboard"></i>
@@ -111,7 +111,7 @@
             <button
                 type="button"
                 class="btn btn-sm btn-light text-danger"
-                title="@lang('igniter::main.media_manager.button_delete')"
+                title="{{ __('igniter::main.media_manager.button_delete') }}"
                 data-media-control="delete-item"
                 {{ !$this->getSetting('enable_delete') ? 'disabled' : '' }}>
                 <i class="fa fa-trash"></i>

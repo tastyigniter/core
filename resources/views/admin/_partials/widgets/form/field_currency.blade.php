@@ -21,7 +21,7 @@ $inputPattern = $decimalSign === '.' ? '-?\d+(\.\d+)?' : '-?\d+([\.'.$decimalSig
             @if(!is_null($field->value))
             value="{{ number_format((float)$field->value, $decimalPosition, $decimalSign, '') }}"
             @endif
-            placeholder="@lang($field->placeholder)"
+            placeholder="{{ __($field->placeholder) }}"
             autocomplete="off"
             step="any"
             {!! $field->hasAttribute('pattern') ? '' : 'pattern="'.$inputPattern.'"' !!}

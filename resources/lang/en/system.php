@@ -158,6 +158,7 @@ return [
         'alert_update_file_progress' => '%s: Pulling translated strings for addon: %s, file: %s...',
         'alert_update_file_complete' => '%s: Updated translated strings for addon: %s, file: %s...',
         'alert_publish_success' => 'Translations published successfully',
+        'alert_unsafe_translation' => 'The :attribute may only contain plain text and these HTML tags: a (http, https, mailto or relative links), b, strong, i, em, u, br, code, small and span.',
     ],
 
     'mail_templates' => [

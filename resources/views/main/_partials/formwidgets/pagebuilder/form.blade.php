@@ -5,7 +5,7 @@
 >
     <div class="modal-header">
         <h4 class="modal-title">{{ $formTitle }}</h4>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@lang('igniter::admin.button_close')"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('igniter::admin.button_close') }}"></button>
     </div>
     <div class="modal-body p-3">
         <div class="form-fields">

@@ -13,12 +13,12 @@
 
     <div data-mail-builder-notices></div>
 
-    <div class="d-flex flex-wrap align-items-center gap-2 py-2" role="toolbar" aria-label="@lang('igniter::system.mail_builder.js_toolbar')">
+    <div class="d-flex flex-wrap align-items-center gap-2 py-2" role="toolbar" aria-label="{{ __('igniter::system.mail_builder.js_toolbar') }}">
         <div class="btn-group" role="group">
-            <button type="button" class="btn btn-light" data-mail-builder-action="undo" title="@lang('igniter::system.mail_builder.js_undo')" aria-label="@lang('igniter::system.mail_builder.js_undo')">
+            <button type="button" class="btn btn-light" data-mail-builder-action="undo" title="{{ __('igniter::system.mail_builder.js_undo') }}" aria-label="{{ __('igniter::system.mail_builder.js_undo') }}">
                 <i class="fa fa-rotate-left"></i>
             </button>
-            <button type="button" class="btn btn-light" data-mail-builder-action="redo" title="@lang('igniter::system.mail_builder.js_redo')" aria-label="@lang('igniter::system.mail_builder.js_redo')">
+            <button type="button" class="btn btn-light" data-mail-builder-action="redo" title="{{ __('igniter::system.mail_builder.js_redo') }}" aria-label="{{ __('igniter::system.mail_builder.js_redo') }}">
                 <i class="fa fa-rotate-right"></i>
             </button>
         </div>
@@ -27,19 +27,19 @@
         </span>
         <div class="ms-auto d-flex flex-wrap align-items-center gap-2">
             <div class="btn-group" role="group" data-mail-builder-views>
-                <button type="button" class="btn btn-light active" data-mail-builder-view="desktop" title="@lang('igniter::system.mail_builder.js_desktop')" aria-label="@lang('igniter::system.mail_builder.js_desktop')">
+                <button type="button" class="btn btn-light active" data-mail-builder-view="desktop" title="{{ __('igniter::system.mail_builder.js_desktop') }}" aria-label="{{ __('igniter::system.mail_builder.js_desktop') }}">
                     <i class="fa fa-desktop"></i>
                 </button>
-                <button type="button" class="btn btn-light" data-mail-builder-view="mobile" title="@lang('igniter::system.mail_builder.js_mobile')" aria-label="@lang('igniter::system.mail_builder.js_mobile')">
+                <button type="button" class="btn btn-light" data-mail-builder-view="mobile" title="{{ __('igniter::system.mail_builder.js_mobile') }}" aria-label="{{ __('igniter::system.mail_builder.js_mobile') }}">
                     <i class="fa fa-mobile-screen"></i>
                 </button>
-                <button type="button" class="btn btn-light" data-mail-builder-view="text" title="@lang('igniter::system.mail_builder.js_plain_text')" aria-label="@lang('igniter::system.mail_builder.js_plain_text')">
+                <button type="button" class="btn btn-light" data-mail-builder-view="text" title="{{ __('igniter::system.mail_builder.js_plain_text') }}" aria-label="{{ __('igniter::system.mail_builder.js_plain_text') }}">
                     <i class="fa fa-file-lines"></i>
                 </button>
             </div>
             @unless($this->previewMode)
                 <div class="input-group w-auto">
-                    <input type="email" class="form-control" data-mail-builder-test-email aria-label="@lang('igniter::system.mail_builder.js_test_email')" placeholder="@lang('igniter::system.mail_builder.js_test_email')"/>
+                    <input type="email" class="form-control" data-mail-builder-test-email aria-label="{{ __('igniter::system.mail_builder.js_test_email') }}" placeholder="{{ __('igniter::system.mail_builder.js_test_email') }}"/>
                     <button type="button" class="btn btn-light" data-mail-builder-action="send-test">
                         <i class="fa fa-paper-plane"></i> @lang('igniter::system.mail_builder.js_send_test')
                     </button>
@@ -48,8 +48,8 @@
                     type="button"
                     class="btn btn-outline-danger"
                     data-request="onReset"
-                    data-request-confirm="@lang('igniter::system.mail_builder.js_confirm_reset')"
-                    data-progress-indicator="@lang('igniter::admin.text_saving')"
+                    data-request-confirm="{{ __('igniter::system.mail_builder.js_confirm_reset') }}"
+                    data-progress-indicator="{{ __('igniter::admin.text_saving') }}"
                     data-mail-builder-reset
                     hidden
                 >@lang('igniter::system.mail_builder.js_reset_template')</button>
@@ -57,7 +57,7 @@
                     type="button"
                     class="btn btn-primary"
                     data-request="onSave"
-                    data-progress-indicator="@lang('igniter::admin.text_saving')"
+                    data-progress-indicator="{{ __('igniter::admin.text_saving') }}"
                     data-mail-builder-publish
                 >@lang('igniter::system.mail_builder.button_publish')</button>
             @endunless
@@ -86,7 +86,7 @@
                         id="{{ $this->getId('subject') }}"
                         class="form-control fw-semibold flex-grow-1 w-auto"
                         maxlength="255"
-                        placeholder="@lang('igniter::system.mail_builder.js_subject_placeholder')"
+                        placeholder="{{ __('igniter::system.mail_builder.js_subject_placeholder') }}"
                         data-mail-builder-subject
                         @if($this->previewMode) readonly @endif
                     />
@@ -96,7 +96,7 @@
             <div class="mail-builder-paper mail-builder-frame-wrap position-relative" data-mail-builder-frame-wrap>
                 <iframe
                     class="d-block w-100 border-0 bg-white"
-                    title="@lang('igniter::system.mail_builder.js_desktop')"
+                    title="{{ __('igniter::system.mail_builder.js_desktop') }}"
                     sandbox="allow-same-origin"
                     data-mail-builder-frame
                 ></iframe>
@@ -122,7 +122,7 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h5 class="modal-title" id="{{ $this->getId('theme-title') }}">@lang('igniter::system.mail_builder.js_theme')</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@lang('igniter::system.mail_builder.js_cancel')"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('igniter::system.mail_builder.js_cancel') }}"></button>
                 </div>
                 <div class="modal-body" data-mail-builder-theme></div>
                 <div class="modal-footer">

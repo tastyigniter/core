@@ -17,7 +17,7 @@
                 role="button"
                 data-control="remove-item"
                 data-target="#{{ $this->getId('item-'.$indexValue) }}"
-                data-prompt="@lang('igniter::admin.alert_confirm')"
+                data-prompt="{{ __('igniter::admin.alert_confirm') }}"
             ><i class="fa fa-trash-alt"></i></a>
         </td>
     @endif

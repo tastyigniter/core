@@ -27,15 +27,15 @@
                 class="partial btn btn-light btn-sm mr-1"
                 data-component-control="load"
                 data-component-context="partial"
-                title="@lang('igniter::main.components.button_copy_partial')"
+                title="{{ __('igniter::main.components.button_copy_partial') }}"
             ><i class="fa fa-file-alt"></i></a>
             @endunless
             <a
                 data-component-control="remove"
                 class="remove btn btn-light btn-sm"
                 role="button"
-                data-prompt="@lang('igniter::admin.alert_confirm')"
-                title="@lang('igniter::main.components.button_delete')"
+                data-prompt="{{ __('igniter::admin.alert_confirm') }}"
+                title="{{ __('igniter::main.components.button_delete') }}"
             ><i class="fa fa-trash text-danger"></i></a>
         </div>
     </div>

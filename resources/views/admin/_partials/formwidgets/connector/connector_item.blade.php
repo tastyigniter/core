@@ -36,7 +36,7 @@
                         data-control="delete-item"
                         data-request="{{$this->getEventHandler('onDeleteRecord')}}"
                         data-request-data="'recordId': '{{ $item->getKey() }}'"
-                        data-request-confirm="@lang($confirmMessage)"
+                        data-request-confirm="{{ __($confirmMessage) }}"
                     ><i class="fa fa-trash-alt"></i></a>
                 </div>
             @endunless

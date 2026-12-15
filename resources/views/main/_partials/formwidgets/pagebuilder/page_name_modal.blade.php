@@ -9,7 +9,7 @@
     <div class="modal-content">
         <div class="modal-header">
             <h4 class="modal-title">@lang($pageCode !== '' ? 'igniter::main.builder.text_rename_page' : 'igniter::main.builder.text_new_page')</h4>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@lang('igniter::admin.button_close')"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('igniter::admin.button_close') }}"></button>
         </div>
         <div class="modal-body">
             <label for="page-builder-page-name" class="form-label">@lang('igniter::main.builder.label_page_name')</label>
