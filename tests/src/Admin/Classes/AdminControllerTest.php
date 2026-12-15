@@ -367,3 +367,96 @@ it('remaps action and returns response', function() {
     expect($response)->toBeInstanceOf(Response::class)
         ->and($response->getContent())->toBe('index content');
 });
+
+it('requires the listed permissions for actions missing from an action keyed permission map', function() {
+    $controller = new class extends AdminController
+    {
+        protected null|string|array $requiredPermissions = [
+            'index' => 'Test.Index',
+            'edit' => ['Test.Edit', 'Test.Manage'],
+        ];
+
+        public function permissionsFor(string $action): array
+        {
+            return $this->getRequiredPermissionsForAction($action);
+        }
+    };
+
+    expect($controller->permissionsFor('index'))->toBe(['Test.Index'])
+        ->and($controller->permissionsFor('INDEX'))->toBe(['Test.Index'])
+        ->and($controller->permissionsFor('edit'))->toBe(['Test.Edit', 'Test.Manage'])
+        ->and($controller->permissionsFor('makeLists'))->toBe(['Test.Index', 'Test.Edit', 'Test.Manage'])
+        ->and($controller->permissionsFor('unlisted'))->toBe(['Test.Index', 'Test.Edit', 'Test.Manage']);
+});
+
+it('keeps unkeyed and wildcard permissions as the default for unlisted actions', function() {
+    $controller = new class extends AdminController
+    {
+        protected null|string|array $requiredPermissions = ['Admin.Extensions', 'edit' => ['Site.Settings']];
+
+        public function permissionsFor(string $action): array
+        {
+            return $this->getRequiredPermissionsForAction($action);
+        }
+    };
+
+    $wildcardController = new class extends AdminController
+    {
+        protected null|string|array $requiredPermissions = ['*' => 'Test.Any', 'edit' => 'Test.Edit'];
+
+        public function permissionsFor(string $action): array
+        {
+            return $this->getRequiredPermissionsForAction($action);
+        }
+    };
+
+    $openController = new class extends AdminController
+    {
+        public function permissionsFor(string $action): array
+        {
+            return $this->getRequiredPermissionsForAction($action);
+        }
+    };
+
+    expect($controller->permissionsFor('index'))->toBe(['Admin.Extensions'])
+        ->and($controller->permissionsFor('edit'))->toBe(['Admin.Extensions', 'Site.Settings'])
+        ->and($wildcardController->permissionsFor('index'))->toBe(['Test.Any'])
+        ->and($wildcardController->permissionsFor('edit'))->toBe(['Test.Any', 'Test.Edit'])
+        ->and($openController->permissionsFor('index'))->toBe([]);
+});
+
+it('refuses an action not named in an index only permission map for a user without the permission', function() {
+    $user = User::factory()->create();
+    $controller = new class extends AdminController
+    {
+        protected null|string|array $requiredPermissions = ['index' => 'Test.Restricted.*'];
+
+        public function index(): string
+        {
+            return 'index';
+        }
+
+        public function unlisted(): string
+        {
+            return 'unlisted';
+        }
+    };
+    $this->actingAs($user, 'igniter-admin');
+
+    expect(fn() => $controller->remap('index'))
+        ->toThrow(FlashException::class, lang('igniter::admin.alert_user_restricted'))
+        ->and(fn() => $controller->remap('unlisted'))
+        ->toThrow(FlashException::class, lang('igniter::admin.alert_user_restricted'))
+        ->and(fn() => $controller->remap('makeLists'))
+        ->toThrow(FlashException::class, lang('igniter::admin.alert_user_restricted'));
+});
+
+it('escapes the translated title separator in the admin layout', function() {
+    app('translator')->addLines(['admin.site_title_separator' => '</title><script>alert(1)</script>'], 'en', 'igniter');
+
+    actingAsSuperUser()
+        ->get(route('igniter.system.languages'))
+        ->assertOk()
+        ->assertDontSee('</title><script>alert(1)</script>', false)
+        ->assertSee('&lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;', false);
+});

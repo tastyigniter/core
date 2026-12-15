@@ -10,6 +10,7 @@ use Igniter\Admin\Http\Actions\ListController;
 use Igniter\Admin\Models\Status;
 use Igniter\Admin\Widgets\Lists;
 use Igniter\Admin\Widgets\Toolbar;
+use Igniter\Flame\Exception\FlashException;
 
 beforeEach(function() {
     $this->controller = new class extends AdminController
@@ -155,4 +156,25 @@ it('returns list config correctly', function() {
     $this->listController->index();
 
     expect($this->listController->getListConfig())->toBeArray();
+});
+
+it('hides non action public methods from being routed as actions', function(string $method) {
+    expect(fn() => $this->controller->checkAction($method))
+        ->toThrow(FlashException::class, sprintf('Method [%s] is not allowed', $method));
+})->with([
+    'makeLists',
+    'makeList',
+    'renderList',
+    'refreshList',
+    'renderListToolbar',
+    'renderListFilter',
+    'getListWidget',
+    'getListConfig',
+    'setConfig',
+    'getConfig',
+    'makeWidget',
+]);
+
+it('still routes the index action', function() {
+    expect($this->controller->checkAction('index'))->toBeTrue();
 });

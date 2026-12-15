@@ -8,6 +8,7 @@ use Igniter\Admin\Classes\AdminController;
 use Igniter\Admin\Http\Actions\CalendarController;
 use Igniter\Admin\Widgets\Calendar;
 use Igniter\Admin\Widgets\Toolbar;
+use Igniter\Flame\Exception\FlashException;
 
 beforeEach(function() {
     $this->controller = new class extends AdminController
@@ -67,4 +68,20 @@ it('updates calender events without errors', function() {
     $calendarWidget = $this->calendarController->getCalendarWidget();
 
     expect($calendarWidget->onUpdateEvent())->toBeNull();
+});
+
+it('hides non action public methods from being routed as actions', function(string $method) {
+    expect(fn() => $this->controller->checkAction($method))
+        ->toThrow(FlashException::class, sprintf('Method [%s] is not allowed', $method));
+})->with([
+    'renderCalendar',
+    'renderCalendarToolbar',
+    'getCalendarWidget',
+    'calendarGenerateEvents',
+    'calendarUpdateEvent',
+    'getConfig',
+]);
+
+it('still routes the calendar action', function() {
+    expect($this->controller->checkAction('calendar'))->toBeTrue();
 });

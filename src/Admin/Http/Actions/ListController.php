@@ -67,9 +67,14 @@ class ListController extends ControllerAction
 
         $this->hideAction([
             'index_onDelete',
+            'makeLists',
+            'makeList',
             'renderList',
             'refreshList',
+            'renderListToolbar',
+            'renderListFilter',
             'getListWidget',
+            'getListConfig',
             'listExtendColumns',
             'listExtendModel',
             'listExtendQueryBefore',

@@ -11,6 +11,7 @@ use Igniter\Admin\Http\Requests\StatusRequest;
 use Igniter\Admin\Models\Status;
 use Igniter\Admin\Widgets\Form;
 use Igniter\Admin\Widgets\Toolbar;
+use Igniter\Flame\Exception\FlashException;
 use Igniter\System\Models\Currency;
 use Illuminate\Http\RedirectResponse;
 
@@ -422,3 +423,19 @@ it('refreshes controller when post refresh is true', function() {
 
     expect($result)->toBeInstanceOf(RedirectResponse::class);
 });
+
+it('hides non action public methods from being routed as actions', function(string $method) {
+    expect(fn() => $this->controller->checkAction($method))
+        ->toThrow(FlashException::class, sprintf('Method [%s] is not allowed', $method));
+})->with([
+    'initForm',
+    'renderForm',
+    'renderFormToolbar',
+    'getFormModel',
+    'getFormContext',
+    'makeRedirect',
+    'setConfig',
+    'getConfig',
+    'makePartial',
+    'makeConfig',
+]);

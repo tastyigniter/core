@@ -51,8 +51,11 @@ class CalendarController extends ControllerAction
 
         $this->hideAction([
             'renderCalendar',
+            'renderCalendarToolbar',
             'refreshCalendar',
             'getCalendarWidget',
+            'calendarGenerateEvents',
+            'calendarUpdateEvent',
             'calendarExtendModel',
         ]);
     }

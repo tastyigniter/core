@@ -73,12 +73,15 @@ class FormController extends ControllerAction
 
         // Safe to hide all public method ?
         $this->hideAction(array_merge($mergeHiddenAction, [
+            'initForm',
             'create_onSave',
             'edit_onSave',
             'edit_onDelete',
             'renderForm',
+            'renderFormToolbar',
             'getFormModel',
             'getFormContext',
+            'makeRedirect',
             'formValidate',
             'formBeforeSave',
             'formAfterSave',
