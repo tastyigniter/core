@@ -146,7 +146,7 @@ class Settings extends AdminController
             });
             SettingsModel::setPref('test_mail_sent', true);
 
-            flash()->success(sprintf(lang('igniter::system.settings.alert_email_sent'), $email));
+            flash()->success(sprintf(lang('igniter::system.settings.alert_email_sent'), e($email)));
         } catch (Exception $exception) {
             flash()->error($exception->getMessage());
         }

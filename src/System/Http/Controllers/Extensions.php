@@ -153,7 +153,7 @@ class Extensions extends AdminController
 
         if ($manager->installExtension($extensionCode)) {
             $title = array_get($extension->extensionMeta(), 'name');
-            flash()->success(sprintf(lang('igniter::admin.alert_success'), sprintf('Extension %s installed ', $title)));
+            flash()->success(sprintf(lang('igniter::admin.alert_success'), sprintf('Extension %s installed ', e($title))));
         } else {
             flash()->danger(lang('igniter::admin.alert_error_try_again'));
         }
@@ -176,7 +176,7 @@ class Extensions extends AdminController
 
         if ($manager->uninstallExtension($extensionCode)) {
             $title = $extension ? array_get($extension->extensionMeta(), 'name') : $extensionCode;
-            flash()->success(sprintf(lang('igniter::admin.alert_success'), sprintf('Extension %s uninstalled ', $title)));
+            flash()->success(sprintf(lang('igniter::admin.alert_success'), sprintf('Extension %s uninstalled ', e($title))));
         } else {
             flash()->danger(lang('igniter::admin.alert_error_try_again'));
         }
@@ -238,7 +238,7 @@ class Extensions extends AdminController
         $manager->deleteExtension($extensionCode, $purgeData);
 
         $title = array_get($extension->extensionMeta(), 'name');
-        flash()->success(sprintf(lang('igniter::admin.alert_success'), sprintf('Extension %s deleted ', $title)));
+        flash()->success(sprintf(lang('igniter::admin.alert_success'), sprintf('Extension %s deleted ', e($title))));
 
         return $this->redirect('extensions');
     }

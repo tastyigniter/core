@@ -273,7 +273,7 @@ class FormController extends ControllerAction
             $this->controller->formAfterDelete($model);
 
             $title = lang($this->getConfig('name'));
-            flash()->success(sprintf(lang($this->getConfig('edit[flashDelete]', 'igniter::admin.form.delete_success')), $title));
+            flash()->success(sprintf(lang($this->getConfig('edit[flashDelete]', 'igniter::admin.form.delete_success')), e($title)));
         }
 
         return $this->makeRedirect('delete', $model) ?: null;

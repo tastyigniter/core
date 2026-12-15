@@ -184,7 +184,7 @@ class Themes extends AdminController
         if ($theme = Theme::activateTheme($data['code'])) {
             CacheHelper::clearView();
 
-            flash()->success(sprintf(lang('igniter::admin.alert_success'), 'Theme ['.$theme->name.'] set as default '));
+            flash()->success(sprintf(lang('igniter::admin.alert_success'), 'Theme ['.e($theme->name).'] set as default '));
         }
 
         return $this->redirectBack();
@@ -217,7 +217,7 @@ class Themes extends AdminController
         Theme::syncAll();
         Theme::activateTheme($childTheme->code);
 
-        flash()->success(sprintf(lang('igniter::admin.alert_success'), 'Child theme ['.$childTheme->name.'] created '));
+        flash()->success(sprintf(lang('igniter::admin.alert_success'), 'Child theme ['.e($childTheme->name).'] created '));
 
         // From the page builder, carry on editing the same page in the child theme.
         if ($context === 'builder') {
