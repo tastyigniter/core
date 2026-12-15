@@ -143,3 +143,44 @@ it('builds composer platform header lines', function(): void {
             'X-Igniter-Platform: php:'.PHP_VERSION.';version:'.Igniter::version().';url:https://example.com',
         ]);
 });
+
+it('replaces env values literally', function(string $value) {
+    $basePath = sys_get_temp_dir().'/igniter-env-'.uniqid();
+    mkdir($basePath);
+    file_put_contents($basePath.'/.env', "APP_NAME=Old\nIGNITER_TEST_VALUE=old\nAPP_DEBUG=false\n");
+    app()->setBasePath($basePath);
+
+    (new SystemHelper)->replaceInEnv('IGNITER_TEST_VALUE=', 'IGNITER_TEST_VALUE='.$value);
+    putenv('IGNITER_TEST_VALUE');
+
+    expect(file_get_contents($basePath.'/.env'))->toBe("APP_NAME=Old\nIGNITER_TEST_VALUE={$value}\nAPP_DEBUG=false\n");
+})->with([
+    'backreference' => ['key$1'],
+    'whole match reference' => ['key$0'],
+    'escaped backreference' => ['key\\1'],
+    'braced backreference' => ['key${1}'],
+]);
+
+it('treats the env search key literally', function() {
+    $basePath = sys_get_temp_dir().'/igniter-env-'.uniqid();
+    mkdir($basePath);
+    file_put_contents($basePath.'/.env', "APP_KEY=one\nAPPXKEY=two\n");
+    app()->setBasePath($basePath);
+
+    (new SystemHelper)->replaceInEnv('APP.KEY=', 'APP.KEY=three');
+    putenv('APP.KEY');
+
+    expect(file_get_contents($basePath.'/.env'))->toBe("APP_KEY=one\nAPPXKEY=two\n");
+});
+
+it('refuses env values containing line breaks or null bytes', function(string $search, string $replace) {
+    File::shouldReceive('put')->never();
+
+    expect(fn() => (new SystemHelper)->replaceInEnv($search, $replace))
+        ->toThrow(SystemException::class);
+})->with([
+    'newline in value' => ['IGNITER_CARTE_KEY=', "IGNITER_CARTE_KEY=key\nAPP_DEBUG=true"],
+    'carriage return in value' => ['IGNITER_CARTE_KEY=', "IGNITER_CARTE_KEY=key\rAPP_DEBUG=true"],
+    'null byte in value' => ['IGNITER_CARTE_KEY=', "IGNITER_CARTE_KEY=key\0"],
+    'newline in search' => ["IGNITER_CARTE_KEY=\n", 'IGNITER_CARTE_KEY=key'],
+]);

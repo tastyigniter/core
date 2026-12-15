@@ -9,6 +9,8 @@ use Igniter\Flame\Composer\Manager as ComposerManager;
 use Igniter\Flame\Exception\SystemException;
 use Igniter\System\Classes\HubManager;
 use Igniter\System\Classes\UpdateManager;
+use Igniter\User\Models\User;
+use Igniter\User\Models\UserRole;
 
 it('searches extensions successfully', function() {
     app()->instance(HubManager::class, $hubManager = mock(HubManager::class));
@@ -290,6 +292,84 @@ it('redirects after clearing carte key', function() {
         ], [
             'X-Requested-With' => 'XMLHttpRequest',
             'X-IGNITER-REQUEST-HANDLER' => 'onClearCarte',
+        ])
+        ->assertStatus(200)
+        ->assertSee('X_IGNITER_REDIRECT');
+});
+
+it('rejects a carte key containing a newline without applying it', function(string $carteKey) {
+    $updateManager = mock(UpdateManager::class);
+    $updateManager->shouldNotReceive('applyCarte');
+    app()->instance(UpdateManager::class, $updateManager);
+
+    actingAsSuperUser()
+        ->post(route('igniter.system.updates'), [
+            'carte_key' => $carteKey,
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'onApplyCarte',
+        ])
+        ->assertStatus(406)
+        ->assertSee(lang('igniter::system.updates.alert_invalid_carte_key'));
+})->with([
+    'newline' => ["validkey123\nAPP_DEBUG=true"],
+    'carriage return' => ["validkey123\rAPP_DEBUG=true"],
+    'backreference' => ['validkey$1'],
+    'backslash' => ['validkey\\1'],
+    'quote' => ['validkey"123'],
+    'too long' => [str_repeat('a', 129)],
+]);
+
+it('requires the updates permission to apply a carte key from any controller', function() {
+    $updateManager = mock(UpdateManager::class);
+    $updateManager->shouldNotReceive('applyCarte');
+    app()->instance(UpdateManager::class, $updateManager);
+
+    $role = UserRole::factory()->create(['permissions' => ['Admin.Extensions' => 1]]);
+    $user = User::factory()->for($role, 'role')->create();
+
+    $this->actingAs($user, 'igniter-admin')
+        ->post(route('igniter.system.extensions'), [
+            'carte_key' => 'carte_key',
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'onApplyCarte',
+        ])
+        ->assertStatus(406)
+        ->assertSee(lang('igniter::admin.alert_user_restricted'));
+});
+
+it('requires the updates permission to clear the carte key', function() {
+    $updateManager = mock(UpdateManager::class);
+    $updateManager->shouldNotReceive('clearCarte');
+    app()->instance(UpdateManager::class, $updateManager);
+
+    $role = UserRole::factory()->create(['permissions' => ['Site.Themes' => 1]]);
+    $user = User::factory()->for($role, 'role')->create();
+
+    $this->actingAs($user, 'igniter-admin')
+        ->post(route('igniter.main.themes'), [], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'onClearCarte',
+        ])
+        ->assertStatus(406)
+        ->assertSee(lang('igniter::admin.alert_user_restricted'));
+});
+
+it('allows a user with the updates permission to apply a carte key', function() {
+    $updateManager = mock(UpdateManager::class);
+    $updateManager->shouldReceive('applyCarte')->with('carte_key')->once();
+    app()->instance(UpdateManager::class, $updateManager);
+
+    $role = UserRole::factory()->create(['permissions' => ['Site.Updates' => 1]]);
+    $user = User::factory()->for($role, 'role')->create();
+
+    $this->actingAs($user, 'igniter-admin')
+        ->post(route('igniter.system.updates'), [
+            'carte_key' => 'carte_key',
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'onApplyCarte',
         ])
         ->assertStatus(200)
         ->assertSee('X_IGNITER_REDIRECT');

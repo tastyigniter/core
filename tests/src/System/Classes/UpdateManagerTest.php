@@ -8,6 +8,7 @@ use Facades\Igniter\System\Helpers\SystemHelper;
 use Igniter\Flame\Composer\Manager as ComposerManager;
 use Igniter\Flame\Database\Migrations\Migrator;
 use Igniter\Flame\Exception\ApplicationException;
+use Igniter\Flame\Exception\SystemException;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Classes\ThemeManager;
 use Igniter\Main\Models\Theme;
@@ -799,4 +800,67 @@ it('does not sync carte licence when carte key is missing', function() {
 
     Http::assertNothingSent();
     expect(params('carte_info'))->toBe(['id' => 1]);
+});
+
+it('validates carte key format', function(mixed $key, bool $valid) {
+    expect(UpdateManager::isValidCarteKey($key))->toBe($valid);
+})->with([
+    'hex key' => [str_repeat('a1', 20), true],
+    'dashes and underscores' => ['carte_key-123', true],
+    'newline' => ["validkey123\nAPP_DEBUG=true", false],
+    'backreference' => ['validkey$1', false],
+    'space' => ['valid key 123', false],
+    'too short' => ['short', false],
+    'too long' => [str_repeat('a', 129), false],
+    'trailing newline' => ["validkey123\n", false],
+    'not a string' => [['validkey123'], false],
+]);
+
+it('does not write an invalid carte key to the env file', function() {
+    $basePath = sys_get_temp_dir().'/igniter-carte-'.uniqid();
+    mkdir($basePath);
+    file_put_contents($basePath.'/.env', "APP_DEBUG=false\nIGNITER_CARTE_KEY=\n");
+    app()->setBasePath($basePath);
+    Http::fake();
+
+    expect(fn() => resolve(UpdateManager::class)->applyCarte("validkey123\nAPP_DEBUG=true"))
+        ->toThrow(SystemException::class, lang('igniter::system.updates.alert_invalid_carte_key'));
+
+    expect(file_get_contents($basePath.'/.env'))->toBe("APP_DEBUG=false\nIGNITER_CARTE_KEY=\n")
+        ->and(setting()->getPref('carte_key'))->toBeNull();
+    Http::assertNothingSent();
+});
+
+it('does not persist a carte key rejected by the marketplace', function() {
+    $basePath = sys_get_temp_dir().'/igniter-carte-'.uniqid();
+    mkdir($basePath);
+    file_put_contents($basePath.'/.env', "IGNITER_CARTE_KEY=old-key-123\n");
+    app()->setBasePath($basePath);
+    config(['igniter-system.carteKey' => 'old-key-123']);
+    Http::fake(['https://api.tastyigniter.com/v2/site/detail' => Http::response(['message' => 'Invalid carte key'], 401)]);
+
+    expect(fn() => resolve(UpdateManager::class)->applyCarte('rejected-key-123'))
+        ->toThrow(SystemException::class, 'Invalid carte key');
+
+    expect(file_get_contents($basePath.'/.env'))->toBe("IGNITER_CARTE_KEY=old-key-123\n")
+        ->and(config('igniter-system.carteKey'))->toBe('old-key-123')
+        ->and(setting()->getPref('carte_key'))->toBeNull();
+    Http::assertSent(fn($request): bool => $request->hasHeader('Authorization', 'Bearer rejected-key-123'));
+});
+
+it('writes the carte key to the env file after the marketplace accepts it', function() {
+    $basePath = sys_get_temp_dir().'/igniter-carte-'.uniqid();
+    mkdir($basePath);
+    file_put_contents($basePath.'/.env', "IGNITER_CARTE_KEY=\nAPP_DEBUG=false\n");
+    app()->setBasePath($basePath);
+    config(['igniter-system.carteKey' => null]);
+    Http::fake(['https://api.tastyigniter.com/v2/site/detail' => Http::response(['data' => ['id' => 1]])]);
+
+    $previousEnv = getenv('IGNITER_CARTE_KEY');
+    resolve(UpdateManager::class)->applyCarte('accepted-key-123');
+    putenv($previousEnv === false ? 'IGNITER_CARTE_KEY' : 'IGNITER_CARTE_KEY='.$previousEnv);
+
+    expect(file_get_contents($basePath.'/.env'))->toBe("IGNITER_CARTE_KEY=accepted-key-123\nAPP_DEBUG=false\n")
+        ->and(setting()->getPref('carte_key'))->toBe('accepted-key-123');
+    Http::assertSent(fn($request): bool => $request->hasHeader('Authorization', 'Bearer accepted-key-123'));
 });

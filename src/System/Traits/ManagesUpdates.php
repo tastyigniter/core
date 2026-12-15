@@ -122,9 +122,15 @@ trait ManagesUpdates
 
     public function onApplyCarte(): RedirectResponse
     {
+        $this->authorizeCarteManagement();
+
         if (!$carteKey = post('carte_key')) {
             throw new FlashException(lang('igniter::system.updates.alert_no_carte_key'));
         }
+
+        throw_unless(UpdateManager::isValidCarteKey($carteKey), new FlashException(
+            lang('igniter::system.updates.alert_invalid_carte_key'),
+        ));
 
         resolve(UpdateManager::class)->applyCarte($carteKey);
 
@@ -133,6 +139,8 @@ trait ManagesUpdates
 
     public function onClearCarte(): RedirectResponse
     {
+        $this->authorizeCarteManagement();
+
         resolve(UpdateManager::class)->clearCarte();
 
         return $this->redirectBack();
@@ -141,6 +149,17 @@ trait ManagesUpdates
     //
     //
     //
+
+    /**
+     * The carte key is written to the .env file, so managing it requires the
+     * updates permission regardless of the controller exposing the handler.
+     */
+    protected function authorizeCarteManagement(): void
+    {
+        throw_unless($this->authorize('Site.Updates'), new FlashException(
+            lang('igniter::admin.alert_user_restricted'),
+        ));
+    }
 
     protected function initUpdate(string $itemType)
     {

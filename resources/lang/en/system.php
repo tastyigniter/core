@@ -793,6 +793,7 @@ return [
         'alert_item_to_ignore' => 'Select item(s) to ignore.',
         'alert_item_to_update' => 'Select item(s) to update.',
         'alert_no_carte_key' => 'No carte key specified.',
+        'alert_invalid_carte_key' => 'The carte key is invalid. It may only contain letters, numbers, dashes and underscores.',
 
         'notify_new_update_found_title' => 'Updates available.',
         'notify_new_update_found' => 'An update is available.',
