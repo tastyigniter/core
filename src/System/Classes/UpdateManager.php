@@ -150,12 +150,53 @@ class UpdateManager
                 resolve(DatabaseSeeder::class)->__invoke();
             });
 
-            $this->migrator->runGroup(Igniter::migrationPath());
+            $this->migrator->runGroup($this->sortMigrationPathsByDependencies(Igniter::migrationPath()));
         });
 
         $this->clearPendingMigrationsCache();
 
         return $this;
+    }
+
+    protected function sortMigrationPathsByDependencies(array $paths): array
+    {
+        $packages = $this->composerManager->listInstalledPackages();
+        $codesByPackageName = $packages
+            ->mapWithKeys(fn(array $package, $code): array => [strtolower((string)array_get($package, 'name')) => $code])
+            ->all();
+
+        $dependencies = [];
+        foreach (array_keys($paths) as $group) {
+            $package = $packages->get($group, []);
+            $required = array_merge(
+                array_map(fn(int|string $name): mixed => $codesByPackageName[strtolower((string)$name)] ?? null, array_keys(array_get($package, 'require', []))),
+                (array)array_get($package, 'extra.tastyigniter-extension.require', []),
+            );
+
+            $dependencies[$group] = array_values(array_filter(
+                array_unique($required),
+                fn($code): bool => is_string($code) && $code !== $group && array_key_exists($code, $paths),
+            ));
+        }
+
+        $sorted = [];
+        $visit = function(string $group, array $visiting) use (&$visit, &$sorted, $dependencies, $paths): void {
+            if (array_key_exists($group, $sorted) || in_array($group, $visiting, true)) {
+                return;
+            }
+
+            foreach ($dependencies[$group] as $dependency) {
+                $visit($dependency, [...$visiting, $group]);
+            }
+
+            $sorted[$group] = $paths[$group];
+        };
+
+        foreach (array_keys($paths) as $group) {
+            $visit((string)$group, []);
+        }
+
+        return $sorted;
     }
 
     public function migrateExtension(string $name): static

@@ -81,7 +81,9 @@ trait Defaultable
             )]);
         }
 
-        static::withoutTimestamps(function() {
+        // One transaction: between the two updates no record is the default, and a request that looked for
+        // the default then (getDefault) would make the first record the default as well.
+        $this->getConnection()->transaction(fn() => static::withoutTimestamps(function() {
             $this->defaultable()
                 ->where($this->defaultableGetColumn(), '!=', 0)
                 ->update([$this->defaultableGetColumn() => 0]);
@@ -89,7 +91,7 @@ trait Defaultable
             $this->defaultable()
                 ->where($this->defaultableKeyName(), $this->{$this->defaultableKeyName()})
                 ->update([$this->defaultableGetColumn() => 1]);
-        });
+        }));
 
         return true;
     }

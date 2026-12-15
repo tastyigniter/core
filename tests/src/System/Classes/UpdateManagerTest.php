@@ -115,6 +115,56 @@ it('runs core and extension migrations during migrate', function() {
     expect($updateManager->getLogs())->toBeEmpty();
 });
 
+it('migrates each extension after the extensions it requires', function() {
+    $composerManager = mock(ComposerManager::class);
+    app()->instance(ComposerManager::class, $composerManager);
+    $composerManager->shouldReceive('listInstalledPackages')->andReturn(collect([
+        'acme.reviews' => ['name' => 'acme/ti-ext-reviews', 'require' => ['tastyigniter/ti-ext-local' => '^4.0', 'php' => '^8.3']],
+        'acme.payouts' => ['name' => 'acme/ti-ext-payouts', 'extra' => ['tastyigniter-extension' => ['require' => ['igniter.payregister']]]],
+        'acme.cycle' => ['name' => 'acme/ti-ext-cycle', 'require' => ['acme/ti-ext-other' => '*']],
+        'acme.other' => ['name' => 'Acme/TI-Ext-Other', 'require' => ['acme/ti-ext-cycle' => '*']],
+        'igniter.local' => ['name' => 'tastyigniter/ti-ext-local', 'require' => ['tastyigniter/core' => '^4.0']],
+        'igniter.payregister' => ['name' => 'tastyigniter/ti-ext-payregister'],
+    ]));
+    Igniter::shouldReceive('coreMigrationPath')->andReturn(['igniter.system' => '/core']);
+    Igniter::shouldReceive('migrationPath')->andReturn([
+        'acme.cycle' => '/cycle',
+        'acme.other' => '/other',
+        'acme.payouts' => '/payouts',
+        'acme.reviews' => '/reviews',
+        'acme.unknown' => '/unknown',
+        'igniter.local' => '/local',
+        'igniter.payregister' => '/payregister',
+    ]);
+
+    $groups = [];
+    $migrator = mock(Migrator::class);
+    app()->instance('migrator', $migrator);
+    $migrator->shouldReceive('usingConnection')->withArgs(function($database, $callback): true {
+        $callback();
+
+        return true;
+    });
+    $migrator->shouldReceive('runGroup')->andReturnUsing(function(array $paths) use (&$groups): void {
+        $groups[] = array_keys($paths);
+    });
+    $databaseSeeder = mock(DatabaseSeeder::class)->makePartial();
+    $databaseSeeder->shouldReceive('run');
+    app()->instance(DatabaseSeeder::class, $databaseSeeder);
+
+    (new UpdateManager)->migrate();
+
+    expect($groups[1])->toBe([
+        'acme.other',
+        'acme.cycle',
+        'igniter.payregister',
+        'acme.payouts',
+        'igniter.local',
+        'acme.reviews',
+        'acme.unknown',
+    ]);
+});
+
 it('logs error if unable to find migrations for extension during migrate', function() {
     $updateManager = new UpdateManager;
     Igniter::shouldReceive('migrationPath')->andReturn([]);
