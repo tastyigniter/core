@@ -70,6 +70,23 @@ it('retrieves attribute value using getAttribute event', function() {
     expect($model->getAttribute('attribute'))->toBe('getAttribute');
 });
 
+it('retrieves a computed attribute defined with an Attribute accessor', function() {
+    $model = new class extends Model
+    {
+        use HasAttributes;
+
+        public $attributes = ['type' => 'image'];
+
+        protected function typeLabel(): Attribute
+        {
+            return Attribute::make(get: fn(): string => ucwords($this->type));
+        }
+    };
+
+    expect($model->getAttribute('type_label'))->toBe('Image')
+        ->and($model->type_label)->toBe('Image');
+});
+
 it('returns null for non-existent attribute', function() {
     $model = new class extends Model
     {

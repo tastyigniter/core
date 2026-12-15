@@ -56,7 +56,7 @@ trait HasMedia
 
     public function getAttribute($key): mixed
     {
-        if (!array_key_exists($key, $mediable = $this->mediable()) || $this->hasGetMutator($key)) {
+        if (!array_key_exists($key, $mediable = $this->mediable()) || $this->hasGetMutator($key) || $this->hasAttributeGetMutator($key)) {
             return parent::getAttribute($key);
         }
 
@@ -70,7 +70,7 @@ trait HasMedia
 
     public function setAttribute($key, $value)
     {
-        return (!array_key_exists($key, $this->mediable()) || $this->hasSetMutator($key))
+        return (!array_key_exists($key, $this->mediable()) || $this->hasSetMutator($key) || $this->hasAttributeSetMutator($key))
             ? parent::setAttribute($key, $value)
             : null;
     }

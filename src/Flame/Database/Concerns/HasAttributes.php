@@ -28,6 +28,7 @@ trait HasAttributes
         if (array_key_exists($key, $this->attributes) ||
             array_key_exists($key, $this->casts) ||
             $this->hasGetMutator($key) ||
+            $this->hasAttributeGetMutator($key) ||
             $this->isClassCastable($key)) {
             return $this->getAttributeValue($key);
         }
