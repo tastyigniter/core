@@ -53,9 +53,10 @@ trait HasMailBuilder
         // Give the editor the full width, the admin navigation opens from the header
         $this->collapseSidebar = true;
 
-        $title = sprintf(lang('igniter::system.mail_builder.text_title'), $this->mailBuilderRecordLabel($model));
-        Template::setTitle($title);
-        Template::setHeading($title);
+        // The heading is rendered unescaped, so escape the record label (user input)
+        $recordLabel = $this->mailBuilderRecordLabel($model);
+        Template::setTitle(sprintf(lang('igniter::system.mail_builder.text_title'), $recordLabel));
+        Template::setHeading(sprintf(lang('igniter::system.mail_builder.text_title'), e($recordLabel)));
 
         /** @var Form $formWidget */
         $formWidget = $this->makeWidget(Form::class, [

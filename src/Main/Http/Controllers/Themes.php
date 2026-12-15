@@ -101,9 +101,9 @@ class Themes extends AdminController
         // Give the editor the full width, the admin navigation opens from the header
         $this->collapseSidebar = true;
 
-        $pageTitle = sprintf(lang('igniter::main.builder.text_title'), $theme->label ?? $theme->getName());
-        Template::setTitle($pageTitle);
-        Template::setHeading($pageTitle);
+        $themeLabel = $theme->label ?? $theme->getName();
+        Template::setTitle(sprintf(lang('igniter::main.builder.text_title'), $themeLabel));
+        Template::setHeading(sprintf(lang('igniter::main.builder.text_title'), e($themeLabel)));
 
         Template::setButton(lang('igniter::main.builder.button_customise'), [
             'class' => 'btn btn-default',

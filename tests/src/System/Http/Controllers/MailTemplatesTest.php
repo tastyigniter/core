@@ -199,3 +199,18 @@ it('deletes mail template', function() {
         'template_id' => $mailTemplate->getKey(),
     ]);
 });
+
+it('escapes the template label in the builder page heading', function() {
+    $mailTemplate = MailTemplate::create([
+        'code' => '_mail.xss_template',
+        'label' => '<img src=x onerror=alert(1)>',
+        'subject' => 'Builder subject',
+        'is_custom' => true,
+    ]);
+
+    actingAsSuperUser()
+        ->get(route('igniter.system.mail_templates', ['slug' => 'builder/'.$mailTemplate->getKey()]))
+        ->assertOk()
+        ->assertDontSee('<img src=x onerror=alert(1)>', false)
+        ->assertSee('&lt;img src=x onerror=alert(1)&gt;', false);
+});
