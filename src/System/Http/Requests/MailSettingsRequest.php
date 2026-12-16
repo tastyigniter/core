@@ -46,7 +46,7 @@ class MailSettingsRequest extends FormRequest
             'mail_logo' => ['nullable', 'string'],
 
             'smtp_host' => ['nullable', 'required_if:protocol,smtp', 'string'],
-            'smtp_port' => ['nullable', 'required_if:protocol,smtp', 'string'],
+            'smtp_port' => ['nullable', 'required_if:protocol,smtp', 'integer', 'between:1,65535'],
             'smtp_user' => ['nullable', 'string'],
             'smtp_pass' => ['nullable', 'string'],
 
