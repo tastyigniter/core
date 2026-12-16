@@ -128,3 +128,10 @@ it('still dispatches through the remap entry point', function() {
 
     expect($controller->callAction('remap', [])->getContent())->toBe('index called');
 });
+
+it('routes dynamic methods added to the admin controller as actions', function() {
+    $controller = new class extends AdminController {};
+    $controller->addDynamicMethod('report', fn(): string => 'report called');
+
+    expect($controller->checkAction('report'))->toBeTrue();
+});
