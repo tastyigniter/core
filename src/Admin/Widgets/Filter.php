@@ -191,7 +191,8 @@ class Filter extends BaseWidget
         $this->defineFilterScopes();
 
         $scope = $this->getScope($scopeName);
-        $activeKey = $scope->value ?: null;
+        // A chosen "0" is an option like any other: only an empty value means nothing is chosen.
+        $activeKey = blank($scope->value) ? null : $scope->value;
 
         return [
             'available' => $this->getAvailableOptions($scope),
