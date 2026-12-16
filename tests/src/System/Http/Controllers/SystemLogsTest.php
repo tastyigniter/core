@@ -43,3 +43,17 @@ it('empties system logs', function() {
         ])
         ->assertOk();
 });
+
+it('reads the daily rotating log file when it exists', function() {
+    $dailyLogFile = storage_path('logs/laravel-'.date('Y-m-d').'.log');
+    File::partialMock()->shouldReceive('exists')->with($dailyLogFile)->andReturnTrue();
+    File::partialMock()->shouldReceive('size')->with($dailyLogFile)->andReturn(LogViewer::MAX_FILE_SIZE + 100);
+
+    actingAsSuperUser()
+        ->get(route('igniter.system.system_logs'))
+        ->assertSee(sprintf(
+            'The log file %s is too large to be processed. Maximum size is %d bytes.',
+            LogViewerFacade::getFileName(),
+            LogViewer::MAX_FILE_SIZE,
+        ));
+});

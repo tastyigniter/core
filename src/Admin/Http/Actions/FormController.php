@@ -73,12 +73,15 @@ class FormController extends ControllerAction
 
         // Safe to hide all public method ?
         $this->hideAction(array_merge($mergeHiddenAction, [
+            'initForm',
             'create_onSave',
             'edit_onSave',
             'edit_onDelete',
             'renderForm',
+            'renderFormToolbar',
             'getFormModel',
             'getFormContext',
+            'makeRedirect',
             'formValidate',
             'formBeforeSave',
             'formAfterSave',
@@ -270,7 +273,7 @@ class FormController extends ControllerAction
             $this->controller->formAfterDelete($model);
 
             $title = lang($this->getConfig('name'));
-            flash()->success(sprintf(lang($this->getConfig('edit[flashDelete]', 'igniter::admin.form.delete_success')), $title));
+            flash()->success(sprintf(lang($this->getConfig('edit[flashDelete]', 'igniter::admin.form.delete_success')), e($title)));
         }
 
         return $this->makeRedirect('delete', $model) ?: null;

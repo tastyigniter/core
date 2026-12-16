@@ -163,6 +163,14 @@ it('extracts compiled class names in the current and older formats', function(st
     'uniqid and md5' => ['Pagic5f8d0d55b8c3a1234567_'.md5('x').'Class'],
 ]);
 
+it('returns null when compiled file has no class name', function() {
+    File::shouldReceive('get')->with('compiled.php')->andReturn('<?php // nothing here');
+
+    $method = new \ReflectionMethod(FileParser::class, 'extractClassFromFile');
+
+    expect($method->invoke(FileParser::on(mock(Model::class)->makePartial()), 'compiled.php'))->toBeNull();
+});
+
 it('throws exception when can not write compiled file', function() {
     config(['igniter-pagic.forceBytecodeInvalidation' => true]);
     $model = mock(Model::class)->makePartial();

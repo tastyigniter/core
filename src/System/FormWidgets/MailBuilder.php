@@ -331,7 +331,8 @@ class MailBuilder extends BaseFormWidget
         return match ($this->mode) {
             CompileContext::MODE_LAYOUT => [$defaults('header'), $defaults('content_slot'), $defaults('footer')],
             CompileContext::MODE_PARTIAL => [$defaults('slot')],
-            default => [$defaults('heading'), $defaults('text'), $defaults('button')],
+            // No button: it needs a URL, so a starter one would stop the template being published.
+            default => [$defaults('heading'), $defaults('text')],
         };
     }
 

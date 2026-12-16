@@ -6,6 +6,13 @@
     "use strict"
 
     var FlashMessage = function (options, el) {
+        // Toasts and prompts share one popup: hold toasts while a prompt is open.
+        if (FlashMessage.promptOpen && !(options && options.overlay)) {
+            FlashMessage.queue.push([options, el])
+
+            return Promise.resolve()
+        }
+
         options = $.extend({}, FlashMessage.DEFAULTS, options)
 
         if (options.interval > 0) {
@@ -22,7 +29,9 @@
             return FlashMessage.overlay(options)
         }
 
-        options = $.extend(FlashMessage.TOAST_DEFAULTS, options, FlashMessage.getIcon(options))
+        // Merge into a new object: extending TOAST_DEFAULTS itself would carry one toast's text, html
+        // and icon over to the next
+        options = $.extend({}, FlashMessage.TOAST_DEFAULTS, options, FlashMessage.getIcon(options))
 
         return Swal.fire(FlashMessage.parseOptions(options))
     }
@@ -49,12 +58,30 @@
             allowEscapeKey: false,
         }, FlashMessage.DEFAULTS, FlashMessage.SWAL_DEFAULTS)
 
+        FlashMessage.promptOpen = true
+
         return Swal.fire(FlashMessage.parseOptions(options)).then((result) => {
+            FlashMessage.promptOpen = false
+
             if (result.isConfirmed) {
                 confirmCallback()
-            } else if (result.isDismissed) {
+            } else if (result.isDismissed && typeof cancelCallback === 'function') {
                 cancelCallback()
             }
+
+            FlashMessage.showQueued()
+        })
+    }
+
+    FlashMessage.promptOpen = false
+
+    FlashMessage.queue = []
+
+    FlashMessage.showQueued = function () {
+        FlashMessage.queue.splice(0).forEach(function (args, index) {
+            setTimeout(function () {
+                FlashMessage.apply(null, args)
+            }, index * 500)
         })
     }
 

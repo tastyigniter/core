@@ -8,6 +8,7 @@ use Facades\Igniter\System\Helpers\SystemHelper;
 use Igniter\Flame\Composer\Manager as ComposerManager;
 use Igniter\Flame\Database\Migrations\Migrator;
 use Igniter\Flame\Exception\ApplicationException;
+use Igniter\Flame\Exception\SystemException;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Classes\ThemeManager;
 use Igniter\Main\Models\Theme;
@@ -113,6 +114,56 @@ it('runs core and extension migrations during migrate', function() {
     $updateManager->migrate();
 
     expect($updateManager->getLogs())->toBeEmpty();
+});
+
+it('migrates each extension after the extensions it requires', function() {
+    $composerManager = mock(ComposerManager::class);
+    app()->instance(ComposerManager::class, $composerManager);
+    $composerManager->shouldReceive('listInstalledPackages')->andReturn(collect([
+        'acme.reviews' => ['name' => 'acme/ti-ext-reviews', 'require' => ['tastyigniter/ti-ext-local' => '^4.0', 'php' => '^8.3']],
+        'acme.payouts' => ['name' => 'acme/ti-ext-payouts', 'extra' => ['tastyigniter-extension' => ['require' => ['igniter.payregister']]]],
+        'acme.cycle' => ['name' => 'acme/ti-ext-cycle', 'require' => ['acme/ti-ext-other' => '*']],
+        'acme.other' => ['name' => 'Acme/TI-Ext-Other', 'require' => ['acme/ti-ext-cycle' => '*']],
+        'igniter.local' => ['name' => 'tastyigniter/ti-ext-local', 'require' => ['tastyigniter/core' => '^4.0']],
+        'igniter.payregister' => ['name' => 'tastyigniter/ti-ext-payregister'],
+    ]));
+    Igniter::shouldReceive('coreMigrationPath')->andReturn(['igniter.system' => '/core']);
+    Igniter::shouldReceive('migrationPath')->andReturn([
+        'acme.cycle' => '/cycle',
+        'acme.other' => '/other',
+        'acme.payouts' => '/payouts',
+        'acme.reviews' => '/reviews',
+        'acme.unknown' => '/unknown',
+        'igniter.local' => '/local',
+        'igniter.payregister' => '/payregister',
+    ]);
+
+    $groups = [];
+    $migrator = mock(Migrator::class);
+    app()->instance('migrator', $migrator);
+    $migrator->shouldReceive('usingConnection')->withArgs(function($database, $callback): true {
+        $callback();
+
+        return true;
+    });
+    $migrator->shouldReceive('runGroup')->andReturnUsing(function(array $paths) use (&$groups): void {
+        $groups[] = array_keys($paths);
+    });
+    $databaseSeeder = mock(DatabaseSeeder::class)->makePartial();
+    $databaseSeeder->shouldReceive('run');
+    app()->instance(DatabaseSeeder::class, $databaseSeeder);
+
+    (new UpdateManager)->migrate();
+
+    expect($groups[1])->toBe([
+        'acme.other',
+        'acme.cycle',
+        'igniter.payregister',
+        'acme.payouts',
+        'igniter.local',
+        'acme.reviews',
+        'acme.unknown',
+    ]);
 });
 
 it('logs error if unable to find migrations for extension during migrate', function() {
@@ -312,6 +363,7 @@ it('syncs carte licence metadata', function() {
 
 it('returns extensions installed items correctly', function() {
     Extension::create(['name' => 'extension1', 'version' => '1.0.0']);
+    Theme::create(['code' => 'test-installed-theme', 'name' => 'Test installed theme', 'version' => '1.0.0']);
     $expectedResponse = [
         'data' => [
             ['code' => 'extension1', 'icon' => null],
@@ -323,8 +375,12 @@ it('returns extensions installed items correctly', function() {
 
     $result = $updateManager->getInstalledItems('extensions');
 
+    // The second call reads the cached items, which must still hold only extensions.
     expect($result)->toBeArray()
-        ->and($result)->toBe($updateManager->getInstalledItems('extensions'));
+        ->and(array_unique(array_column($result, 'type')))->toBe(['extension'])
+        ->and($updateManager->getInstalledItems('extensions'))->toBe($result)
+        ->and(array_column($updateManager->getInstalledItems('themes'), 'name'))->toContain('test-installed-theme')
+        ->and(array_column($updateManager->getInstalledItems(), 'name'))->toContain('extension1', 'test-installed-theme');
 });
 
 it('marks update as ignored', function() {
@@ -720,3 +776,91 @@ function pendingMigrationsSetup(): array
 
     return [$updateManager, $pendingName];
 };
+
+it('returns no pending migrations when the migrations table does not exist', function() {
+    $migrator = mock(Migrator::class);
+    $migrator->shouldReceive('repositoryExists')->andReturnFalse();
+    app()->instance('migrator', $migrator);
+    app()->instance(Migrator::class, $migrator);
+
+    $updateManager = new UpdateManager;
+    $updateManager->clearPendingMigrationsCache();
+
+    expect($updateManager->getPendingMigrations())->toBe([]);
+
+    $updateManager->clearPendingMigrationsCache();
+});
+
+it('does not sync carte licence when carte key is missing', function() {
+    config(['igniter-system.carteKey' => null]);
+    Settings::setPref(['carte_key' => '', 'carte_info' => ['id' => 1]]);
+    Http::fake();
+
+    resolve(UpdateManager::class)->syncCarteLicence();
+
+    Http::assertNothingSent();
+    expect(params('carte_info'))->toBe(['id' => 1]);
+});
+
+it('validates carte key format', function(mixed $key, bool $valid) {
+    expect(UpdateManager::isValidCarteKey($key))->toBe($valid);
+})->with([
+    'hex key' => [str_repeat('a1', 20), true],
+    'dashes and underscores' => ['carte_key-123', true],
+    'newline' => ["validkey123\nAPP_DEBUG=true", false],
+    'backreference' => ['validkey$1', false],
+    'space' => ['valid key 123', false],
+    'too short' => ['short', false],
+    'too long' => [str_repeat('a', 129), false],
+    'trailing newline' => ["validkey123\n", false],
+    'not a string' => [['validkey123'], false],
+]);
+
+it('does not write an invalid carte key to the env file', function() {
+    $basePath = sys_get_temp_dir().'/igniter-carte-'.uniqid();
+    mkdir($basePath);
+    file_put_contents($basePath.'/.env', "APP_DEBUG=false\nIGNITER_CARTE_KEY=\n");
+    app()->setBasePath($basePath);
+    Http::fake();
+
+    expect(fn() => resolve(UpdateManager::class)->applyCarte("validkey123\nAPP_DEBUG=true"))
+        ->toThrow(SystemException::class, lang('igniter::system.updates.alert_invalid_carte_key'));
+
+    expect(file_get_contents($basePath.'/.env'))->toBe("APP_DEBUG=false\nIGNITER_CARTE_KEY=\n")
+        ->and(setting()->getPref('carte_key'))->toBeNull();
+    Http::assertNothingSent();
+});
+
+it('does not persist a carte key rejected by the marketplace', function() {
+    $basePath = sys_get_temp_dir().'/igniter-carte-'.uniqid();
+    mkdir($basePath);
+    file_put_contents($basePath.'/.env', "IGNITER_CARTE_KEY=old-key-123\n");
+    app()->setBasePath($basePath);
+    config(['igniter-system.carteKey' => 'old-key-123']);
+    Http::fake(['https://api.tastyigniter.com/v2/site/detail' => Http::response(['message' => 'Invalid carte key'], 401)]);
+
+    expect(fn() => resolve(UpdateManager::class)->applyCarte('rejected-key-123'))
+        ->toThrow(SystemException::class, 'Invalid carte key');
+
+    expect(file_get_contents($basePath.'/.env'))->toBe("IGNITER_CARTE_KEY=old-key-123\n")
+        ->and(config('igniter-system.carteKey'))->toBe('old-key-123')
+        ->and(setting()->getPref('carte_key'))->toBeNull();
+    Http::assertSent(fn($request): bool => $request->hasHeader('Authorization', 'Bearer rejected-key-123'));
+});
+
+it('writes the carte key to the env file after the marketplace accepts it', function() {
+    $basePath = sys_get_temp_dir().'/igniter-carte-'.uniqid();
+    mkdir($basePath);
+    file_put_contents($basePath.'/.env', "IGNITER_CARTE_KEY=\nAPP_DEBUG=false\n");
+    app()->setBasePath($basePath);
+    config(['igniter-system.carteKey' => null]);
+    Http::fake(['https://api.tastyigniter.com/v2/site/detail' => Http::response(['data' => ['id' => 1]])]);
+
+    $previousEnv = getenv('IGNITER_CARTE_KEY');
+    resolve(UpdateManager::class)->applyCarte('accepted-key-123');
+    putenv($previousEnv === false ? 'IGNITER_CARTE_KEY' : 'IGNITER_CARTE_KEY='.$previousEnv);
+
+    expect(file_get_contents($basePath.'/.env'))->toBe("IGNITER_CARTE_KEY=accepted-key-123\nAPP_DEBUG=false\n")
+        ->and(setting()->getPref('carte_key'))->toBe('accepted-key-123');
+    Http::assertSent(fn($request): bool => $request->hasHeader('Authorization', 'Bearer accepted-key-123'));
+});

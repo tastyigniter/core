@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Igniter\Tests\System\Models;
 
+use Igniter\Flame\Currency\Facades\Currency as CurrencyFacade;
 use Igniter\System\Models\Concerns\Defaultable;
 use Igniter\System\Models\Concerns\HasCountry;
 use Igniter\System\Models\Concerns\Switchable;
@@ -114,4 +115,13 @@ it('configures model correctly', function() {
             'country' => Country::class,
         ])
         ->and($currency->timestamps)->toBeTrue();
+});
+
+it('does not clear currency cache when saved without changes', function() {
+    $currency = Currency::factory()->create();
+    $currency = Currency::find($currency->getKey());
+
+    CurrencyFacade::shouldReceive('clearCache')->never();
+
+    expect($currency->save())->toBeTrue();
 });

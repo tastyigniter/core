@@ -6,6 +6,7 @@ namespace Igniter\Tests\System\Helpers;
 
 use Igniter\System\Helpers\MailHelper;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mime\Address;
 
 it('sends template email successfully', function() {
     Mail::shouldReceive('send')->once()->andReturn(true);
@@ -37,6 +38,14 @@ it('queues template email with callback', function() {
         $message->subject('Test Subject');
     };
     $result = (new MailHelper)->queueTemplate('view', ['key' => 'value'], $callback);
+
+    expect($result)->toBeTrue();
+});
+
+it('queues template email with a reply to address', function() {
+    Mail::shouldReceive('queue')->once()->withArgs(fn($mailable): bool => $mailable->hasReplyTo('customer@example.com', 'Customer'))->andReturn(true);
+
+    $result = (new MailHelper)->queueTemplate('view', [], ['staff@example.com', 'Staff'], new Address('customer@example.com', 'Customer'));
 
     expect($result)->toBeTrue();
 });

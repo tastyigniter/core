@@ -101,9 +101,9 @@ class Themes extends AdminController
         // Give the editor the full width, the admin navigation opens from the header
         $this->collapseSidebar = true;
 
-        $pageTitle = sprintf(lang('igniter::main.builder.text_title'), $theme->label ?? $theme->getName());
-        Template::setTitle($pageTitle);
-        Template::setHeading($pageTitle);
+        $themeLabel = $theme->label ?? $theme->getName();
+        Template::setTitle(sprintf(lang('igniter::main.builder.text_title'), $themeLabel));
+        Template::setHeading(sprintf(lang('igniter::main.builder.text_title'), e($themeLabel)));
 
         Template::setButton(lang('igniter::main.builder.button_customise'), [
             'class' => 'btn btn-default',
@@ -153,7 +153,7 @@ class Themes extends AdminController
                 lang('igniter::admin.text_deleted').lang('igniter::system.themes.text_theme_is_active'),
             ));
 
-            return $this->redirectBack();
+            return $this->redirect('themes');
         }
 
         // Theme not found in filesystem so delete from database
@@ -163,7 +163,7 @@ class Themes extends AdminController
             $model->delete();
             flash()->success(sprintf(lang('igniter::admin.alert_success'), 'Theme deleted '));
 
-            return $this->redirectBack();
+            return $this->redirect('themes');
         }
 
         // Let's display a delete confirmation screen
@@ -184,7 +184,7 @@ class Themes extends AdminController
         if ($theme = Theme::activateTheme($data['code'])) {
             CacheHelper::clearView();
 
-            flash()->success(sprintf(lang('igniter::admin.alert_success'), 'Theme ['.$theme->name.'] set as default '));
+            flash()->success(sprintf(lang('igniter::admin.alert_success'), 'Theme ['.e($theme->name).'] set as default '));
         }
 
         return $this->redirectBack();
@@ -217,7 +217,7 @@ class Themes extends AdminController
         Theme::syncAll();
         Theme::activateTheme($childTheme->code);
 
-        flash()->success(sprintf(lang('igniter::admin.alert_success'), 'Child theme ['.$childTheme->name.'] created '));
+        flash()->success(sprintf(lang('igniter::admin.alert_success'), 'Child theme ['.e($childTheme->name).'] created '));
 
         // From the page builder, carry on editing the same page in the child theme.
         if ($context === 'builder') {

@@ -123,11 +123,17 @@ class SystemHelper
 
     public function replaceInEnv(string $search, string $replace): void
     {
+        throw_if(
+            preg_match('/[\r\n\0]/', $search.$replace) === 1,
+            new SystemException('Environment values must not contain line breaks or null bytes.'),
+        );
+
         $file = base_path().'/.env';
 
         File::put(
             $file,
-            preg_replace('/^'.$search.'(.*)$/m', $replace, File::get($file)),
+            // Quote the search and use a callback so `$` and `\` in the replacement are literal
+            preg_replace_callback('/^'.preg_quote($search, '/').'(.*)$/m', fn(): string => $replace, File::get($file)),
         );
 
         putenv($replace);

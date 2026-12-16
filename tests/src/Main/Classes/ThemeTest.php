@@ -118,6 +118,8 @@ it('loads theme file if exists', function() {
 });
 
 it('returns active theme code from event', function() {
+    // TestCase answers this event by name to pin tests-theme; that answer would come first.
+    Event::forget(ThemeGetActiveEvent::eventName());
     Event::listen(ThemeGetActiveEvent::class, fn(): string => 'activeThemeCode');
     expect(Theme::getActiveCode())->toBe('activeThemeCode');
 });
@@ -130,6 +132,8 @@ it('returns default theme code from config when no active theme', function() {
     Event::fake();
     Igniter::shouldReceive('hasDatabase')->andReturn(true);
     \Igniter\Main\Models\Theme::clearDefaultModel();
+    // The shared testbench database can hold another package's default theme row.
+    \Igniter\Main\Models\Theme::query()->update(['is_default' => 0]);
     \Igniter\Main\Models\Theme::factory()->create([
         'name' => 'Default Theme',
         'code' => 'defaultThemeCode',
@@ -315,4 +319,18 @@ it('returns the correct template class for a valid directory name', function() {
 it('throws exception when getting template class for an invalid directory name', function() {
     $theme = new Theme($this->themePath);
     expect(fn() => $theme->getTemplateClass('_invalid'))->toThrow(RuntimeException::class, 'Source Model not found for [_invalid].');
+});
+
+it('returns default theme code from config when database is missing', function() {
+    Event::fake();
+    Igniter::shouldReceive('hasDatabase')->andReturn(false);
+    config(['igniter-system.defaultTheme' => 'configThemeCode']);
+
+    expect(Theme::getActiveCode())->toBe('configThemeCode');
+});
+
+it('fills the child flag from config', function() {
+    $theme = new Theme('/path/to/theme', ['code' => 'themeCode', 'child' => false]);
+
+    expect($theme->child)->toBeFalse();
 });

@@ -57,6 +57,7 @@
         this.$el.on('click', '[data-media-sort]', $.proxy(this.onSortingChanged, this))
         this.$el.on('click', '[data-media-filter]', $.proxy(this.onFilterChanged, this))
         this.$el.on('keyup', '[data-media-control="search"]', $.proxy(this.onSearchChanged, this))
+        this.$el.on('click', '[data-media-breadcrumb]', $.proxy(this.onBreadcrumbClick, this))
 
         $(window).bind("load resize", $.proxy(this.initScroll, this));
     }
@@ -504,6 +505,12 @@
 
     MediaManager.prototype.onDialogApply = function () {
         $(this).find('form').trigger('submit.dialog')
+    }
+
+    MediaManager.prototype.onBreadcrumbClick = function (event) {
+        var path = $(event.currentTarget).data('path')
+        if (path && path.length)
+            this.goToFolder(path)
     }
 
     MediaManager.prototype.onTreeNodeSelected = function (event) {

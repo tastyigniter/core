@@ -61,6 +61,7 @@ it('creates mail partial and opens the builder', function() {
 it('saves builder blocks into the partial using its parameters', function() {
     $mailPartial = MailPartial::create([
         'code' => 'test_partial',
+        'is_custom' => true,
         'name' => 'Test Partial',
         'params' => [['name' => 'promo_code', 'label' => 'Promo code']],
     ]);
@@ -118,4 +119,18 @@ it('deletes mail partial', function() {
         ->assertOk();
 
     $this->assertDatabaseMissing('mail_partials', ['partial_id' => $mailPartial->getKey()]);
+});
+
+it('escapes the partial name in the builder page heading', function() {
+    $mailPartial = MailPartial::create([
+        'code' => 'xss_partial',
+        'is_custom' => true,
+        'name' => '<img src=x onerror=alert(1)>',
+    ]);
+
+    actingAsSuperUser()
+        ->get(route('igniter.system.mail_partials', ['slug' => 'builder/'.$mailPartial->getKey()]))
+        ->assertOk()
+        ->assertDontSee('<img src=x onerror=alert(1)>', false)
+        ->assertSee('&lt;img src=x onerror=alert(1)&gt;', false);
 });

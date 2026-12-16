@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Igniter\Tests\Main\Http\Middleware;
 
 use Igniter\Flame\Support\Facades\Igniter;
+use Igniter\Local\Models\Location;
 use Igniter\Main\Http\Middleware\CheckInitialSetup;
+use Igniter\User\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
@@ -66,4 +68,13 @@ it('redirects to admin when initial setup is required on a theme route', functio
 
     expect($response)->toBeInstanceOf(RedirectResponse::class)
         ->and($response->getTargetUrl())->toBe(admin_url());
+});
+
+it('checks for users and locations when deciding the initial setup', function() {
+    $request = createRequestWithRoute('/', 'igniter.theme.home');
+    Igniter::partialMock()->shouldReceive('hasDatabase')->andReturn(true);
+    User::factory()->create();
+    Location::factory()->create();
+
+    expect((new CheckInitialSetup)->handle($request, fn($req) => 'next'))->toBe('next');
 });

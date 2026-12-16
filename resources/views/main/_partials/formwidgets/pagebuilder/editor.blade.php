@@ -47,12 +47,12 @@
             <div class="page-builder-section-toolbar d-flex align-items-center gap-1 p-1 rounded-top bg-primary shadow-sm">
                 <span
                     class="page-builder-handle px-1 text-body-secondary"
-                    title="@lang('igniter::main.builder.text_drag_section')"
+                    title="{{ __('igniter::main.builder.text_drag_section') }}"
                     data-section-handle
                 ><i class="fa fa-grip-vertical text-white"></i></span>
                 <select
                     class="form-select form-select-sm w-auto"
-                    aria-label="@lang('igniter::main.builder.label_layout')"
+                    aria-label="{{ __('igniter::main.builder.label_layout') }}"
                     data-section-layout
                 >
                     @foreach($layouts as $layout)
@@ -63,22 +63,22 @@
                 <button
                     type="button"
                     class="btn btn-light btn-sm"
-                    title="@lang('igniter::main.builder.text_section_settings')"
-                    aria-label="@lang('igniter::main.builder.text_section_settings')"
+                    title="{{ __('igniter::main.builder.text_section_settings') }}"
+                    aria-label="{{ __('igniter::main.builder.text_section_settings') }}"
                     data-section-action="settings"
                 ><i class="fa fa-gear"></i></button>
                 <button
                     type="button"
                     class="btn btn-light btn-sm"
-                    title="@lang('igniter::main.builder.button_duplicate')"
-                    aria-label="@lang('igniter::main.builder.button_duplicate')"
+                    title="{{ __('igniter::main.builder.button_duplicate') }}"
+                    aria-label="{{ __('igniter::main.builder.button_duplicate') }}"
                     data-section-action="duplicate"
                 ><i class="fa fa-clone"></i></button>
                 <button
                     type="button"
                     class="btn btn-light btn-sm text-danger"
-                    title="@lang('igniter::main.builder.button_remove_section')"
-                    aria-label="@lang('igniter::main.builder.button_remove_section')"
+                    title="{{ __('igniter::main.builder.button_remove_section') }}"
+                    aria-label="{{ __('igniter::main.builder.button_remove_section') }}"
                     data-section-action="remove"
                 ><i class="fa fa-trash"></i></button>
             </div>
@@ -101,8 +101,8 @@
                         <input
                             type="search"
                             class="form-control form-control-sm"
-                            placeholder="@lang('igniter::main.builder.text_search_blocks')"
-                            aria-label="@lang('igniter::main.builder.text_search_blocks')"
+                            placeholder="{{ __('igniter::main.builder.text_search_blocks') }}"
+                            aria-label="{{ __('igniter::main.builder.text_search_blocks') }}"
                             autocomplete="off"
                             data-column-block-search
                         />
@@ -118,7 +118,7 @@
         <div class="page-builder-block d-flex align-items-center gap-2 p-2 border rounded bg-body" data-block>
             <span
                 class="page-builder-handle px-1 text-body-secondary"
-                title="@lang('igniter::main.builder.text_drag_block')"
+                title="{{ __('igniter::main.builder.text_drag_block') }}"
                 data-block-handle
             ><i class="fa fa-grip-vertical"></i></span>
             <i class="fa-fw text-body-secondary" data-block-icon></i>
@@ -130,8 +130,8 @@
             <button
                 type="button"
                 class="page-builder-block-remove btn btn-light btn-sm text-danger"
-                title="@lang('igniter::main.builder.button_remove_block')"
-                aria-label="@lang('igniter::main.builder.button_remove_block')"
+                title="{{ __('igniter::main.builder.button_remove_block') }}"
+                aria-label="{{ __('igniter::main.builder.button_remove_block') }}"
                 data-block-action="remove"
             ><i class="fa fa-xmark"></i></button>
         </div>

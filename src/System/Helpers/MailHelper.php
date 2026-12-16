@@ -6,6 +6,7 @@ namespace Igniter\System\Helpers;
 
 use Igniter\System\Mail\AnonymousTemplateMailable;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mime\Address;
 
 class MailHelper
 {
@@ -14,8 +15,13 @@ class MailHelper
         return Mail::send(AnonymousTemplateMailable::create($view)->applyCallback($callback)->withSerializedData($vars));
     }
 
-    public function queueTemplate(string $view, array $vars, $callback = null)
+    public function queueTemplate(string $view, array $vars, $callback = null, ?Address $replyTo = null)
     {
-        return Mail::queue(AnonymousTemplateMailable::create($view)->applyCallback($callback)->withSerializedData($vars));
+        $mailable = AnonymousTemplateMailable::create($view)->applyCallback($callback)->withSerializedData($vars);
+        if ($replyTo instanceof Address) {
+            $mailable->replyTo($replyTo->getAddress(), $replyTo->getName() ?: null);
+        }
+
+        return Mail::queue($mailable);
     }
 }

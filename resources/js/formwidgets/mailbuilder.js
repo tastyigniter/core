@@ -153,6 +153,7 @@
             this.saving = false
             this.previewTimer = null
             this.previewRequest = 0
+            this.previewsInFlight = new Set()
             this.history = new History(this.state)
 
             this.dom.overlay = this.createOverlay()
@@ -400,6 +401,11 @@
                     'data-progress-indicator': this.t('saving'),
                 }, this.t('reset_template')) : null,
             )))
+
+            // Without a notice to carry it, Reset is offered in the toolbar, so a
+            // registered template that has been customised can still be reset.
+            const toolbarReset = this.element.querySelector('[data-mail-builder-reset]')
+            if (toolbarReset) toolbarReset.hidden = !canReset || notices.length > 0
         }
 
         renderPalette() {
@@ -1030,6 +1036,7 @@
 
         schedulePreview(delay = 300) {
             clearTimeout(this.previewTimer)
+            if (this.saving) return
             this.previewTimer = setTimeout(() => this.refreshPreview(), delay)
         }
 
@@ -1055,7 +1062,11 @@
         refreshPreview() {
             const requestId = ++this.previewRequest
 
-            this.request(this.config.handlers.preview, this.draftData()).then((result) => {
+            const sent = this.request(this.config.handlers.preview, this.draftData())
+            const settled = sent.catch(() => null).finally(() => this.previewsInFlight.delete(settled))
+            this.previewsInFlight.add(settled)
+
+            sent.then((result) => {
                 if (requestId !== this.previewRequest) return
 
                 this.errors = result.errors || {}
@@ -1356,7 +1367,18 @@
                     }
                 })
                 this.form.addEventListener('click', (event) => {
-                    if (event.target.closest('[data-request="onSave"], [data-request="onReset"]')) {
+                    const button = event.target.closest('[data-request="onSave"], [data-request="onReset"]')
+                    if (button) {
+                        // A preview answered after the save would take its "saved" message, which the reloaded
+                        // page shows: drop the one waiting to be sent, and save once those sent have answered.
+                        clearTimeout(this.previewTimer)
+                        if (this.previewsInFlight.size) {
+                            event.preventDefault()
+                            event.stopImmediatePropagation()
+                            Promise.all(this.previewsInFlight).then(() => button.click())
+                            return
+                        }
+
                         this.saving = true
                         setTimeout(() => this.saving = false, 5000)
                     }

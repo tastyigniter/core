@@ -36,6 +36,14 @@ it('ensures root path exists in listed folders', function() {
     expect($this->mediaLibrary->listAllFolders(null, ['exclude']))->toBe(['/', 'folder1', 'folder2/subfolder']);
 });
 
+it('lists folders relative to the library root', function() {
+    $filesystem = mock(Filesystem::class);
+    Storage::shouldReceive('disk')->andReturn($filesystem);
+    $filesystem->shouldReceive('directories')->andReturn(['media/uploads/folder1', 'media/uploads/folder2/subfolder']);
+
+    expect($this->mediaLibrary->listAllFolders())->toBe(['/', 'folder1', 'folder2/subfolder']);
+});
+
 it('lists files from cached', function() {
     Cache::put('main.media.contents', base64_encode(serialize([
         'single.directories./' => ['file1.jpg', 'file2.jpg'],
@@ -85,6 +93,19 @@ it('sorts by date when fetching files', function() {
     $result = $this->mediaLibrary->fetchFiles('/', ['size', 'descending'], ['filter' => 'image']);
 
     expect($result[0])->name->toBe('file3.jpg');
+});
+
+it('sorts by extension when fetching files', function() {
+    $filesystem = mock(Filesystem::class);
+    Storage::shouldReceive('disk')->andReturn($filesystem);
+    $filesystem->shouldReceive('files')->andReturn(['b.png', 'a.jpg', 'c.gif']);
+    $filesystem->shouldReceive('lastModified')->andReturn(now()->timestamp);
+    $filesystem->shouldReceive('size')->andReturn(1024);
+    $filesystem->shouldReceive('url')->andReturn('http://example.com/file.jpg');
+
+    $result = $this->mediaLibrary->fetchFiles('/', ['extension', 'ascending']);
+
+    expect(array_column($result, 'name'))->toBe(['c.gif', 'a.jpg', 'b.png']);
 });
 
 it('returns file contents when get is called', function() {
@@ -287,4 +308,23 @@ it('returns folder size', function() {
     $filesystem->shouldReceive('url')->andReturn('http://example.com/file1.jpg', 'http://example.com/file2.jpg');
 
     expect($this->mediaLibrary->folderSize('/'))->toBe(3072);
+});
+
+it('reads stream contents when put is called with a resource', function() {
+    $filesystem = mock(Filesystem::class);
+    Storage::shouldReceive('disk')->andReturn($filesystem);
+    $filesystem->shouldReceive('put')->withArgs(fn(string $path, string $contents): bool => $path === 'media/uploads/file.jpg' && $contents === "\xFF\xD8\xFF\xD9")->andReturnTrue();
+
+    $stream = fopen('php://memory', 'r+');
+    fwrite($stream, "\xFF\xD8\xFF\xD9");
+    rewind($stream);
+
+    expect($this->mediaLibrary->put('file.jpg', $stream))->toBeTrue();
+
+    fclose($stream);
+});
+
+it('rejects non-string contents when put is called', function() {
+    expect(fn() => $this->mediaLibrary->put('file.jpg', ['not', 'a', 'string']))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_unsafe_file_content'));
 });

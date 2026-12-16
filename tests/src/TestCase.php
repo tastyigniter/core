@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Igniter\Tests;
 
+use Closure;
+use Igniter\Flame\Database\Model;
 use Igniter\Flame\ServiceProvider;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Classes\ThemeManager;
+use Igniter\Main\Events\ThemeGetActiveEvent;
 use Igniter\System\Classes\ComponentManager;
 use Igniter\System\Classes\PackageManifest;
 use Igniter\Tests\System\Fixtures\TestBladeComponent;
@@ -22,6 +25,17 @@ use Override;
 abstract class TestCase extends \Orchestra\Testbench\TestCase
 {
     use DatabaseTransactions;
+
+    #[Override]
+    protected function setUp(): void
+    {
+        // Each test boots a new application with its own event dispatcher, and Laravel clears
+        // its booted models for it. Forget which models had their before/after hooks registered
+        // too, so they register again on the new dispatcher instead of being left without them.
+        Closure::bind(fn() => static::$eventsBooted = [], null, Model::class)();
+
+        parent::setUp();
+    }
 
     #[Override]
     protected function getPackageProviders($app)
@@ -45,6 +59,9 @@ abstract class TestCase extends \Orchestra\Testbench\TestCase
         View::addNamespace('tests.admin', __DIR__.'/../resources/views');
 
         $app['config']->set('igniter-system.defaultTheme', 'tests-theme');
+        // The shared testbench database can hold another package's default theme row (the
+        // storefront tests commit storefront-fixture), which would win over the config above.
+        $app['events']->listen(ThemeGetActiveEvent::eventName(), fn(): string => 'tests-theme');
         $app->afterResolving(ThemeManager::class, function(ThemeManager $themeManager) {
             $themeManager->addDirectory(__DIR__.'/../resources/themes');
         });

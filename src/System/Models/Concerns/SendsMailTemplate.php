@@ -29,8 +29,18 @@ trait SendsMailTemplate
         $vars += $this->mailGetData();
 
         if ($recipients = $this->mailBuildMessageTo($recipientType)) {
-            MailHelper::queueTemplate($view, $vars, $recipients);
+            MailHelper::queueTemplate($view, $vars, $recipients, $this->mailBuildReplyTo($recipientType));
         }
+    }
+
+    protected function mailBuildReplyTo(?string $recipientType = null): ?Address
+    {
+        $replyTo = $this->mailGetReplyTo($recipientType);
+        $email = (string)array_get($replyTo, 0);
+
+        return filter_var($email, FILTER_VALIDATE_EMAIL)
+            ? new Address($email, (string)array_get($replyTo, 1))
+            : null;
     }
 
     protected function mailBuildMessageTo(?string $recipientType = null): array

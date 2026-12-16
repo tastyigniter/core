@@ -57,14 +57,20 @@
     Repeater.prototype.removeItem = function (event) {
         var $element = $(event.currentTarget),
             $parent = $($element.data('target')),
-            prompt = $element.data('prompt')
+            prompt = $element.data('prompt'),
+            remove = function () {
+                $parent.remove()
 
-        if (prompt.length && !confirm(prompt))
-            return false;
+                $(window).trigger(jQuery.Event('repeaterItemRemoved'))
+            }
 
-        $parent.remove()
+        if (prompt && prompt.length) {
+            $.ti.flashMessage.confirm(prompt, remove)
 
-        $(window).trigger(jQuery.Event('repeaterItemRemoved'))
+            return false
+        }
+
+        remove()
     }
 
     Repeater.prototype.addItem = function (event) {

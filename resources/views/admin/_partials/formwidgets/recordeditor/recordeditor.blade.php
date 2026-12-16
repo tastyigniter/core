@@ -22,7 +22,7 @@
                                     data-toggle="record-editor"
                                     data-alias="{{$this->alias}}"
                                     data-record-id="{{$value}}"
-                                    title="@lang($editLabel)"
+                                    title="{{ __($editLabel) }}"
                                     {!! ($this->previewMode) ? 'disabled="disabled"' : '' !!}
                                 ><i class="fa fa-pencil"></i></button>
                             @endif
@@ -30,11 +30,11 @@
                                 <button
                                     type="button"
                                     class="btn btn-link text-danger"
-                                    title="@lang($deleteLabel)"
+                                    title="{{ __($deleteLabel) }}"
                                     data-control="delete-record"
                                     data-request="{{$this->getEventHandler('onDeleteRecord')}}"
                                     data-request-data="'recordId': '{{$value}}'"
-                                    data-request-confirm="@lang('igniter::admin.alert_warning_confirm')"
+                                    data-request-confirm="{{ __('igniter::admin.alert_warning_confirm') }}"
                                     {!! ($this->previewMode) ? 'disabled="disabled"' : '' !!}
                                 ><i class="fa fa-trash"></i></button>
                             @endif
@@ -42,7 +42,7 @@
                                 <button
                                     type="button"
                                     class="btn btn-link text-reset"
-                                    title="@lang($attachLabel)"
+                                    title="{{ __($attachLabel) }}"
                                     data-control="attach-record"
                                     data-request="{{$this->getEventHandler('onAttachRecord')}}"
                                     data-request-data="'recordId': '{{$value}}'"

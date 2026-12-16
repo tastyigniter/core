@@ -8,6 +8,8 @@ use Igniter\Flame\Database\Attach\HasMedia;
 use Igniter\Flame\Database\Attach\Manipulator;
 use Igniter\Flame\Database\Attach\Media;
 use Igniter\System\Models\Country;
+use Igniter\Tests\Flame\Database\Fixtures\TestModelForMedia;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use RuntimeException;
 
 it('attaches media to model', function() {
@@ -211,4 +213,22 @@ it('clears media tag', function() {
     $model->clearMediaTag();
 
     expect(count($model->gallery))->toBe(0);
+});
+
+it('uses Attribute accessors and mutators defined for a media key', function() {
+    $model = new class extends TestModelForMedia
+    {
+        protected function thumb(): Attribute
+        {
+            return Attribute::make(
+                get: fn(): string => 'thumb:'.($this->attributes['thumb_path'] ?? ''),
+                set: fn(string $value): array => ['thumb_path' => $value],
+            );
+        }
+    };
+
+    $model->thumb = 'avatar.png';
+
+    expect($model->getAttributes())->toHaveKey('thumb_path', 'avatar.png')
+        ->and($model->thumb)->toBe('thumb:avatar.png');
 });

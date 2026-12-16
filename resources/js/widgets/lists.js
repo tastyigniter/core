@@ -1,6 +1,6 @@
 // Submit list filter form on select change
 $(function () {
-    $(document).on('change', '.filter-scope select, .filter-scope input[type="checkbox"]', function (event) {
+    $(document).on('change', '.filter-scope select, .filter-scope input[type="checkbox"], .filter-scope input[type="date"]', function (event) {
         $(event.currentTarget).closest('form').submit()
     })
 })
@@ -16,12 +16,17 @@ $(function ($) {
 
 // Bulk actions
 $(function ($) {
-    var checkedSelector = '.list-table input[name*=checked]:checked',
-        $bulkActionsContainer = $('[data-control="bulk-actions"]'),
-        $selectAllRecordsButton = $('[data-control="check-total-records"]')
+    // The list is redrawn by AJAX (search, sort, filter, refresh), which replaces
+    // the bulk actions bar, so look its elements up on every use.
+    var checkedSelector = '.list-table input[name*=checked]:checked'
 
-    if (!$bulkActionsContainer.length)
-        return;
+    function $bulkActionsContainer() {
+        return $('[data-control="bulk-actions"]')
+    }
+
+    function $selectAllRecordsButton() {
+        return $('[data-control="check-total-records"]')
+    }
 
     $(document).on('change', '.list-table input[name*=checked]', function (event) {
         onChangeListCheckboxes($(this))
@@ -29,16 +34,16 @@ $(function ($) {
 
     $(document).on('change', '.list-table input[id^="checkboxAll-"]', function (event) {
         $('input[id^="checkboxAll-"]').prop('checked', this.checked)
-        $selectAllRecordsButton.toggleClass('hide', !(this.checked && parseInt($bulkActionsContainer.data('actionTotalRecords')) > $(checkedSelector).length))
+        $selectAllRecordsButton().toggleClass('hide', !(this.checked && parseInt($bulkActionsContainer().data('actionTotalRecords')) > $(checkedSelector).length))
         onChangeListCheckboxes($(this))
     })
 
-    $selectAllRecordsButton.on('click', function (event) {
+    $(document).on('click', '[data-control="check-total-records"]', function (event) {
         var $el = $(event.currentTarget)
         $el.toggleClass('active')
         $('[data-action-select-all]').prop('disabled', !$el.hasClass('active'))
         $('[data-action-counter]').html(
-            $el.hasClass('active') ? $bulkActionsContainer.data('actionTotalRecords') : $(checkedSelector).length
+            $el.hasClass('active') ? $bulkActionsContainer().data('actionTotalRecords') : $(checkedSelector).length
         )
     })
 
@@ -47,11 +52,11 @@ $(function ($) {
     function onChangeListCheckboxes($el) {
         var counter = $(checkedSelector).length
         if ($el.is(':checked')) {
-            $bulkActionsContainer.removeClass('hide')
+            $bulkActionsContainer().removeClass('hide')
         }
 
         if (counter < 1) {
-            $bulkActionsContainer.addClass('hide')
+            $bulkActionsContainer().addClass('hide')
         }
 
         $('[data-action-counter]').html(counter)

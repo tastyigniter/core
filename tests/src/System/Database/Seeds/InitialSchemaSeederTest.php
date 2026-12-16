@@ -77,10 +77,16 @@ it('seeds records if table is empty', function() {
     $mealtimeBuilder->shouldReceive('update')->once();
 
     // Settings
-    Igniter::shouldReceive('getSeedRecords')->with('settings')->andReturn([['name' => 'Setting 1']]);
+    Igniter::shouldReceive('getSeedRecords')->with('settings')->andReturn([
+        ['name' => 'Setting 1'],
+        ['name' => 'Setting 2', 'value' => true],
+    ]);
     DB::shouldReceive('table')->with('settings')->andReturn($settingBuilder = mock(Builder::class));
     $settingBuilder->shouldReceive('count')->andReturn(0);
-    $settingBuilder->shouldReceive('insert')->once();
+    $settingBuilder->shouldReceive('insert')->once()->withArgs(fn(array $records): bool => $records === [
+        ['name' => 'Setting 1'],
+        ['name' => 'Setting 2', 'value' => '1'],
+    ]);
 
     // User Groups
     Igniter::shouldReceive('getSeedRecords')->with('user_groups')->andReturn([['name' => 'User Group 1']]);

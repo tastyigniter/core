@@ -10,6 +10,7 @@ use Igniter\Main\Template\Code\PageCode;
 use Igniter\Main\Template\Page;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Event;
+use ReflectionMethod;
 
 it('initializes correctly', function() {
     expect(Page::DIR_NAME)->toBe('_pages');
@@ -73,4 +74,14 @@ it('throws ModelNotFoundException if page is not found', function() {
 
 it('throws ModelNotFoundException if page is hidden and user is not admin', function() {
     expect(fn() => Page::resolveRouteBinding('hidden-page'))->toThrow(ModelNotFoundException::class);
+});
+
+it('skips page builder settings when the page has no file name', function() {
+    app()->instance(ThemeManager::class, $themeManager = mock(ThemeManager::class));
+    $themeManager->shouldReceive('findTheme')->never();
+    $page = new Page(['title' => 'Untouched', 'fileName' => '']);
+
+    (new ReflectionMethod($page, 'afterRetrieve'))->invoke($page);
+
+    expect($page->title)->toBe('Untouched');
 });

@@ -70,6 +70,11 @@ class MailPartial extends Model
     #[Override]
     protected function beforeSave()
     {
+        // The repeater posts its rows keyed by row number: store them as a list.
+        if (is_array($this->params)) {
+            $this->params = array_values($this->params);
+        }
+
         $this->compileBuilderContent();
     }
 

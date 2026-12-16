@@ -17,6 +17,7 @@ use Igniter\System\Facades\Assets;
 use Igniter\System\Models\Currency;
 use Igniter\User\Models\User;
 use InvalidArgumentException;
+use ReflectionProperty;
 
 beforeEach(function() {
     $this->controller = new class extends AdminController
@@ -101,6 +102,14 @@ it('renders correctly', function() {
     }, $this->listsWidget->columns);
 
     expect($this->listsWidget->render())->toBeString();
+});
+
+it('renders the bulk actions total as the number of matching records across pages', function() {
+    $this->listsWidget->pageLimit = 1;
+
+    $total = Status::count();
+    expect($total)->toBeGreaterThan(1)
+        ->and($this->listsWidget->render())->toContain('data-action-total-records="'.$total.'"');
 });
 
 it('prepares var correctly', function() {
@@ -614,6 +623,17 @@ it('handles onResetSetup action', function() {
 
 });
 
+it('applies the configured page limit when the setup is reset', function() {
+    $this->listsWidget->putSession('page_limit', 40);
+    $listsWidget = new Lists($this->controller, $this->widgetConfig);
+    expect($listsWidget->pageLimit)->toBe(40);
+
+    $listsWidget->onResetSetup();
+
+    expect($listsWidget->pageLimit)->toBe(20)
+        ->and($listsWidget->vars['records']->perPage())->toBe(20);
+});
+
 it('handles onBulkAction action', function() {
     request()->query->add([
         'code' => 'delete',
@@ -709,4 +729,14 @@ it('throws exception when bulk action widget class does not exists', function() 
     $listsWidget->bindToController();
 
     $listsWidget->prepareVars();
+});
+
+it('discards a preset sort column that is not sortable', function() {
+    $this->listsWidget->defaultSort = ['status_id', 'asc'];
+    (new ReflectionProperty(Lists::class, 'sortColumn'))->setValue($this->listsWidget, 'not_a_column');
+
+    $this->listsWidget->prepareVars();
+
+    expect($this->listsWidget->vars['sortColumn'])->toBe('status_id')
+        ->and($this->listsWidget->vars['sortDirection'])->toBe('asc');
 });

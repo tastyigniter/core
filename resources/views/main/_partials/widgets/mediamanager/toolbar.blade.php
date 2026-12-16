@@ -39,24 +39,24 @@
                 @if ($this->getSetting('enable_new_folder'))
                     <button
                         class="btn btn-default"
-                        title="@lang('igniter::main.media_manager.text_new_folder')"
+                        title="{{ __('igniter::main.media_manager.text_new_folder') }}"
                         data-media-control="new-folder"
-                        data-swal-title="@lang('igniter::main.media_manager.text_folder_name')"
+                        data-swal-title="{{ __('igniter::main.media_manager.text_folder_name') }}"
                     ><i class="fa fa-folder"></i></button>
                 @endif
                 @if ($this->getSetting('enable_rename'))
                     <button
-                        class="btn btn-default" title="@lang('igniter::main.media_manager.text_rename_folder')"
+                        class="btn btn-default" title="{{ __('igniter::main.media_manager.text_rename_folder') }}"
                         data-media-control="rename-folder"
-                        data-swal-title="@lang('igniter::main.media_manager.text_folder_name')"
+                        data-swal-title="{{ __('igniter::main.media_manager.text_folder_name') }}"
                     ><i class="fa fa-pencil"></i></button>
                 @endif
                 @if ($this->getSetting('enable_delete'))
                     <button
                         class="btn btn-danger"
-                        title="@lang('igniter::main.media_manager.text_delete_folder')"
+                        title="{{ __('igniter::main.media_manager.text_delete_folder') }}"
                         data-media-control="delete-folder"
-                        data-swal-confirm="@lang('igniter::admin.alert_warning_confirm')"
+                        data-swal-confirm="{{ __('igniter::admin.alert_warning_confirm') }}"
                     ><i class="fa fa-trash"></i></button>
                 @endif
             </div>

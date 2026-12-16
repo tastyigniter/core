@@ -1,4 +1,4 @@
-<aside class="page-builder-pages mb-3" aria-label="@lang('igniter::main.builder.text_pages')">
+<aside class="page-builder-pages mb-3" aria-label="{{ __('igniter::main.builder.text_pages') }}">
     @if($canAddPages)
         <button
             type="button"
@@ -26,8 +26,8 @@
                             <button
                                 type="button"
                                 class="btn btn-light"
-                                title="@lang('igniter::main.builder.button_page_settings')"
-                                aria-label="@lang('igniter::main.builder.button_page_settings'): @lang($page['label'])"
+                                title="{{ __('igniter::main.builder.button_page_settings') }}"
+                                aria-label="{{ __('igniter::main.builder.button_page_settings') }}: {{ __($page['label']) }}"
                                 data-toggle="record-editor"
                                 data-handler="{{ $this->getEventHandler('onLoadPageSettings') }}"
                                 data-record-id="{{ $code }}"
@@ -36,8 +36,8 @@
                                 <button
                                     type="button"
                                     class="btn btn-light"
-                                    title="@lang('igniter::main.builder.button_rename_page')"
-                                    aria-label="@lang('igniter::main.builder.button_rename_page'): @lang($page['label'])"
+                                    title="{{ __('igniter::main.builder.button_rename_page') }}"
+                                    aria-label="{{ __('igniter::main.builder.button_rename_page') }}: {{ __($page['label']) }}"
                                     data-toggle="record-editor"
                                     data-handler="{{ $this->getEventHandler('onLoadPageName') }}"
                                     data-record-id="{{ $code }}"
@@ -45,11 +45,11 @@
                                 <button
                                     type="button"
                                     class="btn btn-light text-danger"
-                                    title="@lang('igniter::main.builder.button_delete_page')"
-                                    aria-label="@lang('igniter::main.builder.button_delete_page'): @lang($page['label'])"
+                                    title="{{ __('igniter::main.builder.button_delete_page') }}"
+                                    aria-label="{{ __('igniter::main.builder.button_delete_page') }}: {{ __($page['label']) }}"
                                     data-request="{{ $this->getEventHandler('onDeletePage') }}"
                                     data-request-data="pageCode: '{{ $code }}'"
-                                    data-request-confirm="@lang('igniter::main.builder.confirm_delete_page')"
+                                    data-request-confirm="{{ __('igniter::main.builder.confirm_delete_page') }}"
                                 ><i class="fa fa-trash"></i></button>
                             @endif
                         </div>

@@ -9,7 +9,7 @@
                 name="{{ $field->getName() }}"
                 id="{{ $field->getId() }}"
                 value="{{ number_format($field->value, 2, '.', '') }}"
-                placeholder="@lang($field->placeholder)"
+                placeholder="{{ __($field->placeholder) }}"
                 class="form-control"
                 autocomplete="off"
                 step="any"

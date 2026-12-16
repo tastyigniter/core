@@ -315,11 +315,27 @@ class AdminController extends Controller
 
     protected function getRequiredPermissionsForAction(string $actionToCheck): array
     {
-        return collect((array) $this->requiredPermissions)
-            ->map(fn($permission, $action): ?array => (!is_string($action) || $action === '*' || $action === $actionToCheck)
-                ? (array) $permission : null)
-            ->filter()
+        $requiredPermissions = (array)$this->requiredPermissions;
+
+        $permissions = collect($requiredPermissions)
+            ->filter(fn($permission, $action): bool => !is_string($action)
+                || $action === '*'
+                || strcasecmp($action, $actionToCheck) === 0)
+            ->map(fn($permission): array => (array)$permission)
             ->collapse()
+            ->all();
+
+        if ($permissions !== [] || $requiredPermissions === []) {
+            return $permissions;
+        }
+
+        // Fail closed: the permission map only names specific actions and the
+        // requested action is not one of them, so require any of the listed permissions.
+        return collect($requiredPermissions)
+            ->map(fn($permission): array => (array)$permission)
+            ->collapse()
+            ->unique()
+            ->values()
             ->all();
     }
 }

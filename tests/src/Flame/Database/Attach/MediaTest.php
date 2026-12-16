@@ -8,6 +8,7 @@ use Igniter\Flame\Database\Attach\Manipulator;
 use Igniter\Flame\Database\Attach\Media;
 use Igniter\Flame\Database\Attach\MediaAdder;
 use Igniter\Flame\Exception\ApplicationException;
+use Igniter\Flame\Support\Facades\File as IgniterFile;
 use Igniter\Tests\Flame\Database\Fixtures\TestModelForMedia;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -216,4 +217,13 @@ it('throws exception when disk name is not configured', function() {
 
     $media->disk = null;
     expect(fn() => $media->getDiskName())->toThrow(LogicException::class, 'Disk invalid is not configured.');
+});
+
+it('creates the temp path directory when missing', function() {
+    $path = temp_path().'/attachments/';
+    IgniterFile::partialMock();
+    IgniterFile::shouldReceive('isDirectory')->with($path)->once()->andReturnFalse();
+    IgniterFile::shouldReceive('makeDirectory')->with($path, 0777, true, true)->once()->andReturnTrue();
+
+    expect((new Media)->getTempPath())->toBe($path);
 });

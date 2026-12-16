@@ -84,6 +84,9 @@ class MediaLibrary
         $result = [];
         $folders = array_unique($folders, SORT_LOCALE_STRING);
         foreach ($folders as $folder) {
+            // The disk names folders by their storage path ("media/uploads/x");
+            // the library works with paths relative to its root ("x").
+            $folder = trim($this->getMediaRelativePath((string)$folder), '/');
             if (empty($folder)) {
                 $folder = '/';
             }
@@ -408,6 +411,9 @@ class MediaLibrary
                     }
 
                     return $a->size < $b->size ? 1 : 0;
+                case 'extension':
+                    return strcasecmp(pathinfo((string)$a->path, PATHINFO_EXTENSION), pathinfo((string)$b->path, PATHINFO_EXTENSION))
+                        ?: strcasecmp((string)$a->path, (string)$b->path);
             }
         });
 

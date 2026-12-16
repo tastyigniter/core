@@ -6,14 +6,14 @@
                     type="button"
                     class="btn btn-primary"
                     data-request="{{ $this->getEventHandler('onSavePage') }}"
-                    data-progress-indicator="@lang('igniter::admin.text_saving')"
+                    data-progress-indicator="{{ __('igniter::admin.text_saving') }}"
                 >@lang('igniter::admin.button_save')</button>
                 <button
                     type="button"
                     class="btn btn-default"
                     data-request="{{ $this->getEventHandler('onResetPage') }}"
-                    data-request-confirm="@lang('igniter::main.builder.confirm_reset')"
-                    data-progress-indicator="@lang('igniter::admin.text_saving')"
+                    data-request-confirm="{{ __('igniter::main.builder.confirm_reset') }}"
+                    data-progress-indicator="{{ __('igniter::admin.text_saving') }}"
                 >@lang('igniter::main.builder.button_reset')</button>
             </div>
         </div>

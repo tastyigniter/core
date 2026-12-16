@@ -8,6 +8,7 @@ use DateTime;
 use Exception;
 use Igniter\Flame\Currency\Currency;
 use Igniter\Flame\Currency\Facades\Currency as CurrencyFacade;
+use Igniter\Flame\Database\Attach\Media;
 use Igniter\Flame\Flash\FlashBag;
 use Igniter\Flame\Html\FormBuilder;
 use Igniter\Flame\Pagic\Environment;
@@ -532,4 +533,11 @@ it('returns parent theme code', function() {
 
     $themeManager->shouldReceive('findParentCode')->with('nonexistent-theme')->andReturn(null);
     expect(parent_theme('nonexistent-theme'))->toBeNull();
+});
+
+it('returns media thumb from media instance', function() {
+    $media = mock(Media::class);
+    $media->shouldReceive('getThumb')->with(['width' => 100])->once()->andReturn('thumb-url');
+
+    expect(media_thumb($media, ['width' => 100]))->toBe('thumb-url');
 });

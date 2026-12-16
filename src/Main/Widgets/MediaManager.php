@@ -120,7 +120,7 @@ class MediaManager extends BaseWidget
     public function onSetSorting(): array
     {
         $data = $this->validate(post(), [
-            'sortBy' => ['required', 'in:name,size,date'],
+            'sortBy' => ['required', 'in:name,size,date,extension'],
             'path' => ['string', 'starts_with:/', 'not_regex:(\.\.)', $this->validateFileExists()],
         ]);
 
@@ -154,10 +154,11 @@ class MediaManager extends BaseWidget
     public function onSearch(): array
     {
         $data = $this->validate(post(), [
-            'search' => ['required', 'string'],
+            'search' => ['nullable', 'string'],
         ]);
 
-        $this->setSearchTerm(array_get($data, 'search'));
+        // An empty term clears the search.
+        $this->setSearchTerm((string)array_get($data, 'search'));
 
         $this->prepareVars();
 
@@ -514,15 +515,17 @@ class MediaManager extends BaseWidget
     {
         $result = [];
 
-        $currentFolder = $this->getCurrentFolder();
+        $currentFolder = '/'.trim($this->getCurrentFolder(), '/');
         $folderList = $this->getMediaLibrary()->listAllFolders();
 
         foreach ($folderList as $value) {
-            if ($value == $currentFolder) {
+            // Paths from the library root, as the other handlers expect: "/" or "/x/sub"
+            $path = '/'.trim($value, '/');
+            if ($path === $currentFolder) {
                 continue;
             }
 
-            $result[$value] = ($value != static::ROOT_FOLDER ? '/' : '').$value;
+            $result[$path] = $path;
         }
 
         return $result;
@@ -586,10 +589,12 @@ class MediaManager extends BaseWidget
 
     protected function setSortBy(string $sortBy)
     {
+        // Choosing the field already sorted by flips its direction; another
+        // field starts ascending, as the manager does.
         $sort = $this->getSortBy();
-        $direction = 'descending';
-        if ($sort && in_array($direction, $sort)) {
-            $direction = 'ascending';
+        $direction = 'ascending';
+        if (($sort[0] ?? null) === $sortBy && ($sort[1] ?? null) !== 'descending') {
+            $direction = 'descending';
         }
 
         $sortBy = [$sortBy, $direction];
@@ -693,11 +698,11 @@ class MediaManager extends BaseWidget
         $folder = $this->getCurrentFolder();
         if ($folderArray = explode('/', $folder)) {
             $tmpPath = '';
-            $result[] = ['name' => '<i class="fa fa-home"></i>'];
+            $result[] = ['name' => '<i class="fa fa-home"></i>', 'link' => static::ROOT_FOLDER];
             foreach ($folderArray as $p_dir) {
                 $tmpPath .= $p_dir.'/';
                 if ($p_dir !== '') {
-                    $result[] = ['name' => $p_dir, 'link' => $tmpPath];
+                    $result[] = ['name' => e($p_dir), 'link' => '/'.trim($tmpPath, '/')];
                 }
             }
         }

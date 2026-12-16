@@ -14,7 +14,7 @@
     @empty($pageTitle = Template::getTitle())
         <title>{{$site_name}}</title>
     @else
-        <title>{{ $pageTitle }}@lang('igniter::admin.site_title_separator'){{$site_name}}</title>
+        <title>{{ $pageTitle }}{{ __('igniter::admin.site_title_separator') }}{{$site_name}}</title>
     @endempty
 
     {{Template::renderHook('startStyles')}}
@@ -39,7 +39,7 @@
                 <div
                     id="sidebarMenu"
                     class="{{ $this->collapseSidebar ? 'offcanvas' : 'offcanvas-lg' }} offcanvas-start px-2 py-3"
-                    @if($this->collapseSidebar) tabindex="-1" aria-label="@lang('igniter::admin.text_navigation')" @endif
+                    @if($this->collapseSidebar) tabindex="-1" aria-label="{{ __('igniter::admin.text_navigation') }}" @endif
                 >
                     <div class="offcanvas-header">
                         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#sidebarMenu" aria-label="Close"></button>

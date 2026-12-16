@@ -1,8 +1,9 @@
 @if($bulkActions)
+    @php($totalRecords = $records instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator ? $records->total() : $records->count())
     <tr
         class="bulk-actions hide"
         data-control="bulk-actions"
-        data-action-total-records="{{ $records->count() }}"
+        data-action-total-records="{{ $totalRecords }}"
     >
         <th class="bg-warning-subtle" colspan="999">
             <div>
@@ -13,7 +14,7 @@
                   role="button"
                   class="py-1 pl-0 btn-select-all btn btn-link hide"
                   data-control="check-total-records"
-                >{{ sprintf(lang('igniter::admin.list.actions.text_select_all'), $records->count()) }}</a>
+                >{{ sprintf(lang('igniter::admin.list.actions.text_select_all'), $totalRecords) }}</a>
                 <input type="hidden" data-action-select-all name="select_all" value="1" disabled="disabled">
                 &nbsp;
                 @foreach($bulkActions as $actionCode => $bulkAction)

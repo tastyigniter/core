@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\System\Http\Requests;
 
 use Igniter\System\Classes\FormRequest;
+use Igniter\System\Rules\SafeTranslationText;
 use Illuminate\Validation\Rule;
 use Override;
 
@@ -31,7 +32,7 @@ class LanguageRequest extends FormRequest
             ],
             'status' => ['required', 'boolean'],
             'translations.*.source' => ['string', 'max:2500'],
-            'translations.*.translation' => ['nullable', 'string', 'max:2500'],
+            'translations.*.translation' => ['nullable', 'string', 'max:2500', new SafeTranslationText],
         ];
     }
 }

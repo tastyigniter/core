@@ -4,13 +4,13 @@
             <button
                 type="button"
                 class="btn btn-default btn-preview"
-                title="@lang('igniter::main.media_manager.button_preview')"
+                title="{{ __('igniter::main.media_manager.button_preview') }}"
                 data-url="{{ $file['img_url'] }}"><i class="fa fa-eye"></i></button>
         @else
             <button
                 type="button"
                 class="btn btn-default btn-preview"
-                title="@lang('igniter::main.media_manager.button_preview')"
+                title="{{ __('igniter::main.media_manager.button_preview') }}"
                 disabled="disabled"
                 data-url="{{ $file['img_url'] }}"><i class="fa fa-eye"></i></button>
         @endif
@@ -18,7 +18,7 @@
             <button
                 type="button"
                 class="btn btn-default btn-rename"
-                title="@lang('igniter::main.media_manager.button_rename')"
+                title="{{ __('igniter::main.media_manager.button_rename') }}"
                 data-name="{{ $file['name'] }}"
                 data-path="{{ $sub_folder }}"><i class="fa fa-pencil"></i></button>
         @endif
@@ -26,19 +26,19 @@
             <button
                 type="button"
                 class="btn btn-default btn-move"
-                title="@lang('igniter::main.media_manager.button_move')"><i class="fa fa-folder-open"></i></button>
+                title="{{ __('igniter::main.media_manager.button_move') }}"><i class="fa fa-folder-open"></i></button>
         @endif
         @if ($copy)
             <button
                 type="button"
                 class="btn btn-default btn-copy"
-                title="@lang('igniter::main.media_manager.button_copy')"><i class="fa fa-clipboard"></i></button>
+                title="{{ __('igniter::main.media_manager.button_copy') }}"><i class="fa fa-clipboard"></i></button>
         @endif
         @if ($delete)
             <button
                 type="button"
                 class="btn btn-default btn-delete"
-                title="@lang('igniter::main.media_manager.button_delete')"><i class="fa fa-trash"></i></button>
+                title="{{ __('igniter::main.media_manager.button_delete') }}"><i class="fa fa-trash"></i></button>
         @endif
     </div>
     <ul class="get_info">

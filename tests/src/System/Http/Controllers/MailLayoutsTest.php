@@ -134,3 +134,13 @@ it('deletes mail layout', function() {
 
     expect(MailLayout::find($mailLayout->getKey()))->toBeNull();
 });
+
+it('escapes the layout name in the builder page heading', function() {
+    $mailLayout = MailLayout::factory()->create(['code' => 'xss_layout', 'name' => '<img src=x onerror=alert(1)>']);
+
+    actingAsSuperUser()
+        ->get(route('igniter.system.mail_layouts', ['slug' => 'builder/'.$mailLayout->getKey()]))
+        ->assertOk()
+        ->assertDontSee('<img src=x onerror=alert(1)>', false)
+        ->assertSee('&lt;img src=x onerror=alert(1)&gt;', false);
+});

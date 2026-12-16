@@ -387,3 +387,13 @@ it('uninstalls composer package if package name is found', function() {
 
     $manager->deleteExtension('test.extension', false);
 });
+
+it('marks loaded extension as disabled when it is in the disabled list', function() {
+    $packageManifest = mock(resolve(PackageManifest::class));
+    $packageManifest->shouldReceive('disabledAddons')->andReturn(['module' => true]);
+    $manager = new ExtensionManager($packageManifest, resolve(ComposerManager::class));
+
+    $extension = $manager->loadExtension(__DIR__.'/../../Fixtures/Extension');
+
+    expect($extension->disabled)->toBeTrue();
+});

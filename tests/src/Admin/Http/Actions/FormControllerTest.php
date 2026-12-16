@@ -11,6 +11,7 @@ use Igniter\Admin\Http\Requests\StatusRequest;
 use Igniter\Admin\Models\Status;
 use Igniter\Admin\Widgets\Form;
 use Igniter\Admin\Widgets\Toolbar;
+use Igniter\Flame\Exception\FlashException;
 use Igniter\System\Models\Currency;
 use Illuminate\Http\RedirectResponse;
 
@@ -422,3 +423,32 @@ it('refreshes controller when post refresh is true', function() {
 
     expect($result)->toBeInstanceOf(RedirectResponse::class);
 });
+
+it('escapes the record title in the delete success message', function() {
+    $this->controller->formConfig['name'] = '<img src=x onerror=alert(1)>';
+    $formController = new FormController($this->controller);
+    $record = Status::factory()->create();
+
+    $formController->edit_onDelete('edit', $record->getKey());
+
+    $message = flash()->messages()->first();
+    expect($message->level)->toBe('success')
+        ->and($message->message)->not->toContain('<img')
+        ->and($message->message)->toContain('&lt;img src=x onerror=alert(1)&gt;');
+});
+
+it('hides non action public methods from being routed as actions', function(string $method) {
+    expect(fn() => $this->controller->checkAction($method))
+        ->toThrow(FlashException::class, sprintf('Method [%s] is not allowed', $method));
+})->with([
+    'initForm',
+    'renderForm',
+    'renderFormToolbar',
+    'getFormModel',
+    'getFormContext',
+    'makeRedirect',
+    'setConfig',
+    'getConfig',
+    'makePartial',
+    'makeConfig',
+]);

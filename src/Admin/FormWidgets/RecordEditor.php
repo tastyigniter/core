@@ -143,7 +143,7 @@ class RecordEditor extends BaseFormWidget
         });
 
         flash()->success(sprintf(lang('igniter::admin.alert_success'),
-            lang($this->formName).' '.($form->context == 'create' ? 'created' : 'updated')))->now();
+            e(lang($this->formName)).' '.($form->context == 'create' ? 'created' : 'updated')))->now();
 
         return $this->reload();
     }
@@ -154,7 +154,7 @@ class RecordEditor extends BaseFormWidget
 
         $model->delete();
 
-        flash()->success(sprintf(lang('igniter::admin.alert_success'), lang($this->formName).' deleted'))->now();
+        flash()->success(sprintf(lang('igniter::admin.alert_success'), e(lang($this->formName)).' deleted'))->now();
 
         return $this->reload();
     }
@@ -170,7 +170,7 @@ class RecordEditor extends BaseFormWidget
         if ($this->modelMethodExists($model, 'attachRecordTo')) {
             $model->attachRecordTo($this->model);
 
-            flash()->success(sprintf(lang('igniter::admin.alert_success'), lang($this->formName).' attached'))->now();
+            flash()->success(sprintf(lang('igniter::admin.alert_success'), e(lang($this->formName)).' attached'))->now();
         }
 
         /** @var null|Form $formWidget */

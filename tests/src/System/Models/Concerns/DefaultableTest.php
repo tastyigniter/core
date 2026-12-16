@@ -8,6 +8,7 @@ use Igniter\Flame\Database\Model;
 use Igniter\System\Models\Concerns\Defaultable;
 use Igniter\System\Models\Country;
 use Igniter\System\Models\Currency;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 it('set as default model on create', function() {
@@ -112,3 +113,22 @@ it('applies defaultable scope correctly', function() {
     expect($defaultModelQuery->toSql())->toContain('where `countries`.`is_default` = ?')
         ->and($nonDefaultModelQuery->toSql())->toContain('where `countries`.`is_default` != ?');
 });
+
+it('switches the default in one transaction, so no request sees the table without one', function() {
+    $first = Country::factory()->create(['is_default' => 1, 'status' => 1]);
+    $second = Country::factory()->create(['is_default' => 0, 'status' => 1]);
+    $levels = [];
+    $outside = DB::transactionLevel();
+    DB::listen(function($query) use (&$levels) {
+        if (str_starts_with(strtolower($query->sql), 'update')) {
+            $levels[] = DB::transactionLevel();
+        }
+    });
+
+    $second->makeDefault();
+
+    expect($levels)->toHaveCount(2)->each->toBeGreaterThan($outside)
+        ->and($first->fresh()->is_default)->toBeFalse()
+        ->and($second->fresh()->is_default)->toBeTrue();
+});
+

@@ -40,6 +40,29 @@ it('renders correctly', function() {
         ]);
 });
 
+it('links the breadcrumb to the root and each parent folder', function() {
+    $this->mediaManagerWidget->putSession('media_folder', '/uploads/menus');
+    app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
+    prepareMediaLibraryForRender($mediaLibrary);
+
+    $html = $this->mediaManagerWidget->render();
+
+    expect(array_column($this->mediaManagerWidget->vars['breadcrumbs'], 'link'))->toBe(['/', '/uploads', '/uploads/menus'])
+        ->and($html)->toContain('data-media-breadcrumb')
+        ->and($html)->toContain('data-path="/uploads"');
+});
+
+it('lists folders as paths from the library root, without the current folder', function() {
+    $this->mediaManagerWidget->putSession('media_folder', '/uploads');
+    app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
+    $mediaLibrary->shouldReceive('listAllFolders')->andReturn(['/', 'uploads', 'uploads/menus']);
+    prepareMediaLibraryForRender($mediaLibrary);
+
+    $this->mediaManagerWidget->render();
+
+    expect($this->mediaManagerWidget->vars['folderList'])->toBe(['/' => '/', '/uploads/menus' => '/uploads/menus']);
+});
+
 it('loads assets correctly', function() {
     Assets::shouldReceive('addCss')->once()->with('mediamanager.css', 'mediamanager-css');
     Assets::shouldReceive('addJs')->once()->with('mediamanager.js', 'mediamanager-js');
@@ -73,6 +96,25 @@ it('sets ascending sorting correctly', function() {
         ->and($this->mediaManagerWidget->getSession('media_folder'))->toBe('/test-folder');
 });
 
+it('starts a newly chosen sort field ascending', function() {
+    $this->mediaManagerWidget->putSession('media_sort_by', ['name', 'descending']);
+    request()->request->add(['sortBy' => 'size', 'path' => '/test-folder']);
+    app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
+    $mediaLibrary->shouldReceive('exists')->with('/test-folder')->andReturnTrue();
+    prepareMediaLibraryForRender($mediaLibrary);
+    expect($this->mediaManagerWidget->onSetSorting())->toBeArray()
+        ->and($this->mediaManagerWidget->getSession('media_sort_by'))->toBe(['size', 'ascending']);
+});
+
+it('sets sorting by type', function() {
+    request()->request->add(['sortBy' => 'extension', 'path' => '/test-folder']);
+    app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
+    $mediaLibrary->shouldReceive('exists')->with('/test-folder')->andReturnTrue();
+    prepareMediaLibraryForRender($mediaLibrary);
+    expect($this->mediaManagerWidget->onSetSorting())->toBeArray()
+        ->and($this->mediaManagerWidget->getSession('media_sort_by'))->toBe(['extension', 'ascending']);
+});
+
 it('fails validation when setting sorting', function() {
     request()->request->add(['sortBy' => 'name', 'direction' => 'invalid', 'path' => '/test-folder']);
     app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
@@ -89,11 +131,13 @@ it('sets filter correctly', function() {
 });
 
 it('sets search term correctly', function() {
-    expect(fn() => $this->mediaManagerWidget->onSearch())->toThrow(ValidationException::class);
-
     request()->request->add(['search' => 'filename']);
     expect($this->mediaManagerWidget->onSearch())->toBeArray()
         ->and($this->mediaManagerWidget->getSession('media_search'))->toBe('filename');
+
+    request()->request->set('search', null);
+    expect($this->mediaManagerWidget->onSearch())->toBeArray()
+        ->and($this->mediaManagerWidget->getSession('media_search'))->toBe('');
 });
 
 it('throws exception when validation fails in onGoToFolder', function() {

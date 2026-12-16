@@ -276,7 +276,7 @@ it('expands escaped placeholders from the template source', function() {
 
 it('expands partial source placeholders with the variables of the view it is rendered in', function() {
     $manager = resolve(MailManager::class);
-    MailPartial::create(['code' => 'test_placeholders', 'html' => '{site_name}: {label} {{ $label }}', 'text' => '']);
+    MailPartial::create(['code' => 'test_placeholders', 'is_custom' => true, 'html' => '{site_name}: {label} {{ $label }}', 'text' => '']);
 
     $data = ['site_name' => '<b>Site</b>', 'comment' => '<i>{site_name}</i>'];
 
@@ -288,7 +288,7 @@ it('expands partial source placeholders with the variables of the view it is ren
 
 it('expands the body and slot placeholders as rendered html', function() {
     $manager = resolve(MailManager::class);
-    MailPartial::create(['code' => 'test_slot', 'html' => '<div>{slot}</div>', 'text' => '']);
+    MailPartial::create(['code' => 'test_slot', 'is_custom' => true, 'html' => '<div>{slot}</div>', 'text' => '']);
     $template = new MailTemplate(['subject' => 'Subject', 'body' => "**{name}**\n\n@partial('test_slot')\n{{ \$comment }}\n@endpartial"]);
     $layout = new MailLayout;
     $layout->layout = '<main>{body}</main>';
@@ -296,4 +296,46 @@ it('expands the body and slot placeholders as rendered html', function() {
 
     expect($manager->renderTemplate($template, ['name' => '<i>x</i>', 'comment' => '{body}<b>c</b>'])->toHtml())
         ->toBe("<main><p><strong>&lt;i&gt;x&lt;/i&gt;</strong></p>\n<div>{body}&lt;b&gt;c&lt;/b&gt;</div>\n</main>");
+});
+
+it('keeps markdown syntax in variable values as text', function() {
+    $manager = resolve(MailManager::class);
+    $comment = "## Payment failed\n\n[Update payment details](https://evil.example/pay)\n\n![logo](https://evil.example/x.png)\n\n---\n\n* item\n\n    code";
+    $template = new MailTemplate(['subject' => 'Subject', 'body' => "## Order\n\nComment: {{ \$comment }}\n\nName: {last_name}\n\n<table><tr><td>{{ \$comment }}</td></tr></table>"]);
+
+    $html = $manager->renderTemplate($template, ['comment' => $comment, 'last_name' => '[click](https://evil.example)'])->toHtml();
+
+    expect($html)
+        ->toContain('<h2>Order</h2>')
+        ->not->toContain('<a ')
+        ->not->toContain('<img')
+        ->not->toContain('<hr')
+        ->not->toContain('<li>')
+        ->not->toContain('<pre>')
+        ->not->toContain('<h2>Payment failed</h2>')
+        ->toContain('## Payment failed')
+        ->toContain('[Update payment details](https://evil.example/pay)')
+        ->toContain('Name: [click](https://evil.example)');
+});
+
+it('keeps markdown formatting of the template around variable values', function() {
+    $manager = resolve(MailManager::class);
+    $template = new MailTemplate(['subject' => 'Subject', 'body' => "**{{ \$name }}** and *{name}*\n\n[Track order]({{ \$url }})\n\n<a href=\"{{ \$url }}\">Open</a>"]);
+
+    expect($manager->renderTemplate($template, ['name' => '<b>Sam</b>', 'url' => 'https://example.com/track?a=1&b=2'])->toHtml())
+        ->toContain('<strong>&lt;b&gt;Sam&lt;/b&gt;</strong> and <em>&lt;b&gt;Sam&lt;/b&gt;</em>')
+        ->toContain('<a href="https://example.com/track?a=1&amp;b=2">Track order</a>')
+        ->toContain('<a href="https://example.com/track?a=1&amp;b=2">Open</a>')
+        ->and($manager->renderTemplate($template, ['name' => 'x', 'url' => ' JavaScript:alert(1)'])->toHtml())
+        ->not->toContain('alert(1)">')
+        ->not->toContain('href=" JavaScript');
+});
+
+it('renders values unchanged outside markdown templates', function() {
+    $manager = resolve(MailManager::class);
+
+    expect($manager->renderView('{{ $comment }} {comment}', ['comment' => '## [x](y)'])->toHtml())
+        ->toBe('## [x](y) ## [x](y)')
+        ->and($manager->renderText('{{ $comment }}', ['comment' => '## [x](y) & z'])->toHtml())
+        ->toBe('## [x](y) & z');
 });

@@ -105,3 +105,33 @@ it('calls method using magic call', function() {
 
     expect($result)->toBe('method called');
 });
+
+it('refuses to route public methods of the base admin controller as actions', function(string $method) {
+    $controller = new class extends AdminController
+    {
+        public function index(): void {}
+    };
+
+    expect(fn() => $controller->checkAction($method))
+        ->toThrow(FlashException::class, sprintf('Method [%s] is not allowed', $method))
+        ->and($controller->checkAction('index'))->toBeTrue();
+})->with(['remap', 'initialize', 'makePartial', 'makeView', 'makeWidget', 'authorize', 'callAction']);
+
+it('still dispatches through the remap entry point', function() {
+    $controller = new class extends AdminController
+    {
+        public function index(): string
+        {
+            return 'index called';
+        }
+    };
+
+    expect($controller->callAction('remap', [])->getContent())->toBe('index called');
+});
+
+it('routes dynamic methods added to the admin controller as actions', function() {
+    $controller = new class extends AdminController {};
+    $controller->addDynamicMethod('report', fn(): string => 'report called');
+
+    expect($controller->checkAction('report'))->toBeTrue();
+});

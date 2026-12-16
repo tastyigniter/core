@@ -115,3 +115,25 @@ it('throws exception for invalid manipulation', function() {
         'invalid' => 'value',
     ]))->toThrow(InvalidArgumentException::class, "Unknown parameter 'invalid' provided when manipulating 'path/to/file.jpg'");
 });
+
+it('sanitizes svg files when copying to a base path destination', function() {
+    $manipulator = Manipulator::make('path/to/logo.svg');
+    $manipulator->useSource($source = mock(Filesystem::class));
+    $source->shouldReceive('get')->with('path/to/logo.svg')
+        ->andReturn('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><rect width="1" height="1"/></svg>');
+    File::shouldReceive('put')->once()->withArgs(fn($path, $contents) => $path === base_path('/attachments/logo.svg')
+        && !str_contains($contents, '<script') && str_contains($contents, '<rect'));
+
+    $manipulator->save(base_path('/attachments/logo.svg'));
+});
+
+it('sanitizes svg files when copying to the source filesystem', function() {
+    $manipulator = Manipulator::make('path/to/logo.svg');
+    $manipulator->useSource($source = mock(Filesystem::class));
+    $source->shouldReceive('get')->with('path/to/logo.svg')
+        ->andReturn('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script><rect width="1" height="1"/></svg>');
+    $source->shouldReceive('put')->once()->withArgs(fn($path, $contents) => $path === 'path/to/attachments/logo.svg'
+        && !str_contains($contents, '<script') && str_contains($contents, '<rect'));
+
+    $manipulator->save('path/to/attachments/logo.svg');
+});

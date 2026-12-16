@@ -12,10 +12,11 @@ $black: #000329 !default;
 //
 // Colors
 //
-$orange: #FF4900 !default;
+// Defaults darkened to meet WCAG AA text contrast (4.5:1) on white and light grey
+$orange: #CE3B00 !default;
 $primary: $orange !default;
 $secondary: $gray-700 !default;
-$success: #28A745 !default;
+$success: #1F8135 !default;
 $info: #5A67D8 !default;
 $warning: #FD7E14 !default;
 $danger: #DC3545 !default;

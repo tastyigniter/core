@@ -10,6 +10,7 @@ use Igniter\Flame\Composer\Manager as ComposerManager;
 use Igniter\Flame\Database\Migrations\DatabaseMigrationRepository;
 use Igniter\Flame\Database\Migrations\Migrator;
 use Igniter\Flame\Exception\ApplicationException;
+use Igniter\Flame\Exception\SystemException;
 use Igniter\Flame\Support\Facades\File;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Classes\ThemeManager;
@@ -21,6 +22,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Process;
 use Symfony\Component\Console\Output\OutputInterface;
+use Throwable;
 use UnexpectedValueException;
 
 use function Illuminate\Support\php_binary;
@@ -49,6 +51,9 @@ class UpdateManager
     protected DatabaseMigrationRepository $repository;
 
     protected bool $disableCoreUpdates = false;
+
+    /** Marketplace carte keys are opaque tokens: letters, digits, dashes and underscores only. */
+    public const string CARTE_KEY_PATTERN = '/^[A-Za-z0-9_-]{8,128}$/D';
 
     public const string PENDING_MIGRATIONS_CACHE_KEY = 'igniter.system.pendingMigrations';
 
@@ -150,12 +155,53 @@ class UpdateManager
                 resolve(DatabaseSeeder::class)->__invoke();
             });
 
-            $this->migrator->runGroup(Igniter::migrationPath());
+            $this->migrator->runGroup($this->sortMigrationPathsByDependencies(Igniter::migrationPath()));
         });
 
         $this->clearPendingMigrationsCache();
 
         return $this;
+    }
+
+    protected function sortMigrationPathsByDependencies(array $paths): array
+    {
+        $packages = $this->composerManager->listInstalledPackages();
+        $codesByPackageName = $packages
+            ->mapWithKeys(fn(array $package, $code): array => [strtolower((string)array_get($package, 'name')) => $code])
+            ->all();
+
+        $dependencies = [];
+        foreach (array_keys($paths) as $group) {
+            $package = $packages->get($group, []);
+            $required = array_merge(
+                array_map(fn(int|string $name): mixed => $codesByPackageName[strtolower((string)$name)] ?? null, array_keys(array_get($package, 'require', []))),
+                (array)array_get($package, 'extra.tastyigniter-extension.require', []),
+            );
+
+            $dependencies[$group] = array_values(array_filter(
+                array_unique($required),
+                fn($code): bool => is_string($code) && $code !== $group && array_key_exists($code, $paths),
+            ));
+        }
+
+        $sorted = [];
+        $visit = function(string $group, array $visiting) use (&$visit, &$sorted, $dependencies, $paths): void {
+            if (array_key_exists($group, $sorted) || in_array($group, $visiting, true)) {
+                return;
+            }
+
+            foreach ($dependencies[$group] as $dependency) {
+                $visit($dependency, [...$visiting, $group]);
+            }
+
+            $sorted[$group] = $paths[$group];
+        };
+
+        foreach (array_keys($paths) as $group) {
+            $visit((string)$group, []);
+        }
+
+        return $sorted;
     }
 
     public function migrateExtension(string $name): static
@@ -310,11 +356,30 @@ class UpdateManager
         $this->setCarte($key, $this->mergeCarteInfoFromResponse($info, $result));
     }
 
+    public static function isValidCarteKey(mixed $key): bool
+    {
+        return is_string($key) && preg_match(self::CARTE_KEY_PATTERN, $key) === 1;
+    }
+
     public function applyCarte(string $key): array
     {
-        $this->setCarte($key);
+        throw_unless(static::isValidCarteKey($key), new SystemException(
+            lang('igniter::system.updates.alert_invalid_carte_key'),
+        ));
 
-        $result = $this->hubManager->getSiteDetail();
+        // Use the key in memory only until the marketplace has accepted it,
+        // so an invalid key is never persisted to the .env file or settings.
+        $previousKey = config('igniter-system.carteKey');
+        config(['igniter-system.carteKey' => $key]);
+
+        try {
+            $result = $this->hubManager->getSiteDetail();
+        } catch (Throwable $throwable) {
+            config(['igniter-system.carteKey' => $previousKey]);
+
+            throw $throwable;
+        }
+
         $info = $this->mergeCarteInfoFromResponse([], $result);
 
         $this->setCarte($key, $info);
@@ -386,38 +451,36 @@ class UpdateManager
 
     public function getInstalledItems(?string $type = null): array
     {
-        if ($this->installedItems) {
-            return ($type && isset($this->installedItems[$type]))
-                ? $this->installedItems[$type] : $this->installedItems;
+        if (!$this->installedItems) {
+            $installedItems = [];
+
+            $extensionVersions = Extension::pluck('version', 'name');
+            foreach ($extensionVersions as $code => $version) {
+                $installedItems['extensions'][] = [
+                    'name' => $code,
+                    'ver' => $version,
+                    'type' => 'extension',
+                ];
+            }
+
+            $themeVersions = Theme::pluck('version', 'code');
+            foreach ($themeVersions as $code => $version) {
+                $installedItems['themes'][] = [
+                    'name' => $code,
+                    'ver' => $version,
+                    'type' => 'theme',
+                ];
+            }
+
+            // Kept grouped by type, so a later call for one type gets only that type.
+            $this->installedItems = $installedItems;
         }
-
-        $installedItems = [];
-
-        $extensionVersions = Extension::pluck('version', 'name');
-        foreach ($extensionVersions as $code => $version) {
-            $installedItems['extensions'][] = [
-                'name' => $code,
-                'ver' => $version,
-                'type' => 'extension',
-            ];
-        }
-
-        $themeVersions = Theme::pluck('version', 'code');
-        foreach ($themeVersions as $code => $version) {
-            $installedItems['themes'][] = [
-                'name' => $code,
-                'ver' => $version,
-                'type' => 'theme',
-            ];
-        }
-
-        $this->installedItems = array_collapse($installedItems);
 
         if (!is_null($type)) {
-            return $installedItems[$type] ?? [];
+            return $this->installedItems[$type] ?? [];
         }
 
-        return $this->installedItems;
+        return array_collapse($this->installedItems);
     }
 
     public function requestItemDetail(array $params): array

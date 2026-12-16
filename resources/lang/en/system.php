@@ -37,7 +37,7 @@ return [
         'time_format' => 'hh:mm a',
         'date_time_format' => 'DD MMMM YYYY HH:mm',
         'date_time_format_short' => 'DD MMM \a\t HH:mm',
-        'date_time_format_long' => 'dddd, Do MMMM YYYY \a\t HH:mm a',
+        'date_time_format_long' => 'dddd, Do MMMM YYYY \a\t hh:mm a',
         'weekday_format' => 'ddd',
         'day_format' => 'ddd DD',
         'day_time_format' => 'ddd DD hh:mm a',
@@ -158,6 +158,7 @@ return [
         'alert_update_file_progress' => '%s: Pulling translated strings for addon: %s, file: %s...',
         'alert_update_file_complete' => '%s: Updated translated strings for addon: %s, file: %s...',
         'alert_publish_success' => 'Translations published successfully',
+        'alert_unsafe_translation' => 'The :attribute may only contain plain text and these HTML tags: a (http, https, mailto or relative links), b, strong, i, em, u, br, code, small and span.',
     ],
 
     'mail_templates' => [
@@ -300,6 +301,8 @@ return [
         'text_visible_set' => 'set',
         'text_visible_empty' => 'empty',
         'js_always_visible' => 'Always (no condition)',
+        'js_toolbar' => 'Mail builder toolbar',
+        'js_subject_placeholder' => 'Subject',
         'js_reset_template' => 'Reset to default',
         'js_confirm_reset' => 'This deletes the saved version from the database and uses the registered content instead. Your changes are lost. Continue?',
         'js_add_block' => 'Add block',
@@ -791,6 +794,7 @@ return [
         'alert_item_to_ignore' => 'Select item(s) to ignore.',
         'alert_item_to_update' => 'Select item(s) to update.',
         'alert_no_carte_key' => 'No carte key specified.',
+        'alert_invalid_carte_key' => 'The carte key is invalid. It may only contain letters, numbers, dashes and underscores.',
 
         'notify_new_update_found_title' => 'Updates available.',
         'notify_new_update_found' => 'An update is available.',

@@ -12,6 +12,7 @@ use DateTimeZone;
 use Igniter\Flame\Database\Concerns\HasAttributes;
 use Igniter\Flame\Database\Model;
 use Igniter\Tests\Flame\Database\Fixtures\TestEnum;
+use Illuminate\Database\Eloquent\Casts\AsCollection;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 
 it('adds attribute casts to model', function() {
@@ -67,6 +68,23 @@ it('retrieves attribute value using getAttribute event', function() {
     $model->bindEvent('model.getAttribute', fn($key, $value): string => 'getAttribute');
 
     expect($model->getAttribute('attribute'))->toBe('getAttribute');
+});
+
+it('retrieves a computed attribute defined with an Attribute accessor', function() {
+    $model = new class extends Model
+    {
+        use HasAttributes;
+
+        public $attributes = ['type' => 'image'];
+
+        protected function typeLabel(): Attribute
+        {
+            return Attribute::make(get: fn(): string => ucwords($this->type));
+        }
+    };
+
+    expect($model->getAttribute('type_label'))->toBe('Image')
+        ->and($model->type_label)->toBe('Image');
 });
 
 it('returns null for non-existent attribute', function() {
@@ -247,4 +265,19 @@ it('converts datetime object to storable string', function() {
         ->and($model->fromTime(($dateTime)->getTimestamp()))->toBe(($dateTime)->format($format))
         ->and($model->fromTime('23:59:59'))->toBe('23:59')
         ->and($model->fromTime('23:59'))->toBe('23:59');
+});
+
+it('sets class castable attribute value', function() {
+    $model = new class extends Model
+    {
+        use HasAttributes;
+
+        protected $attributes = [];
+
+        protected $casts = ['collection_attribute' => AsCollection::class];
+    };
+    $model->setAttribute('collection_attribute', ['key' => 'value']);
+
+    expect(array_get($model->getAttributes(), 'collection_attribute'))->toBe('{"key":"value"}')
+        ->and($model->collection_attribute->get('key'))->toBe('value');
 });

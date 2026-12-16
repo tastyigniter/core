@@ -22,7 +22,6 @@ use Igniter\System\Models\Settings;
 use Igniter\System\Traits\ManagesUpdates;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request as HttpRequest;
-use Illuminate\Support\Facades\Request;
 
 class Extensions extends AdminController
 {
@@ -72,6 +71,8 @@ class Extensions extends AdminController
         AdminMenu::setContext('settings', 'system');
         AdminMenu::setPreviousUrl('settings');
 
+        $this->authorizeSettings();
+
         throw_if(!strlen((string)$vendor) || !strlen((string)$extension),
             new FlashException(lang('igniter::system.extensions.alert_setting_missing_id')),
         );
@@ -109,14 +110,14 @@ class Extensions extends AdminController
             $extensionManager->deleteExtension($extensionCode);
             flash()->success(sprintf(lang('igniter::admin.alert_success'), 'Extension deleted '));
 
-            return $this->redirectBack();
+            return $this->redirect('extensions');
         }
 
         // Extension must be disabled before it can be deleted
         if (!$extensionClass->disabled) {
             flash()->warning(sprintf(lang('igniter::admin.alert_error_nothing'), lang('igniter::admin.text_deleted').lang('igniter::system.extensions.alert_is_installed')));
 
-            return $this->redirectBack();
+            return $this->redirect('extensions');
         }
 
         // Lets display a delete confirmation screen
@@ -152,7 +153,7 @@ class Extensions extends AdminController
 
         if ($manager->installExtension($extensionCode)) {
             $title = array_get($extension->extensionMeta(), 'name');
-            flash()->success(sprintf(lang('igniter::admin.alert_success'), sprintf('Extension %s installed ', $title)));
+            flash()->success(sprintf(lang('igniter::admin.alert_success'), sprintf('Extension %s installed ', e($title))));
         } else {
             flash()->danger(lang('igniter::admin.alert_error_try_again'));
         }
@@ -175,7 +176,7 @@ class Extensions extends AdminController
 
         if ($manager->uninstallExtension($extensionCode)) {
             $title = $extension ? array_get($extension->extensionMeta(), 'name') : $extensionCode;
-            flash()->success(sprintf(lang('igniter::admin.alert_success'), sprintf('Extension %s uninstalled ', $title)));
+            flash()->success(sprintf(lang('igniter::admin.alert_success'), sprintf('Extension %s uninstalled ', e($title))));
         } else {
             flash()->danger(lang('igniter::admin.alert_error_try_again'));
         }
@@ -185,6 +186,8 @@ class Extensions extends AdminController
 
     public function edit_onSave(string $action, ?string $vendor = null, ?string $extension = null, ?string $context = null): array|false|RedirectResponse
     {
+        $this->authorizeSettings();
+
         throw_if(!strlen((string)$vendor) || !strlen((string)$extension),
             new FlashException(lang('igniter::system.extensions.alert_setting_missing_id')),
         );
@@ -210,9 +213,7 @@ class Extensions extends AdminController
             });
         }
 
-        if ($this->formValidate($model, $this->formWidget) === false) {
-            return Request::ajax() ? ['#notification' => $this->makePartial('flash')] : false;
-        }
+        $this->formValidate($model, $this->formWidget);
 
         /** @var SettingsModel $model */
         if ($model->set($saveData)) {
@@ -237,7 +238,7 @@ class Extensions extends AdminController
         $manager->deleteExtension($extensionCode, $purgeData);
 
         $title = array_get($extension->extensionMeta(), 'name');
-        flash()->success(sprintf(lang('igniter::admin.alert_success'), sprintf('Extension %s deleted ', $title)));
+        flash()->success(sprintf(lang('igniter::admin.alert_success'), sprintf('Extension %s deleted ', e($title))));
 
         return $this->redirect('extensions');
     }
@@ -310,13 +311,13 @@ class Extensions extends AdminController
         return $result ?: $model;
     }
 
-    protected function formValidate(Model $model, Form $form): array|false|null
+    protected function formValidate(Model $model, Form $form): ?array
     {
         if (!isset($form->config['rules'])) {
             return null;
         }
 
-        return $this->validatePasses($form->getSaveData(),
+        return $this->validate($form->getSaveData(),
             $form->config['rules'],
             array_get($form->config, 'validationMessages', []),
             array_get($form->config, 'validationAttributes', []),
@@ -326,5 +327,15 @@ class Extensions extends AdminController
     protected function extensionHasMigrations(string $extensionCode): bool
     {
         return array_key_exists($extensionCode, Igniter::migrationPath());
+    }
+
+    /**
+     * Extension settings are settings: the any-of gate lets Admin.Extensions alone through, so Site.Settings is checked too.
+     */
+    protected function authorizeSettings(): void
+    {
+        throw_unless($this->getUser()->hasPermission('Site.Settings'),
+            new FlashException(lang('igniter::admin.alert_user_restricted')),
+        );
     }
 }

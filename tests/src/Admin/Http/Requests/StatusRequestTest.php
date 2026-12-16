@@ -29,7 +29,19 @@ it('returns correct validation rules', function() {
         'status_name' => ['required', 'string', 'between:2,32'],
         'status_for' => ['required', 'in:order,reservation'],
         'status_color' => ['string', 'max:7'],
-        'status_comment' => ['string', 'max:1028'],
+        'status_comment' => ['nullable', 'string', 'max:1028'],
         'notify_customer' => ['required', 'boolean'],
     ]);
+});
+
+it('accepts an empty status comment', function() {
+    $validator = validator([
+        'status_name' => 'Ready',
+        'status_for' => 'order',
+        'status_color' => '#000000',
+        'status_comment' => null,
+        'notify_customer' => 0,
+    ], (new StatusRequest)->rules());
+
+    expect($validator->passes())->toBeTrue();
 });

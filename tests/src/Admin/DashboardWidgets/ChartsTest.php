@@ -242,3 +242,21 @@ it('leaves out sets the user lacks permission for', function() {
         ->and($datasets[0]['label'])->toBe('Customers')
         ->and($datasets[0])->not->toHaveKey('permission');
 });
+
+it('uses the configured hex color for a dataset', function() {
+    $this->charts->addDataset('reports', [
+        'label' => 'Colored Dataset',
+        'sets' => [
+            'colored' => [
+                'model' => MailTemplate::class,
+                'column' => 'created_at',
+                'color' => '#ff8000',
+            ],
+        ],
+    ]);
+
+    $data = $this->charts->getData();
+
+    expect($data['datasets'][0]['backgroundColor'])->toBe('rgba(255, 128, 0, 0.5)')
+        ->and($data['datasets'][0]['borderColor'])->toBe('rgb(255, 128, 0)');
+});

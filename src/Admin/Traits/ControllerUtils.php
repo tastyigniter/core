@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Igniter\Admin\Traits;
 
+use Igniter\Admin\Classes\AdminController;
 use Igniter\Flame\Exception\FlashException;
 use Igniter\Flame\Support\RouterHelper;
+use Igniter\System\Classes\ControllerAction;
 use ReflectionMethod;
 
 trait ControllerUtils
@@ -46,7 +48,8 @@ trait ControllerUtils
             return false;
         }
 
-        throw_if(in_array(strtolower($action), array_map('strtolower', $this->hiddenActions), true),
+        throw_if(in_array(strtolower($action), array_map('strtolower', $this->hiddenActions), true)
+            || $this->isFrameworkMethod($action),
             new FlashException(sprintf('Method [%s] is not allowed in the controller [%s]', $action, $this::class)),
         );
 
@@ -68,7 +71,9 @@ trait ControllerUtils
             $this->initialize();
         }
 
-        throw_unless($this->checkAction($method), new FlashException(
+        // The routed entry point (remap) validates the requested action itself
+        $isRoutedEntryPoint = $method === 'remap' && method_exists($this, 'remap');
+        throw_unless($isRoutedEntryPoint || $this->checkAction($method), new FlashException(
             sprintf('Method [%s] is not found in the controller [%s]', $method, $this::class),
         ));
 
@@ -110,6 +115,32 @@ trait ControllerUtils
         }
 
         return null;
+    }
+
+    /**
+     * Public methods declared by the base admin controller or the base controller
+     * action (behaviour) classes are internal helpers and must never be routed as actions.
+     */
+    protected function isFrameworkMethod(string $action): bool
+    {
+        if (!$this instanceof AdminController) {
+            return false;
+        }
+
+        if (method_exists($this, $action)) {
+            $declaringClass = (new ReflectionMethod($this, $action))->getDeclaringClass()->getName();
+
+            return is_a(AdminController::class, $declaringClass, true);
+        }
+
+        $extensionClass = $this->extensionData['methods'][$action] ?? null;
+        if (is_string($extensionClass) && method_exists($extensionClass, $action)) {
+            $declaringClass = (new ReflectionMethod($extensionClass, $action))->getDeclaringClass()->getName();
+
+            return is_a(ControllerAction::class, $declaringClass, true);
+        }
+
+        return false;
     }
 
     protected function handlerMethodExists(string $handler): bool

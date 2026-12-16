@@ -9,6 +9,7 @@ use Igniter\Admin\Classes\AdminController;
 use Igniter\Flame\Exception\SystemException;
 use Igniter\System\Traits\ViewMaker;
 use Illuminate\Support\Facades\View;
+use stdClass;
 
 it('returns correct view path when view exists', function() {
     $viewMaker = new class
@@ -193,4 +194,14 @@ it('compiles file content if expired', function() {
 
     $result = $viewMaker->compileFileContent(__DIR__.'/../../../resources/views/test.blade.php');
     expect($result)->toContain('/storage/framework/views');
+});
+
+it('throws exception when view factory does not return a view instance', function() {
+    View::shouldReceive('make')->andReturn(new stdClass);
+    $viewMaker = new class
+    {
+        use ViewMaker;
+    };
+
+    expect(fn() => $viewMaker->makeViewContent('test'))->toThrow(Exception::class, 'Unable to make view [test].');
 });

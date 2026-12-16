@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Igniter\System\DashboardWidgets;
 
 use DOMDocument;
+use DOMElement;
 use Igniter\Admin\Classes\BaseDashboardWidget;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Override;
 use Throwable;
 
@@ -41,7 +44,7 @@ class News extends BaseDashboardWidget
                 'label' => 'igniter::admin.dashboard.text_news_count',
                 'default' => 6,
                 'type' => 'select',
-                'options' => range(1, 10),
+                'options' => array_combine(range(1, 10), range(1, 10)),
                 'validationRule' => 'required|integer',
             ],
         ];
@@ -54,32 +57,69 @@ class News extends BaseDashboardWidget
 
     protected function loadFeedItems(): array
     {
-        $newsFeed = [];
-        foreach ($this->loadRssDocument()?->getElementsByTagName('entry') ?? [] as $content) {
-            $newsFeed[] = [
-                'title' => $content->getElementsByTagName('title')->item(0)->nodeValue,
-                'description' => $content->getElementsByTagName('summary')->item(0)->nodeValue,
-                'link' => $content->getElementsByTagName('link')->item(0)->getAttribute('href'),
-                'date' => $content->getElementsByTagName('updated')->item(0)->nodeValue,
-            ];
-        }
-
-        $newsCount = (int)$this->property('newsCount');
-        $count = (($count = count($newsFeed)) < $newsCount) ? $count : $newsCount;
-
-        return array_slice($newsFeed, 0, $count);
+        return array_slice($this->fetchFeedItems(), 0, max((int)$this->property('newsCount'), 0));
     }
 
-    protected function loadRssDocument(): ?DOMDocument
+    /**
+     * Returns the feed entries, cached for a few hours so the dashboard
+     * does not request the feed on every load.
+     */
+    protected function fetchFeedItems(): array
+    {
+        $cacheKey = 'igniter.dashboard.news.'.md5($this->newsRss);
+        if (is_array($items = Cache::get($cacheKey))) {
+            return $items;
+        }
+
+        if ($items = $this->parseFeed($this->requestFeed())) {
+            Cache::put($cacheKey, $items, now()->addHours(6));
+        }
+
+        return $items;
+    }
+
+    protected function requestFeed(): ?string
     {
         try {
-            $dom = class_exists('DOMDocument', false) ? resolve(DOMDocument::class) : null;
+            $response = Http::timeout(5)->get($this->newsRss);
 
-            $dom?->load($this->newsRss);
-
-            return $dom;
+            return $response->successful() ? $response->body() : null;
         } catch (Throwable) {
             return null;
         }
+    }
+
+    protected function parseFeed(?string $xml): array
+    {
+        if (!$xml || !class_exists(DOMDocument::class)) {
+            return [];
+        }
+
+        $dom = new DOMDocument;
+        $useInternalErrors = libxml_use_internal_errors(true);
+
+        try {
+            $loaded = $dom->loadXML($xml);
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($useInternalErrors);
+        }
+
+        if (!$loaded) {
+            return [];
+        }
+
+        $items = [];
+        foreach ($dom->getElementsByTagName('entry') as $entry) {
+            $link = $entry->getElementsByTagName('link')->item(0);
+            $items[] = [
+                'title' => $entry->getElementsByTagName('title')->item(0)?->nodeValue,
+                'description' => $entry->getElementsByTagName('summary')->item(0)?->nodeValue,
+                'link' => $link instanceof DOMElement ? $link->getAttribute('href') : null,
+                'date' => $entry->getElementsByTagName('updated')->item(0)?->nodeValue,
+            ];
+        }
+
+        return $items;
     }
 }

@@ -13,7 +13,7 @@
             id="{{ $this->getScopeName($scope) }}-daterangepicker"
             class="form-control"
             value="{{ $scope->value ? sprintf('%s - %s', make_carbon($scope->value[0])->isoFormat($pickerFormat), make_carbon($scope->value[1])->isoFormat($pickerFormat)) : '' }}"
-            placeholder="@lang($scope->label)"
+            placeholder="{{ __($scope->label) }}"
             data-datepicker-trigger
             autocomplete="off"
             {!! $scope->disabled ? 'disabled="disabled"' : '' !!}

@@ -52,7 +52,7 @@
             <button
                 type="button"
                 class="btn btn-light btn-sm border-none shadow-none"
-                title="@lang('igniter::admin.list.text_setup')"
+                title="{{ __('igniter::admin.list.text_setup') }}"
                 data-bs-toggle="modal"
                 data-bs-target="#{{ $listId }}-setup-modal"
                 data-request="{{ $this->getEventHandler('onLoadSetup') }}"

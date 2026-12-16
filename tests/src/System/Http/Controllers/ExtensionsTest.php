@@ -11,6 +11,8 @@ use Igniter\System\Models\Extension;
 use Igniter\Tests\Fixtures\Requests\TestRequest;
 use Igniter\Tests\System\Fixtures\TestExtensionSettingsModel;
 use Igniter\Tests\System\Fixtures\TestExtensionSettingsWithRulesModel;
+use Igniter\User\Models\User;
+use Igniter\User\Models\UserRole;
 
 afterEach(function() {
     SettingsModel::clearInternalCache();
@@ -33,6 +35,25 @@ it('loads extension settings page', function() {
         ->get(route('igniter.system.extensions', ['slug' => 'edit/igniter/tests/settings']))
         ->assertOk();
 });
+
+it('refuses extension settings without the settings permission', function(array $permissions, bool $allowed) {
+    $extensionManager = mock(ExtensionManager::class);
+    app()->instance(ExtensionManager::class, $extensionManager);
+    $extensionManager->shouldReceive('getExtensions')->andReturn([
+        'igniter.tests' => getExtension(),
+    ]);
+    $role = UserRole::factory()->create(['permissions' => $permissions]);
+    $user = User::factory()->create(['user_role_id' => $role->getKey(), 'super_user' => false]);
+
+    $response = $this->actingAs($user, 'igniter-admin')
+        ->get(route('igniter.system.extensions', ['slug' => 'edit/igniter/tests/settings']));
+
+    $allowed ? $response->assertOk() : $response->assertStatus(406);
+})->with([
+    'extensions only' => [['Admin.Extensions' => 1, 'Igniter.Tests.Settings' => 1], false],
+    'settings' => [['Site.Settings' => 1, 'Igniter.Tests.Settings' => 1], true],
+    'both' => [['Admin.Extensions' => 1, 'Site.Settings' => 1, 'Igniter.Tests.Settings' => 1], true],
+]);
 
 it('loads extension delete page', function() {
     Extension::create([
@@ -67,7 +88,7 @@ it('fails to load extension delete page when extension is not found', function()
 
     actingAsSuperUser()
         ->get(route('igniter.system.extensions', ['slug' => 'delete/igniter.tests']))
-        ->assertRedirect();
+        ->assertRedirect(admin_url('extensions'));
 });
 
 it('fails to load extension delete page when extension is not disabled', function() {
@@ -83,7 +104,7 @@ it('fails to load extension delete page when extension is not disabled', functio
 
     actingAsSuperUser()
         ->get(route('igniter.system.extensions', ['slug' => 'delete/igniter.tests']))
-        ->assertRedirect();
+        ->assertRedirect(admin_url('extensions'));
 });
 
 it('loads extension readme', function() {
@@ -249,7 +270,7 @@ it('updates extension settings', function() {
         ->assertOk();
 });
 
-it('flashes error when updates extension settings fails validation', function() {
+it('returns field errors when extension settings fail validation', function() {
     Extension::create([
         'name' => 'Igniter.Tests',
         'status' => 1,
@@ -269,7 +290,8 @@ it('flashes error when updates extension settings fails validation', function() 
             'X-Requested-With' => 'XMLHttpRequest',
             'X-IGNITER-REQUEST-HANDLER' => 'onSave',
         ])
-        ->assertOk();
+        ->assertStatus(406)
+        ->assertJsonStructure(['X_IGNITER_ERROR_FIELDS' => ['field']]);
 });
 
 it('updates extension settings and redirects to settings page', function() {

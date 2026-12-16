@@ -25,3 +25,13 @@ it('empties request logs', function() {
 
     $this->assertDatabaseCount('request_logs', 0);
 });
+
+it('shows the request log id on the preview page', function() {
+    RequestLog::createLog(404);
+    $log = RequestLog::query()->latest('id')->first();
+
+    actingAsSuperUser()
+        ->get(route('igniter.system.request_logs', ['slug' => 'preview/'.$log->getKey()]))
+        ->assertOk()
+        ->assertSeeInOrder(['for="form-field-requestlog-id"', '<p class="form-control-static">'.$log->getKey().'</p>'], false);
+});

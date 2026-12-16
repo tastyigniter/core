@@ -28,6 +28,13 @@ it('adds assets from admin manifest successfully', function() {
         ->and(AssetsFacade::getRss())->toBeNull();
 });
 
+it('lets the admin pages be zoomed', function() {
+    $manifest = json_decode(file_get_contents(__DIR__.'/../../../../resources/views/admin/_meta/assets.json'), true);
+    $viewport = collect($manifest['meta'])->firstWhere('name', 'viewport');
+
+    expect($viewport['content'])->toBe('width=device-width, initial-scale=1');
+});
+
 it('adds assets from theme manifest successfully', function() {
     $theme = resolve(ThemeManager::class)->findTheme('igniter-orange');
 

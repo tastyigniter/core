@@ -22,7 +22,7 @@
                         type="button"
                         class="btn btn-success"
                         data-request="onCheckUpdates"
-                        data-progress-indicator="@lang('igniter::system.updates.text_checking_updates')"
+                        data-progress-indicator="{{ __('igniter::system.updates.text_checking_updates') }}"
                     >@lang('igniter::system.updates.button_check')</button>
                     <button
                         type="button"
