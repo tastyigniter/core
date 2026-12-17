@@ -173,8 +173,8 @@ class Table extends BaseWidget
 
     public function onGetDropdownOptions(): array
     {
-        $columnName = Request::get('column');
-        $rowData = Request::get('rowData');
+        $columnName = Request::input('column');
+        $rowData = Request::input('rowData');
 
         $options = [];
         $eventResults = $this->fireEvent('table.getDropdownOptions', [$columnName, $rowData]);

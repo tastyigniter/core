@@ -7,6 +7,7 @@ namespace Igniter\Admin\Models;
 use Igniter\Flame\Database\Builder;
 use Igniter\Flame\Database\Factories\HasFactory;
 use Igniter\Flame\Database\Model;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -33,23 +34,10 @@ use Illuminate\Support\Collection;
  * @method static Builder<static>|Status query()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Table(name: 'statuses', key: 'status_id')]
 class Status extends Model
 {
     use HasFactory;
-
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'statuses';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'status_id';
-
-    protected $casts = [
-        'notify_customer' => 'boolean',
-    ];
 
     public $relation = [
         'hasMany' => [
@@ -118,5 +106,12 @@ class Status extends Model
     public static function listStatuses()
     {
         return static::all()->keyBy('status_id');
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'notify_customer' => 'boolean',
+        ];
     }
 }

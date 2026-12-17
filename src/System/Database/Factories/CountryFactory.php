@@ -16,10 +16,10 @@ class CountryFactory extends Factory
     public function definition(): array
     {
         return [
-            'country_name' => $this->faker->sentence(2),
-            'iso_code_2' => $this->faker->lexify('??'),
-            'iso_code_3' => $this->faker->countryISOAlpha3(),
-            'priority' => $this->faker->randomDigit(),
+            'country_name' => fake()->sentence(2),
+            'iso_code_2' => fake()->lexify('??'),
+            'iso_code_3' => fake()->countryISOAlpha3(),
+            'priority' => fake()->randomDigit(),
             'status' => true,
         ];
     }

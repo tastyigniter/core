@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Igniter\Tests;
 
+use Carbon\Carbon;
 use Closure;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\ServiceProvider;
@@ -35,6 +36,8 @@ abstract class TestCase extends \Orchestra\Testbench\TestCase
         Closure::bind(fn() => static::$eventsBooted = [], null, Model::class)();
 
         parent::setUp();
+
+        Carbon::setLocale($this->app->getLocale());
     }
 
     #[Override]

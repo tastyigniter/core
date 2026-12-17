@@ -182,7 +182,10 @@ it('sets enum attribute value', function() {
 
         public $attributes = ['enum_attribute' => 'value'];
 
-        protected $casts = ['enum_attribute' => TestEnum::class];
+        protected function casts(): array
+        {
+            return ['enum_attribute' => TestEnum::class];
+        }
     };
     $model->setAttribute('enum_attribute', TestEnum::VALUE1);
 
@@ -196,9 +199,12 @@ it('sets encrypted attribute value', function() {
 
         public $attributes = ['enumAttribute' => 'value'];
 
-        protected $casts = [
-            'encrypted_attribute' => 'encrypted',
-        ];
+        protected function casts(): array
+        {
+            return [
+                'encrypted_attribute' => 'encrypted',
+            ];
+        }
     };
     $value = 'secret';
     $model->setAttribute('encrypted_attribute', $value);
@@ -213,7 +219,10 @@ it('sets date attribute value', function() {
 
         protected $attributes = [];
 
-        protected $casts = ['date_attribute' => 'date'];
+        protected function casts(): array
+        {
+            return ['date_attribute' => 'date'];
+        }
     };
     $date = Carbon::now();
     $model->setAttribute('date_attribute', $date);
@@ -229,7 +238,10 @@ it('sets nested json attribute value', function() {
 
         protected $attributes = [];
 
-        protected $casts = ['json_attribute' => 'json'];
+        protected function casts(): array
+        {
+            return ['json_attribute' => 'json'];
+        }
     };
     $model->setAttribute('json_attribute->key', 'value');
 
@@ -243,7 +255,10 @@ it('sets time format', function() {
 
         protected $attributes = [];
 
-        protected $casts = ['time_attribute' => 'time'];
+        protected function casts(): array
+        {
+            return ['time_attribute' => 'time'];
+        }
     };
     $model->setTimeFormat('H:i');
     $model->setAttribute('time_attribute', '23:59:59');
@@ -274,7 +289,10 @@ it('sets class castable attribute value', function() {
 
         protected $attributes = [];
 
-        protected $casts = ['collection_attribute' => AsCollection::class];
+        protected function casts(): array
+        {
+            return ['collection_attribute' => AsCollection::class];
+        }
     };
     $model->setAttribute('collection_attribute', ['key' => 'value']);
 

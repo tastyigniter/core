@@ -6,6 +6,8 @@ namespace Igniter\Flame\Translation\Models;
 
 use Igniter\Flame\Database\Builder;
 use Igniter\Flame\Database\Model;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Override;
@@ -30,31 +32,13 @@ use Override;
  * @method static Builder<static>|Translation query()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Fillable(['locale', 'namespace', 'group', 'item', 'text', 'unstable'])]
+#[Table(name: 'language_translations', key: 'translation_id')]
 class Translation extends Model
 {
     protected static $cacheKey = 'igniter.translation';
 
     public $timestamps = true;
-
-    /**
-     * @var string Table name in the database.
-     */
-    protected $table = 'language_translations';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'translation_id';
-
-    /**
-     * List of variables that can be mass assigned
-     */
-    protected $fillable = ['locale', 'namespace', 'group', 'item', 'text', 'unstable'];
-
-    protected $casts = [
-        'unstable' => 'boolean',
-        'locked' => 'boolean',
-    ];
 
     #[Override]
     protected static function boot(): void
@@ -151,5 +135,13 @@ class Translation extends Model
             return $result ?: [];
         },
         );
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'unstable' => 'boolean',
+            'locked' => 'boolean',
+        ];
     }
 }

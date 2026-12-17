@@ -11,11 +11,16 @@ use Igniter\Flame\Database\Concerns\HasRelationships;
 use Igniter\Flame\Database\Traits\HasQueryModifier;
 use Igniter\Flame\Traits\EventEmitter;
 use Igniter\Flame\Traits\ExtendableTrait;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use Mockery\LegacyMockInterface;
 use Override;
+use ReflectionClass;
+use ReflectionProperty;
 
 /**
  * Model Class
@@ -51,6 +56,11 @@ abstract class Model extends EloquentModel
     protected $casts = [];
 
     /**
+     * Whether the constructor initialized the model from its class attributes.
+     */
+    protected bool $classAttributesInitialized = false;
+
+    /**
      * @var array The array of models booted events.
      */
     protected static $eventsBooted = [];
@@ -67,6 +77,153 @@ abstract class Model extends EloquentModel
             self::$primitiveCastTypes[] = 'time';
             self::$primitiveCastTypes[] = 'serialize';
         }
+    }
+
+    /**
+     * Initialize the model from its class attributes.
+     *
+     * Flame models default to no timestamps and no guarded columns, but Laravel applies
+     * #[Guarded] and #[Table(timestamps: ...)] only over its own defaults, so apply them here.
+     */
+    #[Override]
+    public function initializeModelAttributes()
+    {
+        parent::initializeModelAttributes();
+
+        if (!static::declaresOwnProperty('guarded')
+            && ($guarded = static::resolveClassAttribute(Guarded::class, 'columns')) !== null
+        ) {
+            $this->guarded = $guarded;
+        }
+
+        if (!static::declaresOwnProperty('timestamps')
+            && ($table = static::resolveClassAttribute(Table::class)) && $table->timestamps !== null
+        ) {
+            $this->timestamps = $table->timestamps;
+        }
+
+        if ($this->primaryKey === 'id'
+            && !static::declaresOwnProperty('primaryKey')
+            && ($key = static::resolveTableAttributeKey()) !== null
+        ) {
+            $this->primaryKey = $key === false ? null : $key;
+        }
+
+        $this->classAttributesInitialized = true;
+    }
+
+    /**
+     * Get the table associated with the model.
+     *
+     * Instances made without the constructor, such as partial mocks, never read the
+     * #[Table] attribute, so fall back to it here.
+     */
+    #[Override]
+    public function getTable()
+    {
+        if (!$this->classAttributesInitialized && $this->table === null) {
+            $this->table = static::resolveClassAttribute(Table::class, 'name');
+        }
+
+        return parent::getTable();
+    }
+
+    /**
+     * Get the primary key for the model, falling back to the #[Table] attribute
+     * for instances made without the constructor.
+     */
+    #[Override]
+    public function getKeyName()
+    {
+        if (!$this->classAttributesInitialized
+            && $this->primaryKey === 'id'
+            && ($key = static::resolveTableAttributeKey()) !== null
+        ) {
+            return $key === false ? null : $key;
+        }
+
+        return parent::getKeyName();
+    }
+
+    /**
+     * Get the casts array, merging the casts() method for instances made without the constructor.
+     */
+    #[Override]
+    public function getCasts()
+    {
+        if (!$this->classAttributesInitialized) {
+            $this->casts = $this->ensureCastsAreStringValues(array_merge($this->casts, $this->casts()));
+        }
+
+        return parent::getCasts();
+    }
+
+    /**
+     * Resolve a class attribute of the model.
+     *
+     * Mockery copies class attributes onto its mocks without their arguments, which hides
+     * the mocked model's own, so read them from the mocked class instead.
+     */
+    #[Override]
+    protected static function resolveClassAttribute(string $attributeClass, ?string $property = null, ?string $class = null)
+    {
+        $class ??= static::class;
+
+        while (is_subclass_of($class, LegacyMockInterface::class) && ($parent = get_parent_class($class))) {
+            $class = $parent;
+        }
+
+        return parent::resolveClassAttribute($attributeClass, $property, $class);
+    }
+
+    /**
+     * Resolve the primary key from the nearest #[Table] attribute that names one.
+     *
+     * Laravel reads only the nearest #[Table], so a subclass that names just its table
+     * would otherwise drop the key its parent model declares.
+     */
+    protected static function resolveTableAttributeKey(): string|false|null
+    {
+        $class = static::class;
+
+        while ($class && $class !== self::class) {
+            if (($table = static::resolveClassAttribute(Table::class, null, $class)) === null) {
+                return null;
+            }
+
+            if ($table->key !== null) {
+                return $table->key;
+            }
+
+            $class = get_parent_class(static::resolveTableAttributeOwner($class));
+        }
+
+        return null;
+    }
+
+    /**
+     * Find the class in the hierarchy that declares the nearest #[Table] attribute.
+     */
+    protected static function resolveTableAttributeOwner(string $class): string
+    {
+        $reflection = new ReflectionClass($class);
+
+        while ($reflection->getAttributes(Table::class) === [] || is_subclass_of($reflection->getName(), LegacyMockInterface::class)) {
+            $reflection = $reflection->getParentClass();
+        }
+
+        return $reflection->getName();
+    }
+
+    /**
+     * Determine if a model below this base class declares the given property itself.
+     */
+    protected static function declaresOwnProperty(string $property): bool
+    {
+        $declaringClass = (new ReflectionProperty(static::class, $property))->getDeclaringClass()->getName();
+
+        return !in_array($declaringClass, [self::class, EloquentModel::class], true)
+            && !is_subclass_of($declaringClass, LegacyMockInterface::class);
     }
 
     /**
@@ -291,6 +448,7 @@ abstract class Model extends EloquentModel
 
     /**
      * Create a new Eloquent query builder for the model.
+     * A model can name a subclass of the Flame builder with the #[UseEloquentBuilder] attribute.
      *
      * @param \Illuminate\Database\Query\Builder $query
      *
@@ -299,6 +457,12 @@ abstract class Model extends EloquentModel
     #[Override]
     public function newEloquentBuilder($query)
     {
+        $builderClass = $this->resolveCustomBuilderClass();
+
+        if ($builderClass && is_subclass_of($builderClass, Builder::class)) {
+            return new $builderClass($query);
+        }
+
         return new Builder($query);
     }
 

@@ -366,7 +366,10 @@ function getExtension(): BaseExtension
             ];
         }
 
-        public function register(): void {}
+        public function register(): void
+        {
+            parent::register();
+        }
 
         public function registerSettings(): array
         {
@@ -397,7 +400,10 @@ function getExtensionWithSettingsRules(): BaseExtension
             ];
         }
 
-        public function register(): void {}
+        public function register(): void
+        {
+            parent::register();
+        }
 
         public function registerSettings(): array
         {

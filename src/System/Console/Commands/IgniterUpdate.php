@@ -7,11 +7,11 @@ namespace Igniter\System\Console\Commands;
 use Igniter\System\Classes\PackageInfo;
 use Igniter\System\Classes\UpdateManager;
 use Igniter\System\Notifications\SystemUpdateNotification;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Support\Collection;
-use Override;
-use Symfony\Component\Console\Input\InputOption;
 use Throwable;
 
 /**
@@ -20,19 +20,15 @@ use Throwable;
  * TastyIgniter gateway to receive the files via a package manager, then saves
  * the latest version number to the system.
  */
+#[Description('Updates TastyIgniter and all extensions, database and files.')]
+#[Signature('igniter:update
+    {--force : Force updates.}
+    {--check : Run update checks only.}
+    {--core : Update core application files only.}
+    {--addons=* : Update specified extensions & themes files only.}')]
 class IgniterUpdate extends Command
 {
     use ConfirmableTrait;
-
-    /**
-     * The console command name.
-     */
-    protected $name = 'igniter:update';
-
-    /**
-     * The console command description.
-     */
-    protected $description = 'Updates TastyIgniter and all extensions, database and files.';
 
     protected UpdateManager $updateManager;
 
@@ -86,19 +82,5 @@ class IgniterUpdate extends Command
         } catch (Throwable $throwable) {
             $this->output->writeln($throwable->getMessage());
         }
-    }
-
-    /**
-     * Get the console command options.
-     */
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [
-            ['force', null, InputOption::VALUE_NONE, 'Force updates.'],
-            ['check', null, InputOption::VALUE_NONE, 'Run update checks only.'],
-            ['core', null, InputOption::VALUE_NONE, 'Update core application files only.'],
-            ['addons', null, InputOption::VALUE_OPTIONAL | InputOption::VALUE_IS_ARRAY, 'Update specified extensions & themes files only.'],
-        ];
     }
 }

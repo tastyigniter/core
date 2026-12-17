@@ -6,6 +6,8 @@ namespace Igniter\System\Models;
 
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Support\Facades\Igniter;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Support\Carbon;
@@ -29,22 +31,13 @@ use Illuminate\Support\Facades\Request;
  * @method static Builder<static>|RequestLog query()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Unguarded]
+#[Table(name: 'request_logs')]
 class RequestLog extends Model
 {
     use Prunable;
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'request_logs';
-
-    protected $guarded = [];
-
     public $timestamps = true;
-
-    protected $casts = [
-        'referrer' => 'json',
-    ];
 
     public static function createLog($statusCode = 404)
     {
@@ -95,5 +88,12 @@ class RequestLog extends Model
     public function prunable(): Builder
     {
         return static::query()->where('created_at', '<=', now()->subDays(setting('activity_log_timeout', 60)));
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'referrer' => 'json',
+        ];
     }
 }

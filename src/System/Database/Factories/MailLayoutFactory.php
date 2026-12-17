@@ -16,14 +16,14 @@ class MailLayoutFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => $this->faker->sentence(2),
-            'code' => $this->faker->slug(),
+            'name' => fake()->sentence(2),
+            'code' => fake()->slug(),
             'language_id' => 1,
-            'layout' => $this->faker->randomHtml(),
-            'layout_css' => $this->faker->text(),
-            'plain_layout' => $this->faker->text(),
+            'layout' => fake()->randomHtml(),
+            'layout_css' => fake()->text(),
+            'plain_layout' => fake()->text(),
             'is_locked' => true, // Its random code has no registered view to fill an unlocked layout from.
-            'status' => $this->faker->boolean(),
+            'status' => fake()->boolean(),
         ];
     }
 }

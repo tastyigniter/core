@@ -10,6 +10,9 @@ use Igniter\Flame\Database\Builder;
 use Igniter\Flame\Database\Factories\HasFactory;
 use Igniter\Flame\Database\Model;
 use Igniter\User\Models\User;
+use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 
 /**
  * Status History Model Class
@@ -39,29 +42,14 @@ use Igniter\User\Models\User;
  * @method static Builder<static>|StatusHistory whereStatusIsLatest($statusId)
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Appends(['staff_name', 'status_name', 'notified', 'date_added_since'])]
+#[Unguarded]
+#[Table(name: 'status_history', key: 'status_history_id')]
 class StatusHistory extends Model
 {
     use HasFactory;
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'status_history';
-
-    protected $primaryKey = 'status_history_id';
-
-    protected $guarded = [];
-
-    protected $appends = ['staff_name', 'status_name', 'notified', 'date_added_since'];
-
     public $timestamps = true;
-
-    protected $casts = [
-        'object_id' => 'integer',
-        'user_id' => 'integer',
-        'status_id' => 'integer',
-        'notify' => 'boolean',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -155,5 +143,15 @@ class StatusHistory extends Model
     public function scopeWhereStatusIsLatest($query, $statusId)
     {
         return $query->where('status_id', $statusId)->orderBy('created_at', 'desc');
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'object_id' => 'integer',
+            'user_id' => 'integer',
+            'status_id' => 'integer',
+            'notify' => 'boolean',
+        ];
     }
 }

@@ -11,6 +11,8 @@ use Igniter\Flame\Support\Facades\File;
 use Igniter\System\Classes\BaseExtension;
 use Igniter\System\Classes\ExtensionManager;
 use Igniter\System\Classes\PackageManifest;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use InvalidArgumentException;
 use Override;
 
@@ -35,24 +37,14 @@ use Override;
  * @method static Builder<static>|Extension query()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Fillable(['name', 'version'])]
+#[Table(name: 'extensions', key: 'extension_id')]
 class Extension extends Model
 {
     public const ICON_MIMETYPES = [
         'png' => 'image/png',
         'svg' => 'image/svg+xml',
     ];
-
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'extensions';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'extension_id';
-
-    protected $fillable = ['name', 'version'];
 
     /**
      * @var BaseExtension

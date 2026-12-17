@@ -13,25 +13,20 @@ use Igniter\System\Classes\PackageManifest;
 use Igniter\System\Classes\UpdateManager;
 use Igniter\System\Facades\Assets;
 use Igniter\System\Models\Extension;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Override;
-use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputOption;
 
+#[Description('TastyIgniter Utility commands.')]
+#[Signature('igniter:util
+    {name?* : The utility command to perform.}
+    {--admin : Compile admin registered bundles.}
+    {--minify= : Whether to minify the assets or not, default is 1.}
+    {--carteKey= : Specify a carteKey for set carte.}
+    {--theme= : Specify a theme code to set as default.}
+    {--extensions : Set the version number of all extensions to the latest available.}')]
 class IgniterUtil extends Command
 {
-    /**
-     * The console command name.
-     * @var string
-     */
-    protected $name = 'igniter:util';
-
-    /**
-     * The console command description.
-     * @var string
-     */
-    protected $description = 'TastyIgniter Utility commands.';
-
     /**
      * Execute the console command.
      */
@@ -47,32 +42,6 @@ class IgniterUtil extends Command
         }
 
         $this->$method();
-    }
-
-    /**
-     * Get the console command arguments.
-     */
-    #[Override]
-    protected function getArguments(): array
-    {
-        return [
-            ['name', InputArgument::IS_ARRAY, 'The utility command to perform.'],
-        ];
-    }
-
-    /**
-     * Get the console command options.
-     */
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [
-            ['admin', null, InputOption::VALUE_NONE, 'Compile admin registered bundles.'],
-            ['minify', null, InputOption::VALUE_REQUIRED, 'Whether to minify the assets or not, default is 1.'],
-            ['carteKey', null, InputOption::VALUE_REQUIRED, 'Specify a carteKey for set carte.'],
-            ['theme', null, InputOption::VALUE_REQUIRED, 'Specify a theme code to set as default.'],
-            ['extensions', null, InputOption::VALUE_NONE, 'Set the version number of all extensions to the latest available.'],
-        ];
     }
 
     protected function utilSetVersion()

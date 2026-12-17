@@ -302,3 +302,28 @@ it('applies date scope to query', function(string $type, $value, $config, $expec
     'select type with model scope' => ['select', 'value', ['scope' => 'isForOrder'], 'where `status_for` = ?'],
     'disabled select type' => ['select', 'value', ['disabled' => true], 'from `statuses`'],
 ]);
+
+it('selects an option keyed 0 only when it is chosen', function(string $type, mixed $value, bool $selected) {
+    $this->widgetConfig['scopes']['review-status'] = [
+        'label' => 'Review status',
+        'type' => $type,
+        'options' => ['Pending', 'Approved'],
+    ];
+    $filterWidget = new Filter($this->controller, $this->widgetConfig);
+    $filterWidget->prepareVars();
+    $scope = $filterWidget->getScope('review-status');
+    $filterWidget->setScopeValue($scope, $value);
+
+    $html = $filterWidget->renderScopeElement($scope);
+
+    expect((bool)preg_match('/<option\\s+value="0"\\s+selected="selected"/', $html))->toBe($selected)
+        ->and($filterWidget->getSelectOptions('review-status')['active'])->toBe(blank($value) ? null : $value);
+})->with([
+    'select, nothing chosen' => ['select', null, false],
+    'select, cleared' => ['select', '', false],
+    'select, 0 chosen' => ['select', '0', true],
+    'select, 1 chosen' => ['select', '1', false],
+    'selectlist, nothing chosen' => ['selectlist', null, false],
+    'selectlist, 0 chosen' => ['selectlist', ['0'], true],
+    'selectlist, 1 chosen' => ['selectlist', ['1'], false],
+]);

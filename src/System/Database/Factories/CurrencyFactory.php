@@ -16,12 +16,12 @@ class CurrencyFactory extends Factory
     public function definition(): array
     {
         return [
-            'currency_name' => $this->faker->sentence(2),
-            'currency_code' => $this->faker->currencyCode(),
+            'currency_name' => fake()->sentence(2),
+            'currency_code' => fake()->currencyCode(),
             'currency_symbol' => '£',
             'country_id' => 1,
             'symbol_position' => 0,
-            'currency_rate' => $this->faker->randomFloat(4, 0, 10),
+            'currency_rate' => fake()->randomFloat(4, 0, 10),
             'thousand_sign' => ',',
             'decimal_sign' => '.',
             'decimal_position' => 2,

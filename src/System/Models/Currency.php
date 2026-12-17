@@ -12,6 +12,8 @@ use Igniter\Flame\Database\Model;
 use Igniter\System\Models\Concerns\Defaultable;
 use Igniter\System\Models\Concerns\HasCountry;
 use Igniter\System\Models\Concerns\Switchable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Support\Carbon;
 use Override;
 
@@ -50,6 +52,8 @@ use Override;
  * @method static Builder<static>|Currency whereNotDefault()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Unguarded]
+#[Table(name: 'currencies', key: 'currency_id')]
 class Currency extends Model implements CurrencyInterface
 {
     use Defaultable;
@@ -59,25 +63,7 @@ class Currency extends Model implements CurrencyInterface
 
     public const SWITCHABLE_COLUMN = 'currency_status';
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'currencies';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'currency_id';
-
     public $timestamps = true;
-
-    protected $guarded = [];
-
-    protected $casts = [
-        'country_id' => 'integer',
-        'currency_rate' => 'float',
-        'symbol_position' => 'boolean',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -194,5 +180,14 @@ class Currency extends Model implements CurrencyInterface
     public function getRate(): ?float
     {
         return $this->currency_rate;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'country_id' => 'integer',
+            'currency_rate' => 'float',
+            'symbol_position' => 'boolean',
+        ];
     }
 }

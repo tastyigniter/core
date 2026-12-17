@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Igniter\Tests\Flame\Providers\Fixtures;
 
+use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Command;
 
+#[Description('Test command.')]
 class TestCommand extends Command
 {
     /**
@@ -13,12 +15,6 @@ class TestCommand extends Command
      * @var string
      */
     protected $name = 'igniter:test';
-
-    /**
-     * The console command description.
-     * @var string
-     */
-    protected $description = 'Test command.';
 
     /**
      * Execute the console command.

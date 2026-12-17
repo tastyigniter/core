@@ -34,7 +34,7 @@ it('returns correct validation rules', function() {
         ->and($rules['protocol'])->toContain('required', 'string')
         ->and($rules['mail_logo'])->toContain('nullable', 'string')
         ->and($rules['smtp_host'])->toContain('required_if:protocol,smtp', 'nullable', 'string')
-        ->and($rules['smtp_port'])->toContain('required_if:protocol,smtp', 'nullable', 'string')
+        ->and($rules['smtp_port'])->toContain('required_if:protocol,smtp', 'nullable', 'integer', 'between:1,65535')
         ->and($rules['smtp_user'])->toContain('nullable', 'string')
         ->and($rules['smtp_pass'])->toContain('nullable', 'string')
         ->and($rules['mailgun_domain'])->toContain('required_if:protocol,mailgun', 'nullable', 'string')

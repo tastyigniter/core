@@ -39,7 +39,7 @@ class CurrencyMiddleware
     protected function getUserCurrency(Request $request): ?string
     {
         // Check request for currency
-        $currency = $request->get('currency');
+        $currency = $request->input('currency');
         if ($currency && currency()->isActive($currency)) {
             return $currency;
         }

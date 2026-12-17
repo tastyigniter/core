@@ -16,14 +16,14 @@ class PageFactory extends Factory
     public function definition(): array
     {
         return [
-            'title' => $this->faker->sentence,
-            'permalink_slug' => $this->faker->slug,
-            'content' => $this->faker->paragraph,
+            'title' => fake()->sentence,
+            'permalink_slug' => fake()->slug,
+            'content' => fake()->paragraph,
             'language_id' => 1,
-            'meta_description' => $this->faker->paragraph(1),
-            'meta_keywords' => $this->faker->words(3, true),
+            'meta_description' => fake()->paragraph(1),
+            'meta_keywords' => fake()->words(3, true),
             'layout' => 'default',
-            'status' => $this->faker->boolean(),
+            'status' => fake()->boolean(),
         ];
     }
 

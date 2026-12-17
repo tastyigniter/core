@@ -19,7 +19,7 @@
                 @endphp
                 <option
                     value="{{ $key }}"
-                    {!! in_array($key, $options['active']) ? 'selected="selected"' : '' !!}
+                    {!! in_array((string)$key, array_map(strval(...), array_filter($options['active'], filled(...))), true) ? 'selected="selected"' : '' !!}
                 >@lang($value)</option>
             @endforeach
         </select>

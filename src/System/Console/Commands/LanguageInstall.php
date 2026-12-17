@@ -7,16 +7,15 @@ namespace Igniter\System\Console\Commands;
 use Exception;
 use Igniter\System\Classes\LanguageManager;
 use Igniter\System\Models\Language;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Override;
-use Symfony\Component\Console\Input\InputArgument;
 
+#[Description('Pull translated strings from the TastyIgniter marketplace.')]
+#[Signature('igniter:language-install
+    {locale : The name of the language. Eg: fr_FR}')]
 class LanguageInstall extends Command
 {
-    protected $name = 'igniter:language-install';
-
-    protected $description = 'Pull translated strings from the TastyIgniter marketplace.';
-
     public function handle(): void
     {
         $languageManager = resolve(LanguageManager::class);
@@ -66,19 +65,5 @@ class LanguageInstall extends Command
 
             $this->output->writeln(sprintf(lang('igniter::system.languages.alert_update_complete'), $language->code, $item['name']));
         }
-    }
-
-    #[Override]
-    protected function getArguments(): array
-    {
-        return [
-            ['locale', InputArgument::REQUIRED, 'The name of the language. Eg: fr_FR'],
-        ];
-    }
-
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [];
     }
 }

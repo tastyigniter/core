@@ -20,7 +20,7 @@ class PaginationServiceProvider extends ServiceProvider
         Paginator::currentPathResolver(fn() => url()->current());
 
         Paginator::currentPageResolver(function($pageName = 'page') {
-            $page = Request::get($pageName);
+            $page = Request::input($pageName);
 
             return filter_var($page, FILTER_VALIDATE_INT) !== false && (int)$page >= 1 ? $page : 1;
         });

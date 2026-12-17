@@ -9,7 +9,7 @@
         @foreach($options['available'] as $key => $value)
             <option
                 value="{{ $key }}"
-                {!! ($options['active'] == $key) ? 'selected="selected"' : '' !!}
+                {!! (!is_null($options['active']) && (string)$options['active'] === (string)$key) ? 'selected="selected"' : '' !!}
             >@lang($value)</option>
         @endforeach
     </select>

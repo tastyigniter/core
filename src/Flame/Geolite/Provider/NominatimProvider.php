@@ -329,7 +329,7 @@ class NominatimProvider extends AbstractProvider
         }
 
         $options['headers']['User-Agent'] = $distance->getData('userAgent', request()->userAgent());
-        $options['headers']['Referer'] = $distance->getData('referer', request()->get('referer'));
+        $options['headers']['Referer'] = $distance->getData('referer', request()->input('referer'));
         $options['timeout'] = $distance->getData('timeout', 15);
 
         if (empty($options['headers']['User-Agent'])) {

@@ -10,5 +10,8 @@ use Override;
 class TestExtension extends BaseExtension
 {
     #[Override]
-    public function register() {}
+    public function register(): void
+    {
+        parent::register();
+    }
 }

@@ -7,6 +7,8 @@ namespace Igniter\Main\Models;
 use Igniter\Flame\Database\Model;
 use Igniter\Main\Classes\ThemeManager;
 use Igniter\Main\Template\Layout;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Carbon;
 
 /**
@@ -22,17 +24,10 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Fillable(['theme_code', 'page_code', 'sections', 'settings'])]
+#[Table(name: 'theme_pages')]
 class ThemePage extends Model
 {
-    protected $table = 'theme_pages';
-
-    protected $fillable = ['theme_code', 'page_code', 'sections', 'settings'];
-
-    protected $casts = [
-        'sections' => 'array',
-        'settings' => 'array',
-    ];
-
     public $timestamps = true;
 
     /** @var array<string, array<string, array>> Saved page settings by theme code, read once per request. */
@@ -108,5 +103,13 @@ class ThemePage extends Model
     public static function clearSettingsCache(): void
     {
         self::$settingsCache = [];
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'sections' => 'array',
+            'settings' => 'array',
+        ];
     }
 }

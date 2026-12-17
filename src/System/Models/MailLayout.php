@@ -14,6 +14,7 @@ use Igniter\System\Classes\MailBuilder\CompileContext;
 use Igniter\System\Classes\MailBuilder\MailBuilder;
 use Igniter\System\Classes\MailManager;
 use Igniter\System\Models\Concerns\Switchable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\View as ViewFacade;
 use Illuminate\View\View;
@@ -46,6 +47,7 @@ use Override;
  * @method static Builder<static>|MailLayout whereIsEnabled()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Table(name: 'mail_layouts', key: 'layout_id')]
 class MailLayout extends Model
 {
     use HasFactory;
@@ -53,24 +55,7 @@ class MailLayout extends Model
 
     public static $codeCache;
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'mail_layouts';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'layout_id';
-
     public $timestamps = true;
-
-    protected $casts = [
-        'language_id' => 'integer',
-        'status' => 'boolean',
-        'is_locked' => 'boolean',
-        'blocks' => 'array',
-    ];
 
     public $relation = [
         'hasMany' => [
@@ -212,5 +197,15 @@ class MailLayout extends Model
             $layout->language_id = Language::getDefault()->getKey();
             $layout->save();
         }
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'language_id' => 'integer',
+            'status' => 'boolean',
+            'is_locked' => 'boolean',
+            'blocks' => 'array',
+        ];
     }
 }

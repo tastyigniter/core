@@ -12,13 +12,13 @@ use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Models\Theme;
 use Igniter\System\Database\Seeds\DatabaseSeeder;
 use Igniter\System\Models\Settings;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
-use Override;
-use Symfony\Component\Console\Input\InputOption;
 
 /**
  * Console command to install TastyIgniter.
@@ -26,6 +26,9 @@ use Symfony\Component\Console\Input\InputOption;
  * configuration items, including application URL and database config, and then
  * perform a database migration.
  */
+#[Description('Set up TastyIgniter for the first time.')]
+#[Signature('igniter:install
+    {--force : Force the operation to run when in production}')]
 class IgniterInstall extends Command
 {
     use ConfirmableTrait;
@@ -35,16 +38,6 @@ class IgniterInstall extends Command
     protected const string LOGIN_TO_ADMIN_DASHBOARD = 'You can now login to the TastyIgniter Admin at %s with credentials provided during installation.';
 
     protected const string CONFIRM_SHOW_LOVE = 'Do you want to show some love by starring the TastyIgniter repository on GitHub?';
-
-    /**
-     * The console command name.
-     */
-    protected $name = 'igniter:install';
-
-    /**
-     * The console command description.
-     */
-    protected $description = 'Set up TastyIgniter for the first time.';
 
     protected string $basePath = '';
 
@@ -101,17 +94,6 @@ class IgniterInstall extends Command
         $this->alert(sprintf(self::LOGIN_TO_ADMIN_DASHBOARD, config('app.url').'/admin'));
 
         return null;
-    }
-
-    /**
-     * Get the console command options.
-     */
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [
-            ['force', null, InputOption::VALUE_NONE, 'Force the operation to run when in production'],
-        ];
     }
 
     protected function rewriteEnvFile()

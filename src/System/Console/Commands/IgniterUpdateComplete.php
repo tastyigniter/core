@@ -6,9 +6,10 @@ namespace Igniter\System\Console\Commands;
 
 use Igniter\System\Classes\PackageInfo;
 use Igniter\System\Classes\UpdateManager;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Hidden;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Override;
-use Symfony\Component\Console\Input\InputOption;
 use Throwable;
 
 /**
@@ -16,23 +17,12 @@ use Throwable;
  * Runs in a fresh PHP process so that it boots against the updated vendor tree,
  * rather than the classes already loaded by the process that ran composer.
  */
+#[Hidden]
+#[Description('Completes the installation of updated packages and runs migrations.')]
+#[Signature('igniter:update-complete
+    {--packages=[] : JSON encoded list of installed packages to complete.}')]
 class IgniterUpdateComplete extends Command
 {
-    /**
-     * The console command name.
-     */
-    protected $name = 'igniter:update-complete';
-
-    /**
-     * The console command description.
-     */
-    protected $description = 'Completes the installation of updated packages and runs migrations.';
-
-    /**
-     * Indicates whether the command should be shown in the Artisan command list.
-     */
-    protected $hidden = true;
-
     /**
      * Execute the console command.
      */
@@ -55,16 +45,5 @@ class IgniterUpdateComplete extends Command
         }
 
         return self::SUCCESS;
-    }
-
-    /**
-     * Get the console command options.
-     */
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [
-            ['packages', null, InputOption::VALUE_REQUIRED, 'JSON encoded list of installed packages to complete.', '[]'],
-        ];
     }
 }

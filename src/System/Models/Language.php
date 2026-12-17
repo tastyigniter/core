@@ -57,12 +57,6 @@ class Language extends \Igniter\Flame\Translation\Models\Language
 
     protected $purgeable = ['translations'];
 
-    protected $casts = [
-        'original_id' => 'integer',
-        'version' => 'array',
-        'status' => 'boolean',
-    ];
-
     public $relation = [
         'hasMany' => [
             'translations' => [Translation::class, 'foreignKey' => 'locale', 'otherKey' => 'code', 'delete' => true],
@@ -222,5 +216,14 @@ class Language extends \Igniter\Flame\Translation\Models\Language
         $this->version = $versions;
 
         return $this->saveQuietly();
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'original_id' => 'integer',
+            'version' => 'array',
+            'status' => 'boolean',
+        ];
     }
 }

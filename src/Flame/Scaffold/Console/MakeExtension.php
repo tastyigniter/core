@@ -5,26 +5,16 @@ declare(strict_types=1);
 namespace Igniter\Flame\Scaffold\Console;
 
 use Igniter\Flame\Scaffold\GeneratorCommand;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Override;
-use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputOption;
 
+#[Description('Creates a new TastyIgniter extension.')]
+#[Signature('make:igniter-extension
+    {extension : The name of the extension to create. Eg: IgniterLab.Demo}
+    {--force : Overwrite existing files with generated ones.}')]
 class MakeExtension extends GeneratorCommand
 {
-    /**
-     * The console command name.
-     *
-     * @var string
-     */
-    protected $name = 'make:igniter-extension';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Creates a new TastyIgniter extension.';
-
     /**
      * The type of class being generated.
      *
@@ -66,27 +56,5 @@ class MakeExtension extends GeneratorCommand
         ];
 
         return null;
-    }
-
-    /**
-     * Get the console command arguments.
-     */
-    #[Override]
-    protected function getArguments(): array
-    {
-        return [
-            ['extension', InputArgument::REQUIRED, 'The name of the extension to create. Eg: IgniterLab.Demo'],
-        ];
-    }
-
-    /**
-     * Get the console command options.
-     */
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [
-            ['force', null, InputOption::VALUE_NONE, 'Overwrite existing files with generated ones.'],
-        ];
     }
 }

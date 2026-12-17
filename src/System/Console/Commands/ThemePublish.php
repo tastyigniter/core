@@ -8,20 +8,19 @@ use Igniter\Flame\Exception\SystemException;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Classes\Theme;
 use Igniter\Main\Classes\ThemeManager;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Foundation\Console\VendorPublishCommand;
 use Override;
-use Symfony\Component\Console\Input\InputOption;
 
+#[Description('Publish active theme publishable files from extensions')]
+#[Signature('igniter:theme-publish
+    {--existing : Publish and overwrite only the files that have already been published}
+    {--force : Force publish.}')]
 class ThemePublish extends VendorPublishCommand
 {
     use ConfirmableTrait;
-
-    protected $name = 'igniter:theme-publish';
-
-    protected $description = 'Publish active theme publishable files from extensions';
-
-    protected $signature;
 
     protected ?Theme $activeTheme = null;
 
@@ -67,14 +66,5 @@ class ThemePublish extends VendorPublishCommand
             !str_starts_with($this->activeTheme->getPath(), theme_path()),
             new SystemException(lang('igniter::system.themes.alert_no_publish_custom')),
         );
-    }
-
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [
-            ['existing', null, InputOption::VALUE_NONE, 'Publish and overwrite only the files that have already been published'],
-            ['force', null, InputOption::VALUE_NONE, 'Force publish.'],
-        ];
     }
 }

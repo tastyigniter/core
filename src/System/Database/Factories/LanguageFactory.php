@@ -16,10 +16,10 @@ class LanguageFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => $this->faker->lexify('??????'),
-            'code' => $this->faker->languageCode(),
-            'idiom' => $this->faker->languageCode(),
-            'status' => $this->faker->boolean(),
+            'name' => fake()->lexify('??????'),
+            'code' => fake()->languageCode(),
+            'idiom' => fake()->languageCode(),
+            'status' => fake()->boolean(),
         ];
     }
 }
