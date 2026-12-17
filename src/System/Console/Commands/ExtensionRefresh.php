@@ -6,28 +6,20 @@ namespace Igniter\System\Console\Commands;
 
 use Igniter\System\Classes\ExtensionManager;
 use Igniter\System\Classes\UpdateManager;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
 use InvalidArgumentException;
-use Override;
-use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputOption;
 
+#[Description('Rollback and re-migrate an existing extension.')]
+#[Signature('igniter:extension-refresh
+    {name : The name of the extension. Eg: IgniterLab.Demo}
+    {--pretend : Dump the SQL queries that would be run}
+    {--step= : The number of migrations to be reverted}')]
 class ExtensionRefresh extends Command
 {
     use ConfirmableTrait;
-
-    /**
-     * The console command name.
-     * @var string
-     */
-    protected $name = 'igniter:extension-refresh';
-
-    /**
-     * The console command description.
-     * @var string
-     */
-    protected $description = 'Rollback and re-migrate an existing extension.';
 
     /**
      * Execute the console command.
@@ -59,28 +51,5 @@ class ExtensionRefresh extends Command
             $updateManager->purgeExtension($extensionName);
             $updateManager->migrateExtension($extensionName);
         }
-    }
-
-    /**
-     * Get the console command arguments.
-     */
-    #[Override]
-    protected function getArguments(): array
-    {
-        return [
-            ['name', InputArgument::REQUIRED, 'The name of the extension. Eg: IgniterLab.Demo'],
-        ];
-    }
-
-    /**
-     * Get the console command options.
-     */
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [
-            ['pretend', null, InputOption::VALUE_NONE, 'Dump the SQL queries that would be run'],
-            ['step', null, InputOption::VALUE_OPTIONAL, 'The number of migrations to be reverted'],
-        ];
     }
 }

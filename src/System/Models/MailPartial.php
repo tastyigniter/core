@@ -13,6 +13,8 @@ use Igniter\Flame\Support\Facades\File;
 use Igniter\System\Classes\MailBuilder\CompileContext;
 use Igniter\System\Classes\MailBuilder\MailBuilder;
 use Igniter\System\Classes\MailManager;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\View as ViewFacade;
 use Illuminate\View\View;
@@ -39,29 +41,13 @@ use Override;
  * @method static Builder<static>|MailPartial query()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Unguarded]
+#[Table(name: 'mail_partials', key: 'partial_id')]
 class MailPartial extends Model
 {
     protected static $codeCache;
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'mail_partials';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'partial_id';
-
-    protected $guarded = [];
-
     public $timestamps = true;
-
-    protected $casts = [
-        'is_custom' => 'boolean',
-        'blocks' => 'array',
-        'params' => 'array',
-    ];
 
     //
     // Events
@@ -209,5 +195,14 @@ class MailPartial extends Model
         $view = ViewFacade::make($code);
 
         return MailParser::parse(File::get($view->getPath()));
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'is_custom' => 'boolean',
+            'blocks' => 'array',
+            'params' => 'array',
+        ];
     }
 }

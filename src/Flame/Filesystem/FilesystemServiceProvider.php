@@ -12,7 +12,7 @@ class FilesystemServiceProvider extends ServiceProvider
     #[Override]
     public function register(): void
     {
-        $this->app->singleton(Filesystem::class, function(): Filesystem {
+        $this->app->singleton(function(): Filesystem {
             $config = $this->app['config'];
             $files = new Filesystem;
             $files->filePermissions = $config->get('igniter-system.filePermissions', null);

@@ -11,6 +11,10 @@ use Igniter\Flame\Database\Traits\Sortable;
 use Igniter\Flame\Exception\ApplicationException;
 use Igniter\Flame\Support\Facades\File;
 use Igniter\Flame\Support\MediaUploadValidator;
+use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\Guarded;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -49,40 +53,22 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
  * @method static Builder<static>|Media sorted()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Appends(['path', 'extension'])]
+#[Guarded(['disk'])]
+#[Hidden(['attachment_type', 'attachment_id', 'is_public'])]
+#[Table(name: 'media_attachments')]
 class Media extends Model
 {
     use Sortable;
 
     public const string SORT_ORDER = 'priority';
 
-    protected $table = 'media_attachments';
-
     public $timestamps = true;
-
-    protected $guarded = ['disk'];
 
     /**
      * @var array Known image extensions.
      */
     public static $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-
-    /**
-     * Hidden fields from array/json access
-     */
-    protected $hidden = ['attachment_type', 'attachment_id', 'is_public'];
-
-    /**
-     * Add fields to array/json access
-     */
-    protected $appends = ['path', 'extension'];
-
-    /**
-     * @var array<string, string> The attributes that should be cast to native types.
-     */
-    protected $casts = [
-        'manipulations' => 'array',
-        'custom_properties' => 'array',
-    ];
 
     /**
      * @var array Mime types
@@ -656,5 +642,16 @@ class Media extends Model
     protected function getMediaAdder(): MediaAdder
     {
         return app(MediaAdder::class)->on($this);
+    }
+
+    /**
+     * @return array<string, string> The attributes that should be cast to native types.
+     */
+    protected function casts(): array
+    {
+        return [
+            'manipulations' => 'array',
+            'custom_properties' => 'array',
+        ];
     }
 }

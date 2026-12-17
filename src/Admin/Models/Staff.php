@@ -14,6 +14,9 @@ use Igniter\User\Models\AssignableLog;
 use Igniter\User\Models\User;
 use Igniter\User\Models\UserGroup;
 use Igniter\User\Models\UserRole;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Override;
 
 /**
@@ -23,6 +26,9 @@ use Override;
  * @deprecated use Igniter\Admin\Models\User instead. Remove before v5
  * @phpstan-ignore
  */
+#[Unguarded]
+#[Hidden(['password'])]
+#[Table(name: 'staffs', key: 'staff_id')]
 class Staff extends Model
 {
     use Locationable;
@@ -30,27 +36,7 @@ class Staff extends Model
 
     const LOCATIONABLE_RELATION = 'locations';
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'staffs';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'staff_id';
-
     public $timestamps = true;
-
-    protected $guarded = [];
-
-    protected $casts = [
-        'user_role_id' => 'integer',
-        'staff_location_id' => 'integer',
-        'sale_permission' => 'integer',
-        'language_id' => 'integer',
-        'staff_status' => 'boolean',
-    ];
 
     public $relation = [
         'hasOne' => [
@@ -70,8 +56,6 @@ class Staff extends Model
             'locations' => [Location::class, 'name' => 'locationable'],
         ],
     ];
-
-    protected $hidden = ['password'];
 
     protected $purgeable = ['user'];
 
@@ -229,5 +213,16 @@ class Staff extends Model
     public function hasRestrictedAssignableScope(): bool
     {
         return $this->sale_permission === 3;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'user_role_id' => 'integer',
+            'staff_location_id' => 'integer',
+            'sale_permission' => 'integer',
+            'language_id' => 'integer',
+            'staff_status' => 'boolean',
+        ];
     }
 }

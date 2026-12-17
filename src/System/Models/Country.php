@@ -10,6 +10,8 @@ use Igniter\Flame\Database\Model;
 use Igniter\Flame\Database\Traits\Sortable;
 use Igniter\System\Models\Concerns\Defaultable;
 use Igniter\System\Models\Concerns\Switchable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Support\Carbon;
 
 /**
@@ -40,6 +42,8 @@ use Illuminate\Support\Carbon;
  * @method static Builder<static>|Country whereNotDefault()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Unguarded]
+#[Table(name: 'countries', key: 'country_id')]
 class Country extends Model
 {
     use Defaultable;
@@ -48,22 +52,6 @@ class Country extends Model
     use Switchable;
 
     public const string SORT_ORDER = 'priority';
-
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'countries';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'country_id';
-
-    protected $guarded = [];
-
-    protected $casts = [
-        'priority' => 'integer',
-    ];
 
     public $relation = [
         'hasOne' => [
@@ -81,5 +69,12 @@ class Country extends Model
     public function defaultableName()
     {
         return $this->country_name;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'priority' => 'integer',
+        ];
     }
 }

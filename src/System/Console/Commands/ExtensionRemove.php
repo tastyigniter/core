@@ -5,28 +5,19 @@ declare(strict_types=1);
 namespace Igniter\System\Console\Commands;
 
 use Igniter\System\Classes\ExtensionManager;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
-use Override;
-use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputOption;
 use Throwable;
 
+#[Description('Removes an existing extension.')]
+#[Signature('igniter:extension-remove
+    {name : The name of the extension. Eg: IgniterLab.Demo}
+    {--force : Force remove.}')]
 class ExtensionRemove extends Command
 {
     use ConfirmableTrait;
-
-    /**
-     * The console command name.
-     * @var string
-     */
-    protected $name = 'igniter:extension-remove';
-
-    /**
-     * The console command description.
-     * @var string
-     */
-    protected $description = 'Removes an existing extension.';
 
     /**
      * Execute the console command.
@@ -59,27 +50,5 @@ class ExtensionRemove extends Command
         } catch (Throwable $throwable) {
             $this->output->writeln($throwable->getMessage());
         }
-    }
-
-    /**
-     * Get the console command arguments.
-     */
-    #[Override]
-    protected function getArguments(): array
-    {
-        return [
-            ['name', InputArgument::REQUIRED, 'The name of the extension. Eg: IgniterLab.Demo'],
-        ];
-    }
-
-    /**
-     * Get the console command options.
-     */
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [
-            ['force', null, InputOption::VALUE_NONE, 'Force remove.'],
-        ];
     }
 }

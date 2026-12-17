@@ -6,23 +6,16 @@ namespace Igniter\System\Console\Commands;
 
 use Igniter\System\Classes\PackageInfo;
 use Igniter\System\Classes\UpdateManager;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Override;
-use Symfony\Component\Console\Input\InputArgument;
 use Throwable;
 
+#[Description('Install an theme from the TastyIgniter marketplace.')]
+#[Signature('igniter:theme-install
+    {name : The name of the theme. Eg: igniter-orange}')]
 class ThemeInstall extends Command
 {
-    /**
-     * The console command name.
-     */
-    protected $name = 'igniter:theme-install';
-
-    /**
-     * The console command description.
-     */
-    protected $description = 'Install an theme from the TastyIgniter marketplace.';
-
     /**
      * Execute the console command.
      */
@@ -52,16 +45,5 @@ class ThemeInstall extends Command
         } catch (Throwable $throwable) {
             $this->output->writeln($throwable->getMessage());
         }
-    }
-
-    /**
-     * Get the console command arguments.
-     */
-    #[Override]
-    protected function getArguments(): array
-    {
-        return [
-            ['name', InputArgument::REQUIRED, 'The name of the theme. Eg: igniter-orange'],
-        ];
     }
 }

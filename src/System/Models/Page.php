@@ -9,6 +9,8 @@ use Igniter\Flame\Database\Factories\HasFactory;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Database\Traits\HasPermalink;
 use Igniter\System\Models\Concerns\Switchable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Support\Carbon;
 
 /**
@@ -42,30 +44,15 @@ use Illuminate\Support\Carbon;
  * @method static Builder<static>|Page whereSlug(string $slug)
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Unguarded]
+#[Table(name: 'pages', key: 'page_id')]
 class Page extends Model
 {
     use HasFactory;
     use HasPermalink;
     use Switchable;
 
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'pages';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'page_id';
-
     public $timestamps = true;
-
-    protected $guarded = [];
-
-    protected $casts = [
-        'language_id' => 'integer',
-        'metadata' => 'json',
-    ];
 
     public $relation = [
         'belongsTo' => [
@@ -82,5 +69,13 @@ class Page extends Model
     public static function getDropdownOptions()
     {
         return static::whereIsEnabled()->dropdown('title', 'permalink_slug');
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'language_id' => 'integer',
+            'metadata' => 'json',
+        ];
     }
 }

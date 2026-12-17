@@ -16,11 +16,11 @@ class StatusFactory extends Factory
     public function definition(): array
     {
         return [
-            'status_name' => $this->faker->sentence(2),
-            'status_for' => $this->faker->randomElement(['order', 'reservation']),
-            'status_color' => $this->faker->hexColor(),
-            'status_comment' => $this->faker->paragraph(),
-            'notify_customer' => $this->faker->boolean(),
+            'status_name' => fake()->sentence(2),
+            'status_for' => fake()->randomElement(['order', 'reservation']),
+            'status_color' => fake()->hexColor(),
+            'status_comment' => fake()->paragraph(),
+            'notify_customer' => fake()->boolean(),
         ];
     }
 }

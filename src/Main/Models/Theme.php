@@ -17,6 +17,8 @@ use Igniter\System\Classes\ExtensionManager;
 use Igniter\System\Classes\PackageManifest;
 use Igniter\System\Models\Concerns\Defaultable;
 use Igniter\System\Models\Concerns\Switchable;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Carbon;
 use Override;
 
@@ -49,6 +51,8 @@ use Override;
  * @method static Builder<static>|Theme whereIsEnabled()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Fillable(['theme_id', 'name', 'code', 'version', 'description', 'data', 'status'])]
+#[Table(name: 'themes', key: 'theme_id')]
 class Theme extends Model
 {
     use Defaultable;
@@ -65,24 +69,6 @@ class Theme extends Model
      * @var array data cached array
      */
     protected static $instances = [];
-
-    /**
-     * @var string The database table code
-     */
-    protected $table = 'themes';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'theme_id';
-
-    protected $fillable = ['theme_id', 'name', 'code', 'version', 'description', 'data', 'status'];
-
-    protected $casts = [
-        'data' => 'array',
-        'status' => 'boolean',
-        'is_default' => 'boolean',
-    ];
 
     protected $purgeable = ['template', 'settings', 'markup', 'codeSection'];
 
@@ -338,5 +324,14 @@ class Theme extends Model
     protected static function themeCodeExists($uniqueCode): bool
     {
         return self::where('code', '=', $uniqueCode)->limit(1)->count() > 0;
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'data' => 'array',
+            'status' => 'boolean',
+            'is_default' => 'boolean',
+        ];
     }
 }

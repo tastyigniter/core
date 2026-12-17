@@ -6,6 +6,7 @@ namespace Igniter\Flame\Translation\Models;
 
 use Igniter\Flame\Database\Builder;
 use Igniter\Flame\Database\Model;
+use Illuminate\Database\Eloquent\Attributes\Table;
 
 /**
  * @property int $language_id
@@ -28,16 +29,5 @@ use Igniter\Flame\Database\Model;
  * @method static Builder<static>|Language query()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
-class Language extends Model
-{
-    /**
-     *  Table name in the database.
-     * @var string
-     */
-    protected $table = 'languages';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'language_id';
-}
+#[Table(name: 'languages', key: 'language_id')]
+class Language extends Model {}

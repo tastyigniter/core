@@ -5,24 +5,14 @@ declare(strict_types=1);
 namespace Igniter\Flame\Currency\Console;
 
 use Igniter\Flame\Currency\Facades\Currency;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
+#[Description('Cleanup currency cache')]
+#[Signature('currency:cleanup')]
 class Cleanup extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'currency:cleanup';
-
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Cleanup currency cache';
-
     /**
      * Execute the console command.
      */

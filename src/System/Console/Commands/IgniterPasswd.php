@@ -6,9 +6,9 @@ namespace Igniter\System\Console\Commands;
 
 use Igniter\Flame\Exception\FlashException;
 use Igniter\User\Models\User;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Override;
-use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Question\Question;
 
 /**
@@ -16,17 +16,15 @@ use Symfony\Component\Console\Question\Question;
  *
  * Adapted from october\system\console\OctoberPasswd
  */
+#[Description('Change the password of an Admin user.')]
+#[Signature('igniter:passwd
+    {email? : The email of the Admin user o reset}
+    {password? : The new password}')]
 class IgniterPasswd extends Command
 {
     /**
      * @var string The console command name.
      */
-    protected $name = 'igniter:passwd';
-
-    /**
-     * @var string The console command description.
-     */
-    protected $description = 'Change the password of an Admin user.';
 
     /**
      * @var bool Was the password automatically generated?
@@ -57,18 +55,6 @@ class IgniterPasswd extends Command
         if ($this->generatedPassword) {
             $this->output->writeLn('Password set to <info>'.$password.'</info>.');
         }
-    }
-
-    /**
-     * Get the console command options.
-     */
-    #[Override]
-    protected function getArguments(): array
-    {
-        return [
-            ['email', InputArgument::OPTIONAL, 'The email of the Admin user o reset'],
-            ['password', InputArgument::OPTIONAL, 'The new password'],
-        ];
     }
 
     /**

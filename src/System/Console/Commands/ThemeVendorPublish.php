@@ -6,28 +6,21 @@ namespace Igniter\System\Console\Commands;
 
 use Igniter\Main\Classes\Theme;
 use Igniter\Main\Classes\ThemeManager;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Foundation\Console\VendorPublishCommand;
 use Override;
-use Symfony\Component\Console\Input\InputOption;
 
+#[Description('Publish any publishable assets from themes')]
+#[Signature('igniter:theme-vendor-publish
+    {--existing : Publish and overwrite only the files that have already been published}
+    {--all : Publish assets for all themes without prompt.}
+    {--theme=* : One or many theme that have assets you want to publish.}
+    {--force : Force publish.}')]
 class ThemeVendorPublish extends VendorPublishCommand
 {
     use ConfirmableTrait;
-
-    /**
-     * The console command name.
-     * @var string
-     */
-    protected $name = 'igniter:theme-vendor-publish';
-
-    /**
-     * The console command description.
-     * @var string
-     */
-    protected $description = 'Publish any publishable assets from themes';
-
-    protected $signature;
 
     /**
      * The themes to publish.
@@ -83,19 +76,5 @@ class ThemeVendorPublish extends VendorPublishCommand
         if ($published === false) {
             $this->comment('No publishable resources for theme ['.$theme->getName().'].');
         }
-    }
-
-    /**
-     * Get the console command options.
-     */
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [
-            ['existing', null, InputOption::VALUE_NONE, 'Publish and overwrite only the files that have already been published'],
-            ['all', null, InputOption::VALUE_NONE, 'Publish assets for all themes without prompt.'],
-            ['theme', null, InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY, 'One or many theme that have assets you want to publish.', []],
-            ['force', null, InputOption::VALUE_NONE, 'Force publish.'],
-        ];
     }
 }

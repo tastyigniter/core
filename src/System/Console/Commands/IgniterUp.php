@@ -7,27 +7,19 @@ namespace Igniter\System\Console\Commands;
 use Igniter\Flame\Database\Migrations\DatabaseMigrationRepository;
 use Igniter\Flame\Filesystem\Filesystem;
 use Igniter\System\Classes\UpdateManager;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Support\Facades\Schema;
-use Override;
-use Symfony\Component\Console\Input\InputOption;
 
+#[Description('Builds database tables for TastyIgniter and all extensions.')]
+#[Signature('igniter:up
+    {--database= : The database connection to use}
+    {--force : Force the operation to run when in production}')]
 class IgniterUp extends Command
 {
     use ConfirmableTrait;
-
-    /**
-     * The console command name.
-     * @var string
-     */
-    protected $name = 'igniter:up';
-
-    /**
-     * The console command description.
-     * @var string
-     */
-    protected $description = 'Builds database tables for TastyIgniter and all extensions.';
 
     public function __construct(protected Filesystem $files)
     {
@@ -78,14 +70,5 @@ class IgniterUp extends Command
                 }
             }
         }
-    }
-
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [
-            ['database', null, InputOption::VALUE_OPTIONAL, 'The database connection to use'],
-            ['force', null, InputOption::VALUE_NONE, 'Force the operation to run when in production'],
-        ];
     }
 }

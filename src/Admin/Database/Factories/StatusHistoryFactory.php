@@ -16,12 +16,12 @@ class StatusHistoryFactory extends Factory
     public function definition(): array
     {
         return [
-            'object_id' => $this->faker->numberBetween(1, 9999),
-            'object_type' => $this->faker->randomElement(['order', 'reservation']),
-            'user_id' => $this->faker->numberBetween(1, 9999),
-            'status_id' => $this->faker->numberBetween(1, 9999),
-            'notify' => $this->faker->boolean(),
-            'comment' => $this->faker->paragraph(),
+            'object_id' => fake()->numberBetween(1, 9999),
+            'object_type' => fake()->randomElement(['order', 'reservation']),
+            'user_id' => fake()->numberBetween(1, 9999),
+            'status_id' => fake()->numberBetween(1, 9999),
+            'notify' => fake()->boolean(),
+            'comment' => fake()->paragraph(),
         ];
     }
 }

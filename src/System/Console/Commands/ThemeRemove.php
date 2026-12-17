@@ -6,28 +6,19 @@ namespace Igniter\System\Console\Commands;
 
 use Closure;
 use Igniter\Main\Classes\ThemeManager;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
-use Override;
-use Symfony\Component\Console\Input\InputArgument;
-use Symfony\Component\Console\Input\InputOption;
 use Throwable;
 
+#[Description('Removes an existing theme.')]
+#[Signature('igniter:theme-remove
+    {name : The name of the theme. Eg: demo}
+    {--force : Force remove.}')]
 class ThemeRemove extends Command
 {
     use ConfirmableTrait;
-
-    /**
-     * The console command name.
-     * @var string
-     */
-    protected $name = 'igniter:theme-remove';
-
-    /**
-     * The console command description.
-     * @var string
-     */
-    protected $description = 'Removes an existing theme.';
 
     /**
      * Execute the console command.
@@ -60,28 +51,6 @@ class ThemeRemove extends Command
         } catch (Throwable $throwable) {
             $this->output->writeln($throwable->getMessage());
         }
-    }
-
-    /**
-     * Get the console command arguments.
-     */
-    #[Override]
-    protected function getArguments(): array
-    {
-        return [
-            ['name', InputArgument::REQUIRED, 'The name of the theme. Eg: demo'],
-        ];
-    }
-
-    /**
-     * Get the console command options.
-     */
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [
-            ['force', null, InputOption::VALUE_NONE, 'Force remove.'],
-        ];
     }
 
     /**

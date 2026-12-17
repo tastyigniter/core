@@ -11,6 +11,9 @@ use Igniter\Flame\Support\Facades\File;
 use Igniter\System\Classes\MailBuilder\CompileContext;
 use Igniter\System\Classes\MailBuilder\MailBuilder;
 use Igniter\System\Classes\MailManager;
+use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\Unguarded;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\View as ViewFacade;
@@ -42,23 +45,11 @@ use Override;
  * @method static Builder<static>|MailTemplate query()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Appends(['title'])]
+#[Unguarded]
+#[Table(name: 'mail_templates', key: 'template_id')]
 class MailTemplate extends Model
 {
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'mail_templates';
-
-    protected $primaryKey = 'template_id';
-
-    protected $guarded = [];
-
-    protected $casts = [
-        'layout_id' => 'integer',
-        'is_custom' => 'boolean',
-        'blocks' => 'array',
-    ];
-
     public $relation = [
         'belongsTo' => [
             'layout' => [MailLayout::class, 'foreignKey' => 'layout_id'],
@@ -68,8 +59,6 @@ class MailTemplate extends Model
     protected $attributes = [
         'body' => '',
     ];
-
-    protected $appends = ['title'];
 
     public $timestamps = true;
 
@@ -216,5 +205,14 @@ class MailTemplate extends Model
 
             return MailParser::parse(File::get($view->getPath()));
         }, []);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'layout_id' => 'integer',
+            'is_custom' => 'boolean',
+            'blocks' => 'array',
+        ];
     }
 }

@@ -6,23 +6,16 @@ namespace Igniter\System\Console\Commands;
 
 use Igniter\System\Classes\PackageInfo;
 use Igniter\System\Classes\UpdateManager;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Override;
-use Symfony\Component\Console\Input\InputArgument;
 use Throwable;
 
+#[Description('Install an extension from the TastyIgniter marketplace.')]
+#[Signature('igniter:extension-install
+    {name : The name of the extension. Eg: IgniterLab.Demo}')]
 class ExtensionInstall extends Command
 {
-    /**
-     * The console command name.
-     */
-    protected $name = 'igniter:extension-install';
-
-    /**
-     * The console command description.
-     */
-    protected $description = 'Install an extension from the TastyIgniter marketplace.';
-
     /**
      * Execute the console command.
      */
@@ -52,16 +45,5 @@ class ExtensionInstall extends Command
         } catch (Throwable $throwable) {
             $this->output->writeln($throwable->getMessage());
         }
-    }
-
-    /**
-     * Get the console command arguments.
-     */
-    #[Override]
-    protected function getArguments(): array
-    {
-        return [
-            ['name', InputArgument::REQUIRED, 'The name of the extension. Eg: IgniterLab.Demo'],
-        ];
     }
 }

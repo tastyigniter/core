@@ -5,24 +5,15 @@ declare(strict_types=1);
 namespace Igniter\System\Console\Commands;
 
 use Igniter\System\Classes\PackageManifest;
+use Illuminate\Console\Attributes\Description;
+use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
-use Override;
-use Symfony\Component\Console\Input\InputOption;
 
+#[Description('Rebuild the cached addons manifest.')]
+#[Signature('igniter:package-discover
+    {--force : Force the operation to run.}')]
 class IgniterPackageDiscover extends Command
 {
-    /**
-     * The console command name.
-     * @var string
-     */
-    protected $name = 'igniter:package-discover';
-
-    /**
-     * The console command description.
-     * @var string
-     */
-    protected $description = 'Rebuild the cached addons manifest.';
-
     /**
      * Execute the console command.
      */
@@ -41,16 +32,5 @@ class IgniterPackageDiscover extends Command
             ->keys()
             ->each(fn($description) => $this->components->task($description))
             ->whenNotEmpty(fn() => $this->newLine());
-    }
-
-    /**
-     * Get the console command options.
-     */
-    #[Override]
-    protected function getOptions(): array
-    {
-        return [
-            ['force', null, InputOption::VALUE_NONE, 'Force the operation to run.'],
-        ];
     }
 }

@@ -10,7 +10,10 @@ use Illuminate\Database\Eloquent\Model;
 it('returns null when value is not set', function() {
     $model = new class extends Model
     {
-        protected $casts = ['key' => Serialize::class];
+        protected function casts(): array
+        {
+            return ['key' => Serialize::class];
+        }
     };
     $model->key = ['foo' => 'bar'];
     expect($model->key)->toBe(['foo' => 'bar']);

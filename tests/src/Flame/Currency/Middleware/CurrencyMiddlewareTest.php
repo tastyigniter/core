@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Session\SessionInterface;
 it('handles request without user defined currency', function() {
     App::shouldReceive('runningInConsole')->andReturnFalse();
     $request = mock(Request::class);
-    $request->shouldReceive('get')->with('currency')->andReturnNull();
+    $request->shouldReceive('input')->with('currency')->andReturnNull();
     $request->shouldReceive('getSession')->andReturn($session = mock(SessionInterface::class));
     $session->shouldReceive('get')->with('igniter.currency')->andReturnNull();
 
@@ -24,7 +24,7 @@ it('handles request with user defined currency in query', function() {
     Currency::factory()->create(['currency_code' => 'ABC', 'currency_status' => 1]);
     App::shouldReceive('runningInConsole')->andReturnFalse();
     $request = mock(Request::class);
-    $request->shouldReceive('get')->with('currency')->andReturn('ABC');
+    $request->shouldReceive('input')->with('currency')->andReturn('ABC');
     $request->shouldReceive('getSession')->andReturn($session = mock(SessionInterface::class));
     $session->shouldReceive('get')->with('igniter.currency')->andReturnNull();
     $session->shouldReceive('set')->with('igniter.currency', 'ABC')->andReturnSelf();
@@ -36,7 +36,7 @@ it('handles request with user defined currency in session', function() {
     Currency::factory()->create(['currency_code' => 'ABC', 'currency_status' => 1]);
     App::shouldReceive('runningInConsole')->andReturnFalse();
     $request = mock(Request::class);
-    $request->shouldReceive('get')->with('currency')->andReturnNull();
+    $request->shouldReceive('input')->with('currency')->andReturnNull();
     $request->shouldReceive('getSession')->andReturn($session = mock(SessionInterface::class));
     $session->shouldReceive('get')->with('igniter.currency')->andReturn('ABC');
     $session->shouldReceive('set')->with('igniter.currency', 'ABC')->andReturnSelf();
@@ -47,7 +47,7 @@ it('handles request with user defined currency in session', function() {
 it('handles request with inactive currency', function() {
     App::shouldReceive('runningInConsole')->andReturnFalse();
     $request = mock(Request::class);
-    $request->shouldReceive('get')->with('currency')->andReturn('INVALID');
+    $request->shouldReceive('input')->with('currency')->andReturn('INVALID');
     $request->shouldReceive('getSession')->andReturn($session = mock(SessionInterface::class));
     $session->shouldReceive('get')->with('igniter.currency')->andReturnNull();
     $session->shouldReceive('set')->never();

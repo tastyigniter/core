@@ -13,6 +13,7 @@ use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Classes\ThemeManager;
 use Igniter\Main\Template\Page;
 use Igniter\System\Classes\ExtensionManager;
+use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Session;
 use JsonException;
@@ -34,18 +35,9 @@ use Stringable;
  * @method static Builder<static>|Settings query()
  * @mixin \Illuminate\Database\Eloquent\Model
  */
+#[Table(name: 'settings', key: 'setting_id')]
 class Settings extends Model
 {
-    /**
-     * @var string The database table name
-     */
-    protected $table = 'settings';
-
-    /**
-     * @var string The database table primary key
-     */
-    protected $primaryKey = 'setting_id';
-
     protected $settingsFields = 'Settings';
 
     protected array $fieldValues = [];
