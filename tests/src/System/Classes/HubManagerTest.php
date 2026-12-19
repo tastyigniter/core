@@ -104,6 +104,21 @@ it('gets details of multiple items', function() {
     expect($this->hubManager->getItemDetails(['item1', 'item2']))->toBe(['details' => 'info']);
 });
 
+it('lists release notes for items', function() {
+    $expectedResponse = [
+        'data' => [
+            ['name' => 'igniter/cart', 'tags' => [['tag' => 'v1.1.0', 'description' => 'Notes']]],
+        ],
+    ];
+    Http::fake(['https://api.tastyigniter.com/v2/core/release-notes' => Http::response($expectedResponse)]);
+
+    $items = [['name' => 'igniter/cart', 'from' => '1.0.0', 'to' => '1.1.0']];
+
+    expect($this->hubManager->listReleaseNotes($items))->toBe($expectedResponse);
+
+    Http::assertSent(fn($request): bool => $request['items'] === $items);
+});
+
 it('applies installed items correctly', function() {
     $expectedResponse = [
         'data' => [

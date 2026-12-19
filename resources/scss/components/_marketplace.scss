@@ -98,13 +98,25 @@
 }
 
 .update-item .description {
-  max-height: 120px;
-  overflow: auto;
   position: relative;
-  font-size: 95%;
 
   h1, h2, h3, h4, h5 {
-    font-size: 95%;
+    font-size: 18px;
+  }
+}
+
+.release-notes-body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 7;
+  line-clamp: 7;
+  overflow: hidden;
+
+  .release-notes.expanded & {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: none;
+    overflow: visible;
   }
 }
 

@@ -256,6 +256,45 @@ it('requests for items to update', function() {
         ->and($result['ignoredItems']->get(0)->code)->toBe('igniter.ignored');
 });
 
+it('adds release notes to items to update', function() {
+    mockRequestUpdateItems(Http::response(['data' => [
+        [
+            'name' => 'tastyigniter/test-extension',
+            'tags' => [
+                ['tag' => 'v1.1.0', 'description' => '- Fixed a bug', 'published_at' => '2026-12-01T10:00:00.000000Z'],
+            ],
+        ],
+    ]]));
+
+    $result = (new UpdateManager)->requestUpdateList();
+
+    $testExtension = $result['items']->firstWhere('code', 'igniter.test');
+    $core = $result['items']->firstWhere('code', 'tastyigniter');
+
+    expect($testExtension->tags)->toBe(['data' => [
+        ['tag' => 'v1.1.0', 'description' => '- Fixed a bug', 'published_at' => '2026-12-01T10:00:00.000000Z'],
+    ]])
+        ->and($testExtension->changeLogUnavailable)->toBeFalse()
+        ->and($core->tags)->toBe(['data' => []]);
+
+    Http::assertSent(fn($request): bool => $request->url() === 'https://api.tastyigniter.com/v2/core/release-notes'
+        && $request['items'] === [
+            ['name' => 'tastyigniter/core', 'from' => '1.0.0', 'to' => '1.1.0'],
+            ['name' => 'tastyigniter/test-extension', 'from' => '1.0.0', 'to' => '1.1.0'],
+            ['name' => 'tastyigniter/ignored-extension', 'from' => '1.0.0', 'to' => '1.1.0'],
+        ]);
+});
+
+it('marks release notes unavailable when the hub request fails', function() {
+    mockRequestUpdateItems(Http::response(['message' => 'Server error'], 500));
+
+    $result = (new UpdateManager)->requestUpdateList();
+
+    expect($result['items'])->not->toBeEmpty();
+    $result['items']->each(fn(PackageInfo $item) => expect($item->changeLogUnavailable)->toBeTrue()
+        ->and($item->tags)->toBe(['data' => []]));
+});
+
 it('excludes core updates when core updates are disabled', function() {
     config(['igniter-system.disableCoreUpdates' => true]);
     mockRequestUpdateItems();
@@ -668,8 +707,11 @@ it('clears the pending migrations cache when migrations end', function() {
     expect(Cache::has(UpdateManager::PENDING_MIGRATIONS_CACHE_KEY))->toBeFalse();
 });
 
-function mockRequestUpdateItems(): void
+function mockRequestUpdateItems(mixed $releaseNotesResponse = null): void
 {
+    Http::fake([
+        'https://api.tastyigniter.com/v2/core/release-notes' => $releaseNotesResponse ?? Http::response(['data' => []]),
+    ]);
     Settings::setPref([
         'carte_key' => 'test-key',
         'carte_info' => [

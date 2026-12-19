@@ -36,6 +36,34 @@
         $(document).on('click', '[data-control="apply-updates"]', $.proxy(this.onApplyUpdateClick, this))
 
         $(document).on('click', '[data-control="apply-install"]', $.proxy(this.onApplyInstallClick, this))
+
+        $(document).on('click', '[data-release-notes-toggle]', $.proxy(this.onReleaseNotesToggleClick, this))
+
+        $(window).on('resize', $.proxy(this.initReleaseNotes, this))
+    }
+
+    // Show the toggle only when the release notes overflow their clamped (collapsed) height.
+    Updates.prototype.initReleaseNotes = function () {
+        $('[data-release-notes]').each(function () {
+            var $releaseNotes = $(this),
+                body = $releaseNotes.find('.release-notes-body').get(0)
+
+            if (!body || $releaseNotes.hasClass('expanded')) return
+
+            $releaseNotes.find('[data-release-notes-toggle]').toggleClass('d-none', body.scrollHeight <= body.clientHeight)
+        })
+    }
+
+    Updates.prototype.onReleaseNotesToggleClick = function (event) {
+        event.preventDefault()
+
+        var $toggle = $(event.currentTarget),
+            $releaseNotes = $toggle.closest('[data-release-notes]'),
+            expanded = !$releaseNotes.hasClass('expanded')
+
+        $releaseNotes.toggleClass('expanded', expanded)
+        $toggle.attr('aria-expanded', expanded ? 'true' : 'false')
+            .text(expanded ? $toggle.data('labelLess') : $toggle.data('labelMore'))
     }
 
     Updates.prototype.openModal = function (itemToOpen, context) {
@@ -351,7 +379,7 @@
     $.fn.updates.Constructor = Updates
 
     $(document).render(function () {
-        $('body').updates()
+        $('body').updates().updates('initReleaseNotes')
     })
 
 }(jQuery)

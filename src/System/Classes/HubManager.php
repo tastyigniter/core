@@ -35,6 +35,14 @@ class HubManager
         return $this->getDetails('item', $itemNames);
     }
 
+    /**
+     * @param array<int, array{name: string, from: string, to: string}> $items
+     */
+    public function listReleaseNotes(array $items): array
+    {
+        return $this->requestRemoteData('core/release-notes', ['items' => $items]);
+    }
+
     public function applyInstalledItems(array $itemNames): array
     {
         return $this->requestRemoteData('core/installed', ['items' => $itemNames]);

@@ -754,6 +754,9 @@ return [
         'text_title_carte' => 'Your Carté',
 
         'text_ignore' => 'Ignore',
+        'text_show_more' => 'Show more',
+        'text_show_less' => 'Show less',
+        'text_release_notes_unavailable' => 'Release notes unavailable',
         'text_search' => 'Search to install %s from the TastyIgniter marketplace',
         'text_last_checked' => 'Last checked',
         'text_checking_updates' => 'Checking updates...',
