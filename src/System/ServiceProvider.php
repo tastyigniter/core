@@ -66,6 +66,7 @@ class ServiceProvider extends AppServiceProvider
     #[Override]
     public function register(): void
     {
+        $this->clearStaticRegistries();
         $this->registerSingletons();
         $this->registerFacadeAliases();
 
@@ -113,13 +114,15 @@ class ServiceProvider extends AppServiceProvider
 
         $this->registerPendingMigrationsWarning();
 
-        if (!Igniter::runningInAdmin()) {
-            $this->app['events']->listen('exception.beforeRender', function($exception, $httpCode, $request) {
-                if ($exception instanceof ModelNotFoundException || $exception instanceof NotFoundHttpException) {
-                    RequestLog::createLog();
-                }
-            });
-        }
+        $this->app['events']->listen('exception.beforeRender', function($exception, $httpCode, $request) {
+            if (Igniter::runningInAdmin()) {
+                return;
+            }
+
+            if ($exception instanceof ModelNotFoundException || $exception instanceof NotFoundHttpException) {
+                RequestLog::createLog();
+            }
+        });
     }
 
     protected function registerPendingMigrationsWarning(): void
@@ -246,15 +249,28 @@ class ServiceProvider extends AppServiceProvider
         ]);
     }
 
+    /**
+     * Clear registries that are filled while the application boots, so every new
+     * application starts with a clean slate. Statics outlive the application
+     * instance (tests, long-running workers), so they are cleared here instead of
+     * after each request, which would wipe them for the next request.
+     */
+    protected function clearStaticRegistries(): void
+    {
+        ModelAction::extensionClearCallbacks();
+        ControllerAction::extensionClearCallbacks();
+        Extendable::clearExtendedClasses();
+        Settings::clearInternalCache();
+    }
+
+    /**
+     * Clear caches that are filled during a request.
+     */
     protected function clearStaticCacheOnTerminate()
     {
         $this->app->terminating(function() {
             Assets::clearInternalCache();
             SettingsModel::clearInternalCache();
-            ModelAction::extensionClearCallbacks();
-            ControllerAction::extensionClearCallbacks();
-            Extendable::clearExtendedClasses();
-            Settings::clearInternalCache();
             Language::clearInternalCache();
             Language::clearDefaultModels();
         });
