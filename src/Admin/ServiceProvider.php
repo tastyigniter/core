@@ -46,7 +46,6 @@ class ServiceProvider extends AppServiceProvider
 
         $this->defineRoutes();
         $this->defineEloquentMorphMaps();
-        $this->clearStaticCacheOnTerminate();
     }
 
     /**
@@ -55,6 +54,7 @@ class ServiceProvider extends AppServiceProvider
     #[Override]
     public function register(): void
     {
+        $this->clearStaticRegistries();
         $this->registerSingletons();
         $this->registerFacadeAliases();
 
@@ -65,9 +65,7 @@ class ServiceProvider extends AppServiceProvider
         $this->app->register(MenuItemServiceProvider::class);
         $this->app->register(PermissionServiceProvider::class);
 
-        if (Igniter::runningInAdmin()) {
-            $this->registerAssets();
-        }
+        $this->registerAssets();
     }
 
     /**
@@ -99,7 +97,13 @@ class ServiceProvider extends AppServiceProvider
 
     protected function registerAssets()
     {
+        // Decided when assets are resolved, once per request, not when the
+        // application boots: long-running workers boot without a real request.
         $this->app->resolving('assets', function(Assets $manager) {
+            if (!Igniter::runningInAdmin()) {
+                return;
+            }
+
             $manager->registerSourcePath(public_path('vendor/igniter'));
             $manager->registerSourcePath(File::symbolizePath('igniter::/'));
 
@@ -124,11 +128,15 @@ class ServiceProvider extends AppServiceProvider
         }
     }
 
-    protected function clearStaticCacheOnTerminate()
+    /**
+     * Clear registries that are filled while the application boots, so every new
+     * application starts with a clean slate. They must survive between requests
+     * in long-running workers, so they are not cleared on terminate.
+     */
+    protected function clearStaticRegistries(): void
     {
-        $this->app->terminating(function() {
-            Charts::clearRegisteredDatasets();
-            Statistics::clearRegisteredCards();
-        });
+        Charts::clearRegisteredDatasets();
+        Statistics::clearRegisteredCards();
+        OnboardingSteps::clearCallbacks();
     }
 }

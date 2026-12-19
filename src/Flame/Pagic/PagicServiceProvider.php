@@ -25,9 +25,10 @@ class PagicServiceProvider extends ServiceProvider
 
         Model::setCacheManager($this->app['cache']);
 
+        // Clear only the caches filled during a request. Extensions and booted
+        // models are registered once per application (see register()) and must
+        // survive between requests in long-running workers such as Octane.
         $this->app->terminating(function() {
-            Model::clearExtendedClasses();
-            Model::clearBootedModels();
             Finder::clearInternalCache();
         });
     }
@@ -38,6 +39,11 @@ class PagicServiceProvider extends ServiceProvider
     #[Override]
     public function register(): void
     {
+        // Start every new application with a clean slate. Statics outlive the
+        // application instance (tests, long-running workers).
+        Model::clearExtendedClasses();
+        Model::clearBootedModels();
+
         $this->app->singleton('pagic.resolver', fn(): SourceResolver => new SourceResolver);
 
         $this->app->singleton(Router::class);

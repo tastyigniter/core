@@ -22,7 +22,6 @@ use Igniter\Admin\FormWidgets\Relation;
 use Igniter\Admin\FormWidgets\Repeater;
 use Igniter\Admin\FormWidgets\RichEditor;
 use Igniter\Admin\FormWidgets\StatusEditor;
-use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Models\Theme;
 use Igniter\System\DashboardWidgets\Cache;
 use Igniter\System\DashboardWidgets\News;
@@ -36,12 +35,12 @@ class FormServiceProvider extends ServiceProvider
     #[Override]
     public function register(): void
     {
-        if (Igniter::runningInAdmin() || app()->runningUnitTests()) {
-            $this->registerDashboardWidgets();
-            $this->registerBulkActionWidgets();
-            $this->registerFormWidgets();
-            $this->registerOnboardingSteps();
-        }
+        // Registered for every request: long-running workers boot once, without
+        // knowing whether later requests are for the admin area.
+        $this->registerDashboardWidgets();
+        $this->registerBulkActionWidgets();
+        $this->registerFormWidgets();
+        $this->registerOnboardingSteps();
     }
 
     /*
