@@ -58,8 +58,8 @@ it('returns release notes for every tag with a description, newest first', funct
     ]);
 
     expect((string)$packageInfo->changeLog())->toBe(
-        '<div class="release-note mb-3"><h6 class="release-note-version">v1.2.0</h6><p>tag <strong>description</strong></p>'."\n".'</div>'
-        .'<div class="release-note mb-3"><h6 class="release-note-version">v1.0.1</h6><ul>'."\n".'<li>Fixed a bug</li>'."\n".'</ul>'."\n".'</div>',
+        '<div class="release-note mb-3"><h4 class="release-note-version fw-bold border-bottom pb-2">v1.2.0</h6><p>tag <strong>description</strong></p>'."\n".'</div>'
+        .'<div class="release-note mb-3"><h4 class="release-note-version fw-bold border-bottom pb-2">v1.0.1</h6><ul>'."\n".'<li>Fixed a bug</li>'."\n".'</ul>'."\n".'</div>',
     );
 });
 
@@ -90,6 +90,7 @@ it('round trips changeLogUnavailable through array', function() {
     expect($packageInfo->changeLogUnavailable)->toBeTrue()
         ->and(PackageInfo::fromArray($packageInfo->toArray())->changeLogUnavailable)->toBeTrue();
 });
+
 it('returns formatted published date with custom format', function() {
     $packageInfo = new PackageInfo('test-code', 'test-package', 'test-type', 'test-name', '1.0.0', publishedAt: '2023-01-01');
 

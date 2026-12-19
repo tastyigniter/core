@@ -100,7 +100,7 @@ class PackageInfo
         $html = collect(array_get($this->tags, 'data', []))
             ->filter(fn(array $tag): bool => filled($tag['description'] ?? null))
             ->map(fn(array $tag): string => sprintf(
-                '<div class="release-note mb-3"><h4 class="release-note-version fw-bold">%s</h6>%s</div>',
+                '<div class="release-note mb-3"><h4 class="release-note-version fw-bold border-bottom pb-2">%s</h6>%s</div>',
                 e($tag['tag'] ?? ''),
                 Str::markdown($tag['description'], [
                     'html_input' => 'strip',
