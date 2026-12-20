@@ -24,7 +24,11 @@ class Navigation
 
     protected ?string $navContextParentCode = null;
 
+    /** Callbacks registered while the request is handled; they live only as long as this instance. */
     protected array $callbacks = [];
+
+    /** Callbacks registered while the application boots; they live as long as the application. */
+    protected static array $bootCallbacks = [];
 
     protected ?string $previousPageUrl = null;
 
@@ -143,7 +147,7 @@ class Navigation
         }
 
         // Load app items
-        foreach ($this->callbacks as $callback) {
+        foreach (array_merge(static::$bootCallbacks, $this->callbacks) as $callback) {
             $callback($this);
         }
 
@@ -258,6 +262,19 @@ class Navigation
      */
     public function registerCallback(callable $callback): void
     {
+        // Callbacks registered while the application boots are kept for the application's
+        // life; later ones belong to the current request only, as this class is a scoped binding.
+        if (!app()->isBooted()) {
+            static::$bootCallbacks[] = $callback;
+
+            return;
+        }
+
         $this->callbacks[] = $callback;
+    }
+
+    public static function clearBootCallbacks(): void
+    {
+        static::$bootCallbacks = [];
     }
 }

@@ -24,7 +24,11 @@ class Template
 
     public array $blocks = [];
 
+    /** Hooks registered while the request is handled; they live only as long as this instance. */
     public array $renderHooks = [];
+
+    /** Hooks registered while the application boots; they live as long as the application. */
+    protected static array $bootRenderHooks = [];
 
     /**
      * Returns the layout block contents but does not deletes the block from memory.
@@ -99,15 +103,31 @@ class Template
     public function renderHook(string $name): HtmlString
     {
         $hooks = array_map(fn(callable $hook) => (string)app()->call($hook),
-            $this->renderHooks[$name] ?? [],
+            array_merge(static::$bootRenderHooks[$name] ?? [], $this->renderHooks[$name] ?? []),
         );
 
         return new HtmlString(implode('', $hooks));
     }
 
+    /**
+     * Registers a render hook. Hooks registered while the application boots (e.g. in an
+     * extension's boot() method) are kept for the application's life; hooks registered
+     * later belong to the current request only, as this class is a scoped binding.
+     */
     public function registerHook(string $name, Closure $callback): void
     {
+        if (!app()->isBooted()) {
+            static::$bootRenderHooks[$name][] = $callback;
+
+            return;
+        }
+
         $this->renderHooks[$name][] = $callback;
+    }
+
+    public static function clearBootRenderHooks(): void
+    {
+        static::$bootRenderHooks = [];
     }
 
     public function renderStaticCss(): string

@@ -6,6 +6,7 @@ namespace Igniter\Main;
 
 use Igniter\Flame\Providers\AppServiceProvider;
 use Igniter\Flame\Support\Facades\Igniter;
+use Igniter\Main\Classes\MainController;
 use Igniter\Main\Classes\MediaLibrary;
 use Igniter\Main\Classes\RouteRegistrar;
 use Igniter\Main\Classes\ThemeManager;
@@ -89,6 +90,9 @@ class ServiceProvider extends AppServiceProvider
     {
         $this->tapSingleton(MediaLibrary::class);
         $this->tapSingleton(ThemeManager::class);
+
+        // The current controller is per request. MainController registers itself here when created.
+        $this->app->scoped(MainController::CURRENT, fn(): MainController => new MainController);
     }
 
     protected function defineRoutes()

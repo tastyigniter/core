@@ -75,9 +75,12 @@ class ServiceProvider extends AppServiceProvider
     {
         $this->app->singleton(AdminHelper::class);
 
-        $this->app->singleton('admin.menu', fn($app): Navigation => new Navigation);
+        // Scoped: page state (title, buttons, blocks, active menu item, back URL, built
+        // menu items) belongs to one request. Registrations made while booting are kept
+        // in static registries on these classes, see clearStaticRegistries().
+        $this->app->scoped('admin.menu', fn($app): Navigation => new Navigation);
 
-        $this->app->singleton('admin.template', fn($app): Template => new Template);
+        $this->app->scoped('admin.template', fn($app): Template => new Template);
 
         $this->app->singleton(OnboardingSteps::class);
         $this->app->singleton(Widgets::class);
@@ -138,5 +141,7 @@ class ServiceProvider extends AppServiceProvider
         Charts::clearRegisteredDatasets();
         Statistics::clearRegisteredCards();
         OnboardingSteps::clearCallbacks();
+        Navigation::clearBootCallbacks();
+        Template::clearBootRenderHooks();
     }
 }
