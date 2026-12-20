@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Igniter\Tests\System;
 
+use Igniter\Admin\Classes\MainMenuItem;
 use Igniter\Admin\Classes\Navigation;
 use Igniter\Admin\Classes\OnboardingSteps;
+use Igniter\Admin\Classes\Template;
 use Igniter\Admin\Classes\Widgets;
 use Igniter\Admin\DashboardWidgets\Charts;
 use Igniter\Admin\DashboardWidgets\Statistics;
@@ -17,6 +19,7 @@ use Igniter\Flame\Pagic\Model as PagicModel;
 use Igniter\Flame\Pagic\PagicServiceProvider;
 use Igniter\Flame\Support\Extendable;
 use Igniter\Flame\Support\Facades\Igniter;
+use Igniter\Main\Classes\MainController;
 use Igniter\Main\Template\Page;
 use Igniter\System\Actions\ModelAction;
 use Igniter\System\Classes\ControllerAction;
@@ -25,6 +28,7 @@ use Igniter\System\Models\RequestLog;
 use Igniter\System\Models\Settings;
 use Igniter\System\ServiceProvider as SystemServiceProvider;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Facade;
 use ReflectionMethod;
 use ReflectionProperty;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -50,7 +54,33 @@ function bootTimeRegistries(): array
         'statistics' => count(staticValue(Statistics::class, 'registeredCards')),
         'onboarding' => count(staticValue(OnboardingSteps::class, 'callbacks')),
         'pagicBooted' => count(staticValue(PagicModel::class, 'booted')),
+        'navigationBoot' => count(staticValue(Navigation::class, 'bootCallbacks')),
+        'templateBoot' => count(staticValue(Template::class, 'bootRenderHooks')),
     ];
+}
+
+/**
+ * Runs the callback as if the application were still booting, as extension boot() methods do.
+ */
+function whileBooting(callable $callback): void
+{
+    $booted = new ReflectionProperty(app(), 'booted');
+    $booted->setValue(app(), false);
+
+    try {
+        $callback();
+    } finally {
+        $booted->setValue(app(), true);
+    }
+}
+
+/**
+ * Ends the current request the way long-running workers do: scoped instances are forgotten.
+ */
+function endRequest(): void
+{
+    app()->forgetScopedInstances();
+    Facade::clearResolvedInstances();
 }
 
 function fillBootTimeRegistries(): void
@@ -62,6 +92,10 @@ function fillBootTimeRegistries(): void
     Charts::registerDatasets(fn() => []);
     Statistics::registerCards(fn() => []);
     OnboardingSteps::registerCallback(fn() => null);
+    whileBooting(function(): void {
+        resolve('admin.menu')->registerCallback(fn() => null);
+        resolve('admin.template')->registerHook('endBody', fn(): string => '');
+    });
     new Page;
 }
 
@@ -93,6 +127,8 @@ it('clears boot-time registries when a new application registers', function() {
         'statistics' => 0,
         'onboarding' => 0,
         'pagicBooted' => 0,
+        'navigationBoot' => 0,
+        'templateBoot' => 0,
     ]);
 });
 
@@ -137,3 +173,57 @@ it('logs not found requests only outside the admin area', function(bool $inAdmin
     'admin request' => [true],
     'storefront request' => [false],
 ]);
+
+it('keeps admin render hooks registered while booting and drops page state between requests', function(): void {
+    whileBooting(fn() => resolve('admin.template')->registerHook('endBody', fn(): string => '[boot-hook]'));
+
+    $template = resolve('admin.template');
+    $template->setTitle('Request one');
+    $template->setHeading('Request one');
+    $template->setButton('Save');
+    $template->setBlock('body', '<p>request one</p>');
+    $template->registerHook('endBody', fn(): string => '[request-hook]');
+    expect((string)$template->renderHook('endBody'))->toBe('[boot-hook][request-hook]');
+
+    endRequest();
+
+    $next = resolve('admin.template');
+    expect($next)->not->toBe($template)
+        ->and($next->getTitle())->toBeNull()
+        ->and($next->getHeading())->toBeNull()
+        ->and($next->getButtonList())->toBe('')
+        ->and($next->blocks)->toBe([])
+        ->and((string)$next->renderHook('endBody'))->toBe('[boot-hook]');
+});
+
+it('keeps admin menu callbacks registered while booting and drops menu state between requests', function(): void {
+    whileBooting(fn() => resolve('admin.menu')->registerCallback(function(Navigation $manager): void {
+        $manager->registerMainItems([MainMenuItem::link('boot-item')]);
+    }));
+
+    $menu = resolve('admin.menu');
+    $menu->setContext('orders', 'sales');
+    $menu->setPreviousUrl('orders');
+    $menu->registerCallback(function(Navigation $manager): void {
+        $manager->registerMainItems([MainMenuItem::link('request-item')]);
+    });
+    expect($menu->getMainItems())->toHaveKeys(['boot-item', 'request-item']);
+
+    endRequest();
+
+    $next = resolve('admin.menu');
+    expect($next)->not->toBe($menu)
+        ->and($next->isActiveNavItem('orders'))->toBeFalse()
+        ->and($next->getPreviousUrl())->toBeNull()
+        ->and($next->getMainItems())->toHaveKey('boot-item')
+        ->and($next->getMainItems())->not->toHaveKey('request-item');
+});
+
+it('gives each request its own storefront controller', function(): void {
+    $controller = new MainController;
+    expect(controller())->toBe($controller);
+
+    endRequest();
+
+    expect(controller())->not->toBe($controller);
+});

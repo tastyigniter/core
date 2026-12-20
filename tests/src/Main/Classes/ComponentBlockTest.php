@@ -100,12 +100,12 @@ it('keeps page configured properties under the block settings', function() {
     $controller->shouldReceive('getPage')->andReturn($page);
     $controller->shouldReceive('getConfiguredComponent')->with('test::block-livewire')->andReturn(['title' => 'From page']);
     $controller->shouldReceive('getConfiguredComponent')->andReturnUsing(fn($alias) => $page->loadedConfigurableComponents[$alias] ?? []);
-    (fn() => static::$controller = $controller)->call(new MainController);
+    app()->instance(MainController::CURRENT, $controller);
 
     $html = ComponentBlock::make('test::block-livewire')->render('tests-theme', ['id' => 'b_page', 'settings' => []]);
 
     expect($html)->toContain('From page')
         ->and($page->loadedConfigurableComponents['test::block-livewire b_page'])->toBe(['title' => 'From page']);
 
-    (fn() => static::$controller = null)->call(new MainController);
+    app()->forgetInstance(MainController::CURRENT);
 });
