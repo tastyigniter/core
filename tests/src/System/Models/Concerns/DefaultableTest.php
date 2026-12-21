@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Tests\System\Models\Concerns;
 
 use Igniter\Flame\Database\Model;
+use Igniter\Flame\Support\RequestCache;
 use Igniter\System\Models\Concerns\Defaultable;
 use Igniter\System\Models\Country;
 use Igniter\System\Models\Currency;
@@ -54,11 +55,11 @@ it('clears specific default model', function() {
     Country::factory()->createQuietly(['is_default' => true]);
     Country::getDefault();
 
-    expect(Country::$defaultModels[Country::class])->not()->toBeEmpty();
+    expect(RequestCache::instance()->get('defaultable.'.Country::class))->not()->toBeEmpty();
 
     Country::clearDefaultModel();
 
-    expect(Country::$defaultModels)->toBeEmpty();
+    expect(RequestCache::instance()->has('defaultable.'.Country::class))->toBeFalse();
 });
 
 it('clears all default models', function() {
@@ -67,12 +68,13 @@ it('clears all default models', function() {
     Country::getDefault();
     Currency::getDefault();
 
-    expect(Country::$defaultModels[Country::class])->not()->toBeEmpty()
-        ->and(Currency::$defaultModels[Currency::class])->not()->toBeEmpty();
+    expect(RequestCache::instance()->get('defaultable.'.Country::class))->not()->toBeEmpty()
+        ->and(RequestCache::instance()->get('defaultable.'.Currency::class))->not()->toBeEmpty();
 
     Country::clearDefaultModels();
 
-    expect(Country::$defaultModels)->toBeEmpty();
+    expect(RequestCache::instance()->has('defaultable.'.Country::class))->toBeFalse()
+        ->and(RequestCache::instance()->has('defaultable.'.Currency::class))->toBeFalse();
 });
 
 it('throws validation exception when making default without switchable', function() {

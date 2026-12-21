@@ -24,6 +24,7 @@ use Igniter\Main\Template\Page;
 use Igniter\System\Actions\ModelAction;
 use Igniter\System\Classes\ControllerAction;
 use Igniter\System\Classes\ExtensionManager;
+use Igniter\System\Models\Country;
 use Igniter\System\Models\RequestLog;
 use Igniter\System\Models\Settings;
 use Igniter\System\ServiceProvider as SystemServiceProvider;
@@ -226,4 +227,30 @@ it('gives each request its own storefront controller', function(): void {
     endRequest();
 
     expect(controller())->not->toBe($controller);
+});
+
+it('reads the default model again on the next request', function(): void {
+    $first = Country::factory()->createQuietly();
+    $second = Country::factory()->createQuietly();
+    $first->makeDefault();
+    expect(Country::getDefaultKey())->toBe($first->getKey());
+
+    // Another worker makes the second country the default.
+    Country::query()->whereKey($first->getKey())->update(['is_default' => 0]);
+    Country::query()->whereKey($second->getKey())->update(['is_default' => 1]);
+
+    endRequest();
+
+    expect(Country::getDefaultKey())->toBe($second->getKey());
+});
+
+it('forgets the remembered default model when another model is made the default', function(): void {
+    $first = Country::factory()->createQuietly();
+    $second = Country::factory()->createQuietly();
+    $first->makeDefault();
+    expect(Country::getDefaultKey())->toBe($first->getKey());
+
+    $second->makeDefault();
+
+    expect(Country::getDefaultKey())->toBe($second->getKey());
 });

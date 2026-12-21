@@ -30,6 +30,7 @@ use Igniter\Flame\Scaffold\ScaffoldServiceProvider;
 use Igniter\Flame\Support\ClassLoader;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Flame\Support\MediaUploadValidator;
+use Igniter\Flame\Support\RequestCache;
 use Igniter\Flame\Translation\Middleware\Localization;
 use Igniter\Flame\Translation\TranslationServiceProvider;
 use Igniter\System\Classes\PackageManifest;
@@ -136,6 +137,9 @@ class ServiceProvider extends \Illuminate\Support\ServiceProvider
         ));
 
         $this->app->singleton(MediaUploadValidator::class);
+
+        // Values remembered for one request or queued job, see RequestCache.
+        $this->app->scoped(RequestCache::class);
 
         $this->app->instance(ClassLoader::class, $loader = new ClassLoader(
             new Filesystem,
