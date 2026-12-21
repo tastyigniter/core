@@ -151,7 +151,15 @@ class ServiceProvider extends AppServiceProvider
 
     protected function updateTimezone()
     {
-        date_default_timezone_set(Settings::get('timezone', Config::get('app.timezone', 'UTC')));
+        $default = Config::get('app.timezone', 'UTC');
+        $timezone = Settings::get('timezone', $default);
+
+        // An unknown stored zone makes PHP warn, which fails every request once it is set per request.
+        if (!is_string($timezone) || !in_array($timezone, timezone_identifiers_list(), true)) {
+            $timezone = in_array($default, timezone_identifiers_list(), true) ? $default : 'UTC';
+        }
+
+        date_default_timezone_set($timezone);
     }
 
     /**
