@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Main\Models;
 
 use Igniter\Flame\Database\Model;
+use Igniter\Flame\Support\RequestCache;
 use Igniter\Main\Classes\ThemeManager;
 use Igniter\Main\Template\Layout;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -30,8 +31,8 @@ class ThemePage extends Model
 {
     public $timestamps = true;
 
-    /** @var array<string, array<string, array>> Saved page settings by theme code, read once per request. */
-    protected static array $settingsCache = [];
+    /** RequestCache key prefix of the saved page settings by theme code, read once per request. */
+    protected const string SETTINGS_CACHE_PREFIX = 'themePage.settings.';
 
     public static function findFor(string $themeCode, string $pageCode): ?self
     {
@@ -56,7 +57,7 @@ class ThemePage extends Model
             $model->save();
         }
 
-        unset(self::$settingsCache[$themeCode]);
+        RequestCache::instance()->forget(self::SETTINGS_CACHE_PREFIX.$themeCode);
     }
 
     /**
@@ -64,19 +65,17 @@ class ThemePage extends Model
      */
     public static function settingsFor(string $themeCode, string $pageCode): array
     {
-        if (!array_key_exists($themeCode, self::$settingsCache)) {
-            self::$settingsCache[$themeCode] = (array)rescue(
-                fn(): array => self::query()
-                    ->where('theme_code', $themeCode)
-                    ->whereNotNull('settings')
-                    ->pluck('settings', 'page_code')
-                    ->map(fn($settings): array => (array)$settings)
-                    ->all(),
-                [], false,
-            );
-        }
+        $settings = RequestCache::instance()->remember(self::SETTINGS_CACHE_PREFIX.$themeCode, fn(): array => (array)rescue(
+            fn(): array => self::query()
+                ->where('theme_code', $themeCode)
+                ->whereNotNull('settings')
+                ->pluck('settings', 'page_code')
+                ->map(fn($settings): array => (array)$settings)
+                ->all(),
+            [], false,
+        ));
 
-        return (array)(self::$settingsCache[$themeCode][$pageCode] ?? []);
+        return (array)($settings[$pageCode] ?? []);
     }
 
     /**
@@ -102,7 +101,7 @@ class ThemePage extends Model
 
     public static function clearSettingsCache(): void
     {
-        self::$settingsCache = [];
+        RequestCache::instance()->forgetPrefix(self::SETTINGS_CACHE_PREFIX);
     }
 
     protected function casts(): array

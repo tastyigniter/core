@@ -16,12 +16,18 @@ use Igniter\Admin\Providers\FormServiceProvider;
 use Igniter\Admin\Providers\MenuItemServiceProvider;
 use Igniter\Admin\ServiceProvider as AdminServiceProvider;
 use Igniter\Flame\Database\Attach\MediaAdder;
+use Igniter\Flame\Filesystem\Filesystem;
 use Igniter\Flame\Pagic\Model as PagicModel;
 use Igniter\Flame\Pagic\PagicServiceProvider;
+use Igniter\Flame\Pagic\Router as PagicRouter;
 use Igniter\Flame\Support\Extendable;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Classes\MainController;
 use Igniter\Main\Classes\MediaItem;
+use Igniter\Main\Classes\ThemeManager;
+use Igniter\Main\Events\ThemeGetActiveEvent;
+use Igniter\Main\Models\Theme as ThemeModel;
+use Igniter\Main\Models\ThemePage;
 use Igniter\Main\Template\Page;
 use Igniter\Main\Traits\UsesPage;
 use Igniter\System\Actions\ModelAction;
@@ -45,11 +51,15 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
 use ReflectionMethod;
 use ReflectionProperty;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 function staticValue(string $class, string $property): mixed
@@ -450,4 +460,189 @@ it('uses the carte key stored by another request', function(): void {
     endRequest();
     resolve(HubManager::class)->listItems();
     expect($authorization())->toBe([]);
+});
+
+/**
+ * Makes a child theme of tests-theme in a temporary folder, found by every new theme manager.
+ */
+function makeLifecycleTheme(): string
+{
+    $path = sys_get_temp_dir().'/igniter-lifecycle-themes-'.uniqid();
+    mkdir($path.'/lifecycle-theme/_pages', 0777, true);
+    file_put_contents($path.'/lifecycle-theme/theme.json', json_encode([
+        'code' => 'lifecycle-theme',
+        'name' => 'Lifecycle Theme',
+        'description' => 'Child theme used by the lifecycle tests',
+        'author' => 'TastyIgniter Dev Team',
+        'version' => '1.0.0',
+        'parent' => 'tests-theme',
+    ]));
+
+    app()->afterResolving(ThemeManager::class, fn(ThemeManager $manager) => $manager->addDirectory($path));
+    app()->forgetInstance(ThemeManager::class);
+
+    return $path.'/lifecycle-theme';
+}
+
+function writeThemePage(string $themePath, string $fileName, string $permalink): void
+{
+    $file = $themePath.'/_pages/'.$fileName.'.blade.php';
+    file_put_contents($file, "---\ntitle: 'Lifecycle page'\npermalink: '{$permalink}'\nlayout: default\n---\n<div>Lifecycle page</div>\n");
+    // Pagic caches parsed files by modification time.
+    touch($file, time() + random_int(10, 1000));
+}
+
+/**
+ * Makes the given theme the active theme, as changing it in the admin would.
+ */
+function activateTheme(string &$activeTheme): void
+{
+    Event::forget(ThemeGetActiveEvent::eventName());
+    Event::listen(ThemeGetActiveEvent::eventName(), function() use (&$activeTheme): string {
+        return $activeTheme;
+    });
+}
+
+/**
+ * @return list<\Illuminate\Routing\Route>
+ */
+function themeRoutesFor(string $uri): array
+{
+    return array_values(array_filter(
+        app('router')->getRoutes()->getRoutes(),
+        fn($route): bool => $route->uri() === $uri,
+    ));
+}
+
+it('routes theme pages added or moved after the routes were first built', function(): void {
+    $themePath = makeLifecycleTheme();
+    $activeTheme = 'lifecycle-theme';
+    activateTheme($activeTheme);
+
+    try {
+        nextRequest();
+        expect(Route::has('igniter.theme.lifecycle-page'))->toBeFalse();
+
+        // A page is added in the admin, by this or another worker.
+        writeThemePage($themePath, 'lifecycle-page', '/lifecycle-page');
+        nextRequest();
+
+        expect(themeRoutesFor('lifecycle-page'))->toHaveCount(1)
+            ->and(route('igniter.theme.lifecycle-page'))->toEndWith('/lifecycle-page')
+            ->and(page_url('lifecycle-page'))->toEndWith('/lifecycle-page');
+
+        // Its permalink changes.
+        writeThemePage($themePath, 'lifecycle-page', '/lifecycle-moved');
+        nextRequest();
+
+        expect(themeRoutesFor('lifecycle-page'))->toBeEmpty()
+            ->and(themeRoutesFor('lifecycle-moved'))->toHaveCount(1)
+            ->and(route('igniter.theme.lifecycle-page'))->toEndWith('/lifecycle-moved')
+            ->and(app('router')->getRoutes()->match(Request::create('/lifecycle-moved'))->getName())
+            ->toBe('igniter.theme.lifecycle-page');
+    } finally {
+        File::deleteDirectory(dirname($themePath));
+    }
+});
+
+it('uses the theme activated after the first request', function(): void {
+    $themePath = makeLifecycleTheme();
+    writeThemePage($themePath, 'lifecycle-page', '/lifecycle-page');
+    $activeTheme = 'tests-theme';
+    activateTheme($activeTheme);
+    $finder = View::getFinder();
+
+    try {
+        nextRequest();
+        expect(resolve(ThemeManager::class)->getActiveTheme()->getName())->toBe('tests-theme')
+            ->and(PagicModel::getSourceResolver()->getDefaultSourceName())->toBe('tests-theme')
+            ->and(Route::has('igniter.theme.lifecycle-page'))->toBeFalse();
+
+        $activeTheme = 'lifecycle-theme';
+        nextRequest();
+
+        expect(resolve(ThemeManager::class)->getActiveTheme()->getName())->toBe('lifecycle-theme')
+            ->and(PagicModel::getSourceResolver()->getDefaultSourceName())->toBe('lifecycle-theme')
+            ->and(resolve(PagicRouter::class)->url('lifecycle-page'))->toBe('/lifecycle-page')
+            ->and(Route::has('igniter.theme.lifecycle-page'))->toBeTrue()
+            // The child theme overrides its parent's views.
+            ->and($finder->getHints()['tests-theme'][0])->toBe(realpath($themePath));
+
+        $activeTheme = 'tests-theme';
+        nextRequest();
+
+        expect(resolve(ThemeManager::class)->getActiveTheme()->getName())->toBe('tests-theme')
+            ->and(PagicModel::getSourceResolver()->getDefaultSourceName())->toBe('tests-theme')
+            ->and(Route::has('igniter.theme.lifecycle-page'))->toBeFalse()
+            ->and($finder->getHints()['tests-theme'])->not->toContain(realpath($themePath));
+    } finally {
+        File::deleteDirectory(dirname($themePath));
+    }
+});
+
+it('does not grow theme registrations over many requests', function(): void {
+    $counts = function(): array {
+        $files = resolve(Filesystem::class);
+        $afterResolving = (new ReflectionProperty(app(), 'afterResolvingCallbacks'))->getValue(app());
+
+        return [
+            'routes' => count(app('router')->getRoutes()->getRoutes()),
+            'viewHints' => count(View::getFinder()->getHints()['tests-theme'] ?? []),
+            'pathSymbols' => count($files->pathSymbols['tests-theme'] ?? []),
+            'publishGroups' => count(ServiceProvider::$publishGroups['igniter-assets'] ?? []),
+            'sources' => count(instanceValue(PagicModel::getSourceResolver(), 'sources')),
+            'filesystemCallbacks' => count($afterResolving[Filesystem::class] ?? []),
+        ];
+    };
+
+    nextRequest();
+    $first = $counts();
+
+    foreach (range(1, 3) as $ignored) {
+        nextRequest();
+    }
+
+    expect($counts())->toBe($first)
+        ->and($first['routes'])->toBeGreaterThan(0)
+        ->and($first['viewHints'])->toBeGreaterThan(0)
+        ->and($first['pathSymbols'])->toBeGreaterThan(0);
+});
+
+it('reads theme data and page settings again on the next request', function(): void {
+    $theme = resolve(ThemeManager::class)->findTheme('tests-theme');
+    $model = ThemeModel::forTheme($theme);
+    ThemePage::saveSettings('tests-theme', 'components', ['title' => 'First title']);
+    expect(ThemePage::settingsFor('tests-theme', 'components'))->toBe(['title' => 'First title']);
+
+    // Another worker changes the theme data and the page settings.
+    ThemeModel::query()->whereKey($model->getKey())->update(['data' => json_encode(['lifecycle' => 'changed'])]);
+    ThemePage::query()->where('theme_code', 'tests-theme')->where('page_code', 'components')
+        ->update(['settings' => json_encode(['title' => 'Second title'])]);
+    endRequest();
+
+    $theme = resolve(ThemeManager::class)->findTheme('tests-theme');
+    expect(ThemeModel::forTheme($theme)->getThemeData())->toBe(['lifecycle' => 'changed'])
+        ->and(ThemePage::settingsFor('tests-theme', 'components'))->toBe(['title' => 'Second title']);
+});
+
+it('does not build theme routes twice in the request that booted the application', function(): void {
+    app()->forgetInstance(PagicRouter::class);
+    $before = count(app('router')->getRoutes()->getRoutes());
+    $collection = app('router')->getRoutes();
+
+    // FPM: the routes were built while this request booted the application.
+    Event::dispatch(new Routing(request()));
+
+    expect(app('router')->getRoutes())->toBe($collection)
+        ->and(count(app('router')->getRoutes()->getRoutes()))->toBe($before);
+});
+
+it('keeps the routes when rebuilding the theme routes fails', function(): void {
+    nextRequest();
+    $routes = app('router')->getRoutes();
+    Event::listen('igniter.main.registerRoutes', fn() => throw new RuntimeException('Broken page'));
+
+    expect(fn() => nextRequest())->toThrow(RuntimeException::class, 'Broken page')
+        ->and(app('router')->getRoutes())->toBe($routes)
+        ->and(app('router')->getGroupStack())->toBe([]);
 });
