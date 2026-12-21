@@ -54,6 +54,7 @@ use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Foundation\AliasLoader;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\SyncJob;
+use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -106,7 +107,11 @@ class ServiceProvider extends AppServiceProvider
         $this->resolveFlashSessionKey();
         $this->clearStaticCacheOnTerminate();
 
+        // Set the timezone when the application boots (console commands, queue workers), then
+        // again on every request before it is routed: long-running workers such as Octane
+        // boot once, and a change made during one request must not carry into the next.
         $this->app->booted(fn() => $this->updateTimezone());
+        $this->app['events']->listen(Routing::class, fn() => $this->updateTimezone());
 
         $this->loadCurrencyConfiguration();
         $this->loadLocalizationConfiguration();
