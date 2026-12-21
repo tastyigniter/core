@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace Igniter\System\Models\Concerns;
 
+use Igniter\Flame\Support\RequestCache;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
 trait Defaultable
 {
-    public static array $defaultModels = [];
+    /**
+     * Default models are remembered for one request (see RequestCache), so long-running
+     * workers such as Octane read the current default on every request.
+     */
+    protected const string DEFAULTABLE_CACHE_PREFIX = 'defaultable.';
 
     public static function bootDefaultable(): void
     {
@@ -31,6 +36,12 @@ trait Defaultable
             if ($model->wasChanged($model->defaultableGetColumn()) && $model->isDefault()) {
                 $model->makeDefault();
             }
+
+            static::clearDefaultModel();
+        });
+
+        static::deleted(function(self $model) {
+            static::clearDefaultModel();
         });
     }
 
@@ -48,8 +59,10 @@ trait Defaultable
 
     public static function getDefault(): ?static
     {
-        if (array_key_exists(static::class, static::$defaultModels)) {
-            return static::$defaultModels[static::class];
+        $cache = RequestCache::instance();
+        $cacheKey = static::DEFAULTABLE_CACHE_PREFIX.static::class;
+        if ($cache->has($cacheKey)) {
+            return $cache->get($cacheKey);
         }
 
         /** @var static $defaultModel */
@@ -60,17 +73,17 @@ trait Defaultable
             }
         }
 
-        return static::$defaultModels[static::class] = $defaultModel;
+        return $cache->put($cacheKey, $defaultModel);
     }
 
     public static function clearDefaultModel(): void
     {
-        unset(static::$defaultModels[static::class]);
+        RequestCache::instance()->forget(static::DEFAULTABLE_CACHE_PREFIX.static::class);
     }
 
     public static function clearDefaultModels(): void
     {
-        static::$defaultModels = [];
+        RequestCache::instance()->forgetPrefix(static::DEFAULTABLE_CACHE_PREFIX);
     }
 
     public function makeDefault(): bool
@@ -92,6 +105,8 @@ trait Defaultable
                 ->where($this->defaultableKeyName(), $this->{$this->defaultableKeyName()})
                 ->update([$this->defaultableGetColumn() => 1]);
         }));
+
+        static::clearDefaultModel();
 
         return true;
     }
