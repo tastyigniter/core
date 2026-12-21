@@ -160,7 +160,9 @@ class ServiceProvider extends AppServiceProvider
 
         $this->app->instance('path.uploads', base_path(Config::get('igniter-system.assets.media.path', 'assets/media/uploads')));
 
-        $this->app->singleton(Settings::class);
+        // Scoped: settings are read from the database once per request, so long-running
+        // workers such as Octane see changes made by other workers.
+        $this->app->scoped(Settings::class);
         $this->app->singleton(LogViewer::class);
 
         $this->app->singleton(ComponentManager::class);
