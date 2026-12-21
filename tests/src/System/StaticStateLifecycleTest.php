@@ -15,6 +15,7 @@ use Igniter\Admin\Facades\AdminMenu;
 use Igniter\Admin\Providers\FormServiceProvider;
 use Igniter\Admin\Providers\MenuItemServiceProvider;
 use Igniter\Admin\ServiceProvider as AdminServiceProvider;
+use Igniter\Flame\Database\Attach\MediaAdder;
 use Igniter\Flame\Pagic\Model as PagicModel;
 use Igniter\Flame\Pagic\PagicServiceProvider;
 use Igniter\Flame\Support\Extendable;
@@ -35,10 +36,14 @@ use Igniter\System\Models\Page as StaticPage;
 use Igniter\System\Models\RequestLog;
 use Igniter\System\Models\Settings;
 use Igniter\System\ServiceProvider as SystemServiceProvider;
+use Igniter\Tests\Flame\Database\Fixtures\TestModelForMedia;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use ReflectionMethod;
 use ReflectionProperty;
@@ -395,3 +400,29 @@ it('keeps no request data in static properties', function(string $class, string 
     'media image extensions' => [MediaItem::class, 'imageExtensions'],
     'php cli data' => [PhpCheck::class, 'cliData'],
 ]);
+
+it('saves media attached to an unsaved model without adding listeners to the model class', function(): void {
+    Storage::fake('media');
+    Relation::morphMap(['test_countries' => TestModelForMedia::class]);
+    new TestModelForMedia; // boots the model's own listeners
+    $event = 'eloquent.created: '.TestModelForMedia::class;
+    $listeners = count(Event::getRawListeners()[$event] ?? []);
+
+    foreach (['first.jpg', 'second.jpg'] as $fileName) {
+        $model = new TestModelForMedia;
+        $file = UploadedFile::fake()->image($fileName);
+        app(MediaAdder::class)
+            ->on($model->newMediaInstance())
+            ->useDisk('media')
+            ->performedOn($model)
+            ->fromFile($file);
+
+        $model->save();
+
+        expect($model->media()->count())->toBe(1);
+
+        endRequest();
+    }
+
+    expect(count(Event::getRawListeners()[$event] ?? []))->toBe($listeners);
+});
