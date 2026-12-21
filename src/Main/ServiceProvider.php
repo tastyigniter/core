@@ -43,8 +43,14 @@ class ServiceProvider extends AppServiceProvider
             $this->defineRoutes();
         });
 
-        // Long-running workers such as Octane boot once: share the current values on every request.
-        $this->app['events']->listen(Routing::class, fn() => $this->shareSiteVariables());
+        // Long-running workers such as Octane boot once. On every request, before it is routed:
+        // share the current values with views, and rebuild the theme page routes for the
+        // current active theme and pages.
+        $this->app['events']->listen(Routing::class, function() {
+            $this->shareSiteVariables();
+
+            (new RouteRegistrar($this->app['router']))->refreshThemePages();
+        });
     }
 
     protected function shareSiteVariables(): void
@@ -98,7 +104,11 @@ class ServiceProvider extends AppServiceProvider
     protected function registerSingletons()
     {
         $this->tapSingleton(MediaLibrary::class);
-        $this->tapSingleton(ThemeManager::class);
+
+        // Scoped: each request loads the themes and finds the active theme again.
+        $this->app->scoped(ThemeManager::class, fn(): ThemeManager => tap(new ThemeManager, function(ThemeManager $manager) {
+            $manager->initialize();
+        })->bootOnDemand());
 
         // The current controller is per request. MainController registers itself here when created.
         $this->app->scoped(MainController::CURRENT, fn(): MainController => new MainController);

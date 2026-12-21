@@ -46,7 +46,8 @@ class PagicServiceProvider extends ServiceProvider
 
         $this->app->singleton('pagic.resolver', fn(): SourceResolver => new SourceResolver);
 
-        $this->app->singleton(Router::class);
+        // Scoped: the URL map and theme belong to one request (the active theme can change).
+        $this->app->scoped(Router::class);
 
         $this->app->singleton(FileCache::class, fn(): FileCache => new FileCache(config('igniter-pagic.parsedTemplateCachePath')));
 

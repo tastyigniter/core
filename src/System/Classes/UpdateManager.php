@@ -40,8 +40,6 @@ class UpdateManager
 
     protected array $installedItems = [];
 
-    protected ThemeManager $themeManager;
-
     protected HubManager $hubManager;
 
     protected ExtensionManager $extensionManager;
@@ -73,7 +71,6 @@ class UpdateManager
     public function bindContainerObjects(): void
     {
         $this->hubManager = resolve(HubManager::class);
-        $this->themeManager = resolve(ThemeManager::class);
         $this->extensionManager = resolve(ExtensionManager::class);
         $this->composerManager = resolve(ComposerManager::class);
 
@@ -668,7 +665,7 @@ class UpdateManager
             match ($packageInfo->type) {
                 'core' => $this->migrate(),
                 'extension' => $this->extensionManager->installExtension($packageInfo->code, $packageInfo->version),
-                'theme' => $this->themeManager->installTheme($packageInfo->code, $packageInfo->version),
+                'theme' => resolve(ThemeManager::class)->installTheme($packageInfo->code, $packageInfo->version),
                 default => throw new UnexpectedValueException(sprintf('Unknown package type: %s', $packageInfo->type)),
             };
         });

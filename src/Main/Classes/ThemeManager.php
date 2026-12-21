@@ -8,6 +8,7 @@ use Exception;
 use Facades\Igniter\System\Helpers\SystemHelper;
 use Igniter\Flame\Composer\Manager;
 use Igniter\Flame\Exception\SystemException;
+use Igniter\Flame\Filesystem\Filesystem;
 use Igniter\Flame\Pagic\Contracts\TemplateInterface;
 use Igniter\Flame\Pagic\Model;
 use Igniter\Flame\Support\Facades\File;
@@ -18,10 +19,15 @@ use Igniter\System\Classes\PackageManifest;
 use Igniter\System\Classes\UpdateManager;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\View\FileViewFinder;
 use LogicException;
 
 /**
  * Theme Manager Class
+ *
+ * The container binds it as a scoped instance: each request (or queued job) loads
+ * the themes and finds the active theme again, so long-running workers such as Octane
+ * see themes and theme changes made after they booted.
  */
 class ThemeManager
 {
@@ -47,11 +53,33 @@ class ThemeManager
 
     protected bool $booted = false;
 
+    protected bool $booting = false;
+
+    /**
+     * Whether the themes are booted the first time they are needed, once the application has
+     * booted. The container's instance does this, so each request boots its own themes.
+     */
+    protected bool $bootOnDemand = false;
+
     protected array $directories = [];
 
     public function initialize(): void
     {
         $this->disabledThemes = resolve(PackageManifest::class)->disabledAddons();
+    }
+
+    public function bootOnDemand(bool $bootOnDemand = true): static
+    {
+        $this->bootOnDemand = $bootOnDemand;
+
+        return $this;
+    }
+
+    protected function bootIfNeeded(): void
+    {
+        if ($this->bootOnDemand && !$this->booted && !$this->booting && app()->isBooted()) {
+            $this->bootThemes();
+        }
     }
 
     public function addDirectory(string $directory): void
@@ -73,6 +101,8 @@ class ThemeManager
      */
     public function listThemes(): array
     {
+        $this->bootIfNeeded();
+
         return $this->themes;
     }
 
@@ -135,17 +165,30 @@ class ThemeManager
             return;
         }
 
-        if (!$this->themes) {
-            $this->loadThemes();
+        $this->booting = true;
+
+        try {
+            if (!$this->themes) {
+                $this->loadThemes();
+            }
+
+            collect($this->themes)->each(function(Theme $theme) {
+                $this->bootTheme($theme);
+            });
+
+            $this->booted = true;
+        } finally {
+            $this->booting = false;
         }
-
-        collect($this->themes)->each(function(Theme $theme) {
-            $this->bootTheme($theme);
-        });
-
-        $this->booted = true;
     }
 
+    /**
+     * Registers a theme's template source, resources, assets to publish and views.
+     *
+     * Long-running workers such as Octane boot the themes on every request (the theme
+     * manager is a scoped instance), so each registration is made only once: the view
+     * finder, the filesystem path symbols and the publish groups outlive the request.
+     */
     public function bootTheme(Theme $theme): void
     {
         Page::getSourceResolver()->addSource($theme->getName(), $theme->makeFileSource());
@@ -159,7 +202,7 @@ class ThemeManager
             ->filter(fn($path) => File::isDirectory($path))
             ->reverse()
             ->each(function($path) use ($theme) {
-                Igniter::loadResourcesFrom($path, $theme->getName());
+                $this->loadThemeResources($path, $theme->getName());
             });
 
         if ($pathsToPublish = $theme->getPathsToPublish()) {
@@ -175,11 +218,62 @@ class ThemeManager
         }
 
         if (File::isDirectory($theme->getSourcePath())) {
-            View::addNamespace($theme->getName(), $theme->getSourcePath());
+            $this->addViewHint($theme->getName(), $theme->getSourcePath());
 
-            if ($theme->hasParent() && $theme->isActive()) {
-                View::prependNamespace($theme->getParent()->getName(), $theme->getSourcePath());
+            // An active child theme's views override its parent's; an inactive one's do not.
+            if ($theme->hasParent()) {
+                $theme->isActive()
+                    ? $this->addViewHint($theme->getParent()->getName(), $theme->getSourcePath(), true)
+                    : $this->removeViewHint($theme->getParent()->getName(), $theme->getSourcePath());
             }
+        }
+    }
+
+    protected function loadThemeResources(string $path, string $namespace): void
+    {
+        if (!app()->resolved(Filesystem::class)) {
+            Igniter::loadResourcesFrom($path, $namespace);
+
+            return;
+        }
+
+        $files = resolve(Filesystem::class);
+        if (!in_array($path, $files->pathSymbols[$namespace] ?? [], true)) {
+            $files->addPathSymbol($namespace, $path);
+        }
+    }
+
+    protected function addViewHint(string $namespace, string $path, bool $prepend = false): void
+    {
+        /** @var FileViewFinder $finder */
+        $finder = View::getFinder();
+        $path = realpath($path) ?: $path;
+        $hints = $finder->getHints()[$namespace] ?? [];
+
+        if (!$prepend) {
+            if (!in_array($path, $hints, true)) {
+                View::addNamespace($namespace, $path);
+            }
+
+            return;
+        }
+
+        if (($hints[0] ?? null) !== $path) {
+            $finder->replaceNamespace($namespace, array_merge([$path], array_diff($hints, [$path])));
+            $finder->flush();
+        }
+    }
+
+    protected function removeViewHint(string $namespace, string $path): void
+    {
+        /** @var FileViewFinder $finder */
+        $finder = View::getFinder();
+        $path = realpath($path) ?: $path;
+        $hints = $finder->getHints()[$namespace] ?? [];
+
+        if (in_array($path, $hints, true)) {
+            $finder->replaceNamespace($namespace, array_values(array_diff($hints, [$path])));
+            $finder->flush();
         }
     }
 
@@ -210,6 +304,8 @@ class ThemeManager
      */
     public function hasTheme(?string $themeCode = null): bool
     {
+        $this->bootIfNeeded();
+
         return isset($this->themes[$themeCode]);
     }
 
@@ -231,6 +327,8 @@ class ThemeManager
 
     public function paths(): array
     {
+        $this->bootIfNeeded();
+
         return $this->paths;
     }
 
@@ -295,7 +393,7 @@ class ThemeManager
 
     public function checkParent(string $themeCode): bool
     {
-        foreach ($this->themes as $theme) {
+        foreach ($this->listThemes() as $theme) {
             if ($theme->hasParent() && $theme->getParentName() == $themeCode) {
                 return true;
             }
