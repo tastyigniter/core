@@ -84,6 +84,14 @@ function endRequest(): void
     Facade::clearResolvedInstances();
 }
 
+/**
+ * Changes a setting the way another worker would: straight in the database.
+ */
+function changeSettingElsewhere(string $item, mixed $value, string $group = 'config'): void
+{
+    Settings::query()->updateOrInsert(['sort' => $group, 'item' => $item], ['value' => Settings::encodeValue($value)]);
+}
+
 function fillBootTimeRegistries(): void
 {
     Page::extend(fn() => null);
@@ -253,4 +261,15 @@ it('forgets the remembered default model when another model is made the default'
     $second->makeDefault();
 
     expect(Country::getDefaultKey())->toBe($second->getKey());
+});
+
+it('reads settings again on the next request', function(): void {
+    Settings::set('site_name', 'First Site');
+    expect(Settings::get('site_name'))->toBe('First Site');
+
+    changeSettingElsewhere('site_name', 'Second Site');
+
+    endRequest();
+
+    expect(Settings::get('site_name'))->toBe('Second Site');
 });
