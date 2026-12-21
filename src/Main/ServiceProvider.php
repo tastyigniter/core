@@ -23,6 +23,7 @@ use Igniter\Main\Providers\ThemeServiceProvider;
 use Igniter\Main\Template\Extension\BladeExtension;
 use Igniter\System\Classes\ComponentManager;
 use Igniter\System\Models\Settings;
+use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Override;
@@ -37,11 +38,19 @@ class ServiceProvider extends AppServiceProvider
         $this->loadViewsFrom($this->root.'/resources/views/main', 'igniter.main');
 
         $this->app->booted(function() {
-            View::share('site_name', Settings::get('site_name'));
-            View::share('site_logo', Settings::get('site_logo'));
+            $this->shareSiteVariables();
 
             $this->defineRoutes();
         });
+
+        // Long-running workers such as Octane boot once: share the current values on every request.
+        $this->app['events']->listen(Routing::class, fn() => $this->shareSiteVariables());
+    }
+
+    protected function shareSiteVariables(): void
+    {
+        View::share('site_name', Settings::get('site_name'));
+        View::share('site_logo', Settings::get('site_logo'));
     }
 
     /**

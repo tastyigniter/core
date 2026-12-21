@@ -29,7 +29,7 @@ it('returns cached list of codes', function() {
 });
 
 it('returns id from code', function() {
-    MailLayout::$codeCache = null;
+    MailLayout::clearCodeCache();
     $layout = MailLayout::factory()->create(['code' => 'test_code']);
     $result = MailLayout::getIdFromCode('test_code');
 

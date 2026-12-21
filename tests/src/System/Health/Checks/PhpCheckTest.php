@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace Igniter\Tests\System\Health\Checks;
 
 use Facades\Igniter\System\Helpers\SystemHelper;
+use Igniter\Flame\Support\RequestCache;
 use Igniter\System\Health\Checks\PhpCheck;
 use Igniter\System\Health\Result;
 use Mockery;
-use ReflectionProperty;
 
 function setPhpCheckCliData(?array $data): void
 {
-    (new ReflectionProperty(PhpCheck::class, 'cliData'))->setValue(null, $data);
+    is_null($data)
+        ? RequestCache::instance()->forget(PhpCheck::CLI_DATA_CACHE_KEY)
+        : RequestCache::instance()->put(PhpCheck::CLI_DATA_CACHE_KEY, $data);
 }
 
 function makePhpCheck(array $ini = [], array $extensions = ['json']): PhpCheck
@@ -151,7 +153,7 @@ it('reads php cli data from the cli binary and caches it', function(): void {
 
     $check = new PhpCheck;
     $result = $check->run();
-    $cliData = (new ReflectionProperty(PhpCheck::class, 'cliData'))->getValue();
+    $cliData = RequestCache::instance()->get(PhpCheck::CLI_DATA_CACHE_KEY);
 
     expect($result)->toBeInstanceOf(Result::class)
         ->and($cliData['version'])->toBe(PHP_VERSION)

@@ -20,11 +20,18 @@ use Igniter\Flame\Pagic\PagicServiceProvider;
 use Igniter\Flame\Support\Extendable;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Classes\MainController;
+use Igniter\Main\Classes\MediaItem;
 use Igniter\Main\Template\Page;
+use Igniter\Main\Traits\UsesPage;
 use Igniter\System\Actions\ModelAction;
 use Igniter\System\Classes\ControllerAction;
 use Igniter\System\Classes\ExtensionManager;
+use Igniter\System\Health\Checks\PhpCheck;
+use Igniter\System\Helpers\ViewHelper;
 use Igniter\System\Models\Country;
+use Igniter\System\Models\MailLayout;
+use Igniter\System\Models\MailPartial;
+use Igniter\System\Models\Page as StaticPage;
 use Igniter\System\Models\RequestLog;
 use Igniter\System\Models\Settings;
 use Igniter\System\ServiceProvider as SystemServiceProvider;
@@ -32,6 +39,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\Facades\View;
 use ReflectionMethod;
 use ReflectionProperty;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -310,3 +318,80 @@ it('sets the timezone from the settings on every request', function(): void {
         date_default_timezone_set($timezone);
     }
 });
+
+it('shares the current site name and logo with views on every request', function(): void {
+    Settings::set(['site_name' => 'First Site', 'site_logo' => 'first.png']);
+    nextRequest();
+    expect(View::shared('site_name'))->toBe('First Site')
+        ->and(View::shared('site_logo'))->toBe('first.png');
+
+    changeSettingElsewhere('site_name', 'Second Site');
+    changeSettingElsewhere('site_logo', 'second.png');
+    nextRequest();
+
+    expect(View::shared('site_name'))->toBe('Second Site')
+        ->and(View::shared('site_logo'))->toBe('second.png');
+});
+
+it('reads global view variables again on the next request', function(): void {
+    View::share('lifecycle_var', 'one');
+    expect(ViewHelper::getGlobalVars()['lifecycle_var'])->toBe('one');
+
+    View::share('lifecycle_var', 'two');
+    endRequest();
+
+    expect(ViewHelper::getGlobalVars()['lifecycle_var'])->toBe('two');
+});
+
+it('finds a mail layout created after the layout codes were read', function(): void {
+    MailLayout::listCodes();
+
+    $layout = MailLayout::factory()->create(['code' => 'lifecycle_layout']);
+    expect(MailLayout::getIdFromCode('lifecycle_layout'))->toBe($layout->getKey());
+
+    // Another worker adds a layout.
+    $otherId = MailLayout::query()->insertGetId(['name' => 'Other', 'code' => 'lifecycle_other', 'status' => 1]);
+    endRequest();
+
+    expect(MailLayout::getIdFromCode('lifecycle_other'))->toBe($otherId);
+});
+
+it('reads static pages and page options again on the next request', function(): void {
+    $user = new class
+    {
+        use UsesPage;
+    };
+    $page = StaticPage::factory()->create(['permalink_slug' => 'first-slug', 'status' => 1]);
+    expect($user->getStaticPagePermalink($page->getKey()))->toBe('first-slug')
+        ->and($user::getStaticPageOptions())->toHaveKey('first-slug');
+
+    // Another worker changes the page and adds one.
+    StaticPage::query()->whereKey($page->getKey())->update(['permalink_slug' => 'second-slug']);
+    $other = StaticPage::factory()->create(['status' => 1]);
+    endRequest();
+
+    expect($user->getStaticPagePermalink($page->getKey()))->toBe('second-slug')
+        ->and($user::getStaticPageOptions())->toHaveKey($other->permalink_slug);
+});
+
+it('reads the media file types from config on every request', function(): void {
+    config(['igniter-system.assets.media.imageExtensions' => ['jpg']]);
+    expect((new MediaItem('photo.xyz', 1, null, MediaItem::TYPE_FILE, null))->fileType)
+        ->toBe(MediaItem::FILE_TYPE_DOCUMENT);
+
+    config(['igniter-system.assets.media.imageExtensions' => ['jpg', 'xyz']]);
+    endRequest();
+
+    expect((new MediaItem('photo.xyz', 1, null, MediaItem::TYPE_FILE, null))->fileType)
+        ->toBe(MediaItem::FILE_TYPE_IMAGE);
+});
+
+it('keeps no request data in static properties', function(string $class, string $property): void {
+    expect(property_exists($class, $property))->toBeFalse();
+})->with([
+    'mail layout codes' => [MailLayout::class, 'codeCache'],
+    'mail partial codes' => [MailPartial::class, 'codeCache'],
+    'global view variables' => [ViewHelper::class, 'globalVarCache'],
+    'media image extensions' => [MediaItem::class, 'imageExtensions'],
+    'php cli data' => [PhpCheck::class, 'cliData'],
+]);
