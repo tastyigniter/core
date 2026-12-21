@@ -332,6 +332,12 @@ it('sets the timezone from the settings on every request', function(): void {
         changeSettingElsewhere('timezone', 'America/New_York');
         nextRequest();
         expect(date_default_timezone_get())->toBe('America/New_York');
+
+        // An unknown stored zone falls back to the app timezone instead of failing the request.
+        config(['app.timezone' => 'Europe/Berlin']);
+        changeSettingElsewhere('timezone', 'Not/AZone');
+        nextRequest();
+        expect(date_default_timezone_get())->toBe('Europe/Berlin');
     } finally {
         date_default_timezone_set($timezone);
     }
