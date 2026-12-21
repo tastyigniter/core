@@ -27,6 +27,7 @@ use Igniter\Main\Traits\UsesPage;
 use Igniter\System\Actions\ModelAction;
 use Igniter\System\Classes\ControllerAction;
 use Igniter\System\Classes\ExtensionManager;
+use Igniter\System\Classes\HubManager;
 use Igniter\System\Health\Checks\PhpCheck;
 use Igniter\System\Helpers\ViewHelper;
 use Igniter\System\Models\Country;
@@ -38,11 +39,13 @@ use Igniter\System\Models\Settings;
 use Igniter\System\ServiceProvider as SystemServiceProvider;
 use Igniter\Tests\Flame\Database\Fixtures\TestModelForMedia;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Facade;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use ReflectionMethod;
@@ -425,4 +428,26 @@ it('saves media attached to an unsaved model without adding listeners to the mod
     }
 
     expect(count(Event::getRawListeners()[$event] ?? []))->toBe($listeners);
+});
+
+it('uses the carte key stored by another request', function(): void {
+    config(['app.url' => 'https://example.com', 'igniter-system.carteKey' => 'boot-key-123']);
+    Http::fake(['https://api.tastyigniter.com/v2/items' => Http::response(['data' => []])]);
+    $authorization = function(): array {
+        /** @var ClientRequest $request */
+        $request = Http::recorded()->last()[0];
+
+        return $request->header('Authorization');
+    };
+
+    changeSettingElsewhere('carte_key', 'stored-key-123', 'prefs');
+    endRequest();
+    resolve(HubManager::class)->listItems();
+    expect($authorization())->toBe(['Bearer stored-key-123']);
+
+    // The key is cleared in another request.
+    changeSettingElsewhere('carte_key', null, 'prefs');
+    endRequest();
+    resolve(HubManager::class)->listItems();
+    expect($authorization())->toBe([]);
 });
