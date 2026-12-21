@@ -28,6 +28,8 @@ use Igniter\System\Models\Country;
 use Igniter\System\Models\RequestLog;
 use Igniter\System\Models\Settings;
 use Igniter\System\ServiceProvider as SystemServiceProvider;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Facade;
 use ReflectionMethod;
@@ -82,6 +84,20 @@ function endRequest(): void
 {
     app()->forgetScopedInstances();
     Facade::clearResolvedInstances();
+}
+
+/**
+ * Starts the next request the way long-running workers do: scoped instances of the previous
+ * request are forgotten, the new request is bound and the router starts routing it.
+ */
+function nextRequest(string $uri = '/'): Request
+{
+    endRequest();
+
+    app()->instance('request', $request = Request::create($uri));
+    Event::dispatch(new Routing($request));
+
+    return $request;
 }
 
 /**
@@ -272,4 +288,25 @@ it('reads settings again on the next request', function(): void {
     endRequest();
 
     expect(Settings::get('site_name'))->toBe('Second Site');
+});
+
+it('sets the timezone from the settings on every request', function(): void {
+    $timezone = date_default_timezone_get();
+
+    try {
+        Settings::set('timezone', 'Europe/Paris');
+        nextRequest();
+        expect(date_default_timezone_get())->toBe('Europe/Paris');
+
+        // A change made during one request does not carry into the next.
+        date_default_timezone_set('Asia/Tokyo');
+        nextRequest();
+        expect(date_default_timezone_get())->toBe('Europe/Paris');
+
+        changeSettingElsewhere('timezone', 'America/New_York');
+        nextRequest();
+        expect(date_default_timezone_get())->toBe('America/New_York');
+    } finally {
+        date_default_timezone_set($timezone);
+    }
 });
