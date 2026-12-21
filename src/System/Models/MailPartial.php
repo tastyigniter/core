@@ -45,8 +45,6 @@ use Override;
 #[Table(name: 'mail_partials', key: 'partial_id')]
 class MailPartial extends Model
 {
-    protected static $codeCache;
-
     public $timestamps = true;
 
     //

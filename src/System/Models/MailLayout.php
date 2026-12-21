@@ -10,6 +10,7 @@ use Igniter\Flame\Database\Model;
 use Igniter\Flame\Exception\SystemException;
 use Igniter\Flame\Mail\MailParser;
 use Igniter\Flame\Support\Facades\File;
+use Igniter\Flame\Support\RequestCache;
 use Igniter\System\Classes\MailBuilder\CompileContext;
 use Igniter\System\Classes\MailBuilder\MailBuilder;
 use Igniter\System\Classes\MailManager;
@@ -52,8 +53,6 @@ class MailLayout extends Model
 {
     use HasFactory;
     use Switchable;
-
-    public static $codeCache;
 
     public $timestamps = true;
 
@@ -113,6 +112,18 @@ class MailLayout extends Model
     }
 
     #[Override]
+    protected function afterSave()
+    {
+        static::clearCodeCache();
+    }
+
+    #[Override]
+    protected function afterDelete()
+    {
+        static::clearCodeCache();
+    }
+
+    #[Override]
     protected function afterFetch()
     {
         if (!$this->is_locked) {
@@ -124,13 +135,17 @@ class MailLayout extends Model
     // Helpers
     //
 
-    public static function listCodes()
+    /**
+     * Layout codes by id, read once per request (see RequestCache).
+     */
+    public static function listCodes(): mixed
     {
-        if (self::$codeCache !== null) {
-            return self::$codeCache;
-        }
+        return RequestCache::instance()->remember('mailLayout.codes', fn() => self::lists('code', 'layout_id'));
+    }
 
-        return self::$codeCache = self::lists('code', 'layout_id');
+    public static function clearCodeCache(): void
+    {
+        RequestCache::instance()->forget('mailLayout.codes');
     }
 
     public static function getIdFromCode($code)
