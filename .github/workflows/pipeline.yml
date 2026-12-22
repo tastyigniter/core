@@ -4,10 +4,16 @@ on:
   push:
     branches:
       - 4.x
+      - 5.x
+  pull_request:
+    branches:
+      - 5.x
   workflow_dispatch:
 
 jobs:
   build-assets:
+    # Commits the compiled files, so it needs a branch to push to
+    if: ${{ github.event_name != 'pull_request' }}
     permissions:
       contents: write
     uses: tastyigniter/workflows/.github/workflows/build-assets.yml@main
@@ -16,7 +22,7 @@ jobs:
   php-code-check:
     name: 'PHP Code Check ${{ matrix.php }}'
     needs: build-assets
-    if: ${{ always() && needs.build-assets.result == 'success' }}
+    if: ${{ always() && (needs.build-assets.result == 'success' || needs.build-assets.result == 'skipped') }}
     uses: tastyigniter/workflows/.github/workflows/php-code-check.yml@main
     strategy:
       matrix:
