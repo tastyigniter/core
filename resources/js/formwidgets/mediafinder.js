@@ -1,207 +1,225 @@
-+function ($) {
+/*
+ * Media finder form widget
+ *
+ * Data attributes:
+ * - data-control="mediafinder" - enables the plugin on an element
+ */
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
     "use strict";
 
-    var MediaFinder = function (element, options) {
-        this.$el = $(element)
-        this.options = options || {}
-        this.init()
-    }
+    const {data: getData, parseHTML} = ti.utils
 
-    MediaFinder.prototype.init = function () {
-        this.$container = $('.media-image', this.$el)
-        this.$template = this.$el.get(0).querySelector('[data-image-template]')
-        this.$blankTemplate = this.$el.get(0).querySelector('[data-blank-template]')
-        this.$configTemplate = this.$el.get(0).querySelector('[data-config-modal-template]')
-
-        if (this.options.isMulti === null) {
-            this.options.isMulti = this.$el.hasClass('is-multi')
+    class MediaFinder {
+        constructor(element, options) {
+            this.el = element
+            this.options = options || {}
+            this.init()
         }
 
-        this.$el.on('click', '.find-button', $.proxy(this.onClickFindButton, this))
-        this.$el.on('click', '.find-config-button', $.proxy(this.onClickConfigButton, this))
-        this.$el.on('click', '.find-remove-button', $.proxy(this.onClickRemoveButton, this))
-    }
+        init() {
+            this.containers = Array.from(this.el.querySelectorAll('.media-image'))
+            this.template = this.el.querySelector('[data-image-template]')
+            this.blankTemplate = this.el.querySelector('[data-blank-template]')
+            this.configTemplate = this.el.querySelector('[data-config-modal-template]')
 
-    MediaFinder.prototype.dispose = function () {
-        this.$el.off('click', '.find-button', $.proxy(this.onClickFindButton))
-        this.$el.off('click', '.find-remove-button', $.proxy(this.onClickRemoveButton))
-        this.$el.off('dispose-control', $.proxy(this.dispose))
-        this.$el.removeData('ti.mediaFinder')
+            if (this.options.isMulti === null) {
+                this.options.isMulti = this.el.classList.contains('is-multi')
+            }
 
-        this.$findValue = null
-        this.$el = null
-        this.options = null
-    }
+            this.onFind = (event, el) => this.onClickFindButton(event, el)
+            this.onConfig = (event, el) => this.onClickConfigButton(event, el)
+            this.onRemove = (event, el) => this.onClickRemoveButton(event, el)
 
-    MediaFinder.prototype.onClickRemoveButton = function (event) {
-        var self = this,
-            $button = $(event.target),
-            $findId = $('[data-find-identifier]', $button.closest('.media-finder'))
-
-        if (this.options.useAttachment) {
-            $.ti.loadingIndicator.show()
-            $.request(this.options.alias+'::onRemoveAttachment', {
-                data: {media_id: $findId.val()}
-            }).done(function () {
-                self.removeMediaItem($button)
-            }).always(function () {
-                $.ti.loadingIndicator.hide()
-            })
-        } else {
-            self.removeMediaItem($button)
+            ti.on(this.el, 'click', '.find-button', this.onFind)
+            ti.on(this.el, 'click', '.find-config-button', this.onConfig)
+            ti.on(this.el, 'click', '.find-remove-button', this.onRemove)
         }
-    }
 
-    MediaFinder.prototype.onClickConfigButton = function (event) {
-        var self = this, modal,
-            $container = $(event.target).closest('.media-finder'),
-            $mediaIdentifier = $('[data-find-identifier]', $container).val(),
-            $modalElement = $('<div/>', {
-                id: this.options.alias+'attachment-config-modal',
-                class: 'modal fade slideInDown',
-                role: 'dialog',
-                tabindex: -1,
-                ariaLabelled: '#attachment-config-modal',
-                ariaHidden: true,
+        dispose() {
+            ti.off(this.el, 'click', '.find-button', this.onFind)
+            ti.off(this.el, 'click', '.find-config-button', this.onConfig)
+            ti.off(this.el, 'click', '.find-remove-button', this.onRemove)
+            ti.widget.forget(this.el, 'mediaFinder')
+
+            this.findValue = null
+            this.el = null
+            this.options = null
+        }
+
+        onClickRemoveButton(event) {
+            const button = event.target,
+                finder = button.closest('.media-finder'),
+                findId = finder ? finder.querySelector('[data-find-identifier]') : null
+
+            if (this.options.useAttachment) {
+                ti.loadingIndicator.show()
+                ti.request(this.options.alias+'::onRemoveAttachment', {
+                    data: {media_id: findId ? findId.value : undefined},
+                }).then(() => {
+                    this.removeMediaItem(button)
+                }).catch(() => {}).finally(() => {
+                    ti.loadingIndicator.hide()
+                })
+            } else {
+                this.removeMediaItem(button)
+            }
+        }
+
+        onClickConfigButton(event) {
+            const container = event.target.closest('.media-finder'),
+                identifierInput = container ? container.querySelector('[data-find-identifier]') : null,
+                mediaIdentifier = identifierInput ? identifierInput.value : undefined,
+                modalElement = document.createElement('div')
+
+            modalElement.id = this.options.alias+'attachment-config-modal'
+            modalElement.className = 'modal fade slideInDown'
+            modalElement.setAttribute('role', 'dialog')
+            modalElement.setAttribute('tabindex', '-1')
+            modalElement.setAttribute('aria-labelledby', '#attachment-config-modal')
+            modalElement.setAttribute('aria-hidden', 'true')
+
+            ti.utils.insertHTML(modalElement, this.configTemplate ? this.configTemplate.innerHTML : '')
+
+            modalElement.addEventListener('shown.bs.modal', () => {
+                ti.request(this.options.alias+'::onLoadAttachmentConfig', {
+                    data: {media_id: mediaIdentifier},
+                }).then(() => {
+                    const form = modalElement.querySelector('form')
+                    if (form) {
+                        form.addEventListener('ti:ajaxDone', () => {
+                            bootstrap.Modal.getOrCreateInstance(modalElement).hide()
+                        })
+                    }
+                }).catch(() => {})
+            }, {once: true})
+
+            modalElement.addEventListener('hide.bs.modal', (event) => {
+                event.target.remove()
+            }, {once: true})
+
+            const modal = new bootstrap.Modal(modalElement, {backdrop: 'static', keyboard: false})
+            modal.show()
+        }
+
+        onClickFindButton(event) {
+            const self = this,
+                button = event.target,
+                finder = button.closest('.media-finder'),
+                findValue = finder ? finder.querySelector('[data-find-value]') : null
+
+            if (ti.mediaManager === undefined || ti.mediaManager.modal === undefined) {
+                ti.flashMessage({text: 'Media manager widget is not loaded, ensure you have the right access', class: 'danger'})
+                return
+            }
+
+            new ti.mediaManager.modal({
+                alias: 'mediamanager',
+                selectMode: this.options.isMulti ? 'multi' : 'single',
+                chooseButton: true,
+                chooseButtonText: this.options.chooseButtonText,
+                goToItem: !this.options.useAttachment && findValue ? findValue.value : null,
+                onInsert: function (items) {
+                    if (!items.length) {
+                        alert('Please select image(s) to insert.')
+                        return
+                    }
+
+                    if (!self.options.isMulti && items.length > 1) {
+                        alert('Please select a single item.')
+                        return
+                    }
+
+                    items = self.extractItemData(items)
+
+                    if (self.options.useAttachment) {
+                        ti.loadingIndicator.show()
+                        ti.request(self.options.alias+'::onAddAttachment', {
+                            data: {items: items},
+                        }).then((response) => {
+                            self.updateFinder(button, response.result)
+                        }).catch(() => {}).finally(() => {
+                            ti.loadingIndicator.hide()
+                        })
+                    } else {
+                        self.updateFinder(button, items)
+                    }
+
+                    this.hide()
+                },
             })
+        }
 
-        $modalElement.html(this.$configTemplate.innerHTML)
-        modal = new bootstrap.Modal($modalElement, {backdrop: 'static', keyboard: false})
-        modal.show()
+        onModalShown(event) {
+            ti.request(this.options.alias+'::onLoadAttachmentConfig', {
+                data: {media_id: getData(event.target, 'find-identifier')},
+            }).catch(() => {})
+        }
 
-        $modalElement.one('shown.bs.modal', function (event) {
-            $.request(self.options.alias+'::onLoadAttachmentConfig', {
-                data: {media_id: $mediaIdentifier}
-            }).done(function () {
-                $modalElement.find('form').on('ajaxDone', function () {
-                    $modalElement.modal('hide')
+        extractItemData(items) {
+            const itemsToAttach = []
+
+            Array.from(items).forEach((item) => {
+                item.querySelectorAll('[data-media-item-path]').forEach((el) => {
+                    itemsToAttach.push(getData(el, 'media-item-data'))
                 })
             })
-        })
 
-        $modalElement.one('hide.bs.modal', function (event) {
-            var $modalElement = $(event.target)
-
-            $modalElement.remove()
-        })
-    }
-
-    MediaFinder.prototype.onClickFindButton = function (event) {
-        var self = this,
-            $button = $(event.target),
-            $findValue = $('[data-find-value]', $button.closest('.media-finder'))
-
-        if ($.ti.mediaManager === undefined) {
-            $.ti.flashMessage({text: 'Media manager widget is not loaded, ensure you have the right access', class: 'danger'})
-            return
+            return itemsToAttach
         }
 
-        new $.ti.mediaManager.modal({
-            alias: 'mediamanager',
-            selectMode: this.options.isMulti ? 'multi' : 'single',
-            chooseButton: true,
-            chooseButtonText: this.options.chooseButtonText,
-            goToItem: !this.options.useAttachment ? $findValue.val() : null,
-            onInsert: function (items) {
-                if (!items.length) {
-                    alert('Please select image(s) to insert.')
-                    return
-                }
-
-                if (!self.options.isMulti && items.length > 1) {
-                    alert('Please select a single item.')
-                    return
-                }
-
-                items = self.extractItemData(items)
-
-                if (self.options.useAttachment) {
-                    $.ti.loadingIndicator.show()
-                    $.request(self.options.alias+'::onAddAttachment', {
-                        data: {items: items}
-                    }).done(function (response) {
-                        self.updateFinder($button, response.result)
-                    }).always(function () {
-                        $.ti.loadingIndicator.hide()
-                    })
-                } else {
-                    self.updateFinder($button, items)
-                }
-
-                this.hide()
+        removeMediaItem(element) {
+            const finder = element.closest('.media-finder')
+            if (finder) finder.remove()
+            if (!this.options.isMulti && this.blankTemplate) {
+                this.containers.forEach((container) => container.insertAdjacentHTML('beforeend', this.blankTemplate.innerHTML))
             }
-        })
-    }
-
-    MediaFinder.prototype.onModalShown = function (event) {
-        var $modalElement = $(event.target)
-
-        $.request(this.options.alias+'::onLoadAttachmentConfig', {
-            data: {media_id: $modalElement.data('findIdentifier')}
-        })
-    }
-
-    MediaFinder.prototype.extractItemData = function (items) {
-        var itemsToAttach = []
-
-        $(items).find('[data-media-item-path]').each(function () {
-            itemsToAttach.push($(this).data('mediaItemData'))
-        })
-
-        return itemsToAttach;
-    }
-
-    MediaFinder.prototype.removeMediaItem = function ($element) {
-        $element.closest('.media-finder').remove()
-        if (!this.options.isMulti)
-            this.$container.append(this.$blankTemplate.innerHTML)
-    }
-
-    MediaFinder.prototype.updateFinder = function ($element, items) {
-        var item,
-            $listElement = this.$container.closest('.image-list'),
-            $finderElement = $element.closest('.media-finder'),
-            isPopulated = $('[data-find-value]', $finderElement).val(),
-            $template
-
-        if (isPopulated || !this.options.isMulti) {
-            item = items[0];
-            $template = $(this.$template.innerHTML)
-            this.populateValue(item, $template)
-            $finderElement.html($template)
         }
 
-        if (!$listElement)
-            return;
+        updateFinder(element, items) {
+            const listElement = this.containers.length ? this.containers[0].closest('.image-list') : null,
+                finderElement = element.closest('.media-finder'),
+                valueInput = finderElement ? finderElement.querySelector('[data-find-value]') : null,
+                isPopulated = valueInput ? valueInput.value : ''
 
-        var start = isPopulated ? 1 : 0
-        for (var i = start, len = items.length; i < len; i++) {
-            item = items[i]
-            $template = $(this.$template.innerHTML).clone()
-            this.populateValue(item, $template)
-            $listElement.find('> .media-finder:last-child').before($template)
-        }
-    }
+            if ((isPopulated || !this.options.isMulti) && finderElement) {
+                const template = parseHTML(this.template.innerHTML)
+                this.populateValue(items[0], template)
+                finderElement.replaceChildren(template)
+            }
 
-    MediaFinder.prototype.populateValue = function (item, $template) {
-        var $findIdentifier = $template.find('[data-find-identifier]'),
-            $findName = $template.find('[data-find-name]'),
-            $findImage = $template.find('[data-find-image]'),
-            $findFile = $template.find('[data-find-file]'),
-            $findValue = $template.find('[data-find-value]'),
-            $mediaIcon = $template.find('.media-icon')
+            if (!listElement)
+                return
 
-        if ($findIdentifier.length) $findIdentifier.val(item.identifier)
-        if ($findName.length) $findName.text(item.path)
-        if ($findImage.length) $findImage.attr('src', item.publicUrl)
-        if ($findFile.length) $findFile.removeClass('fa-file').addClass('fa-'+item.fileType)
-        if ($findValue.length) $findValue.val(item.path)
-        if ($mediaIcon.length) {
-            $mediaIcon.before(`<img class="img-responsive" src="${item.publicUrl}" alt="${item.path}" />`)
-            $mediaIcon.remove()
+            const start = isPopulated ? 1 : 0
+            for (let i = start, len = items.length; i < len; i++) {
+                const template = parseHTML(this.template.innerHTML)
+                this.populateValue(items[i], template)
+                const last = listElement.querySelector(':scope > .media-finder:last-child')
+                if (last) last.before(template)
+            }
         }
 
-        return $template
+        populateValue(item, template) {
+            template.querySelectorAll('[data-find-identifier]').forEach((el) => el.value = item.identifier)
+            template.querySelectorAll('[data-find-name]').forEach((el) => el.textContent = item.path)
+            template.querySelectorAll('[data-find-image]').forEach((el) => el.setAttribute('src', item.publicUrl))
+            template.querySelectorAll('[data-find-file]').forEach((el) => {
+                el.classList.remove('fa-file')
+                el.classList.add('fa-'+item.fileType)
+            })
+            template.querySelectorAll('[data-find-value]').forEach((el) => el.value = item.path)
+            template.querySelectorAll('.media-icon').forEach((icon) => {
+                const img = document.createElement('img')
+                img.className = 'img-responsive'
+                img.src = item.publicUrl
+                img.alt = item.path
+                icon.before(img)
+                icon.remove()
+            })
+
+            return template
+        }
     }
 
     MediaFinder.DEFAULTS = {
@@ -212,32 +230,5 @@
         useAttachment: false,
     }
 
-    // PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.mediaFinder
-
-    $.fn.mediaFinder = function (option) {
-        var args = arguments;
-
-        return this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.mediaFinder')
-            var options = $.extend({}, MediaFinder.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.mediaFinder', (data = new MediaFinder(this, options)))
-            if (typeof option == 'string') data[option].apply(data, args)
-        })
-    }
-
-    $.fn.mediaFinder.Constructor = MediaFinder
-
-    $.fn.mediaFinder.noConflict = function () {
-        $.fn.mediaFinder = old
-        return this
-    }
-
-    $(document).render(function () {
-        $('[data-control="mediafinder"]').mediaFinder();
-    })
-
-}(window.jQuery);
+    ti.widget('mediaFinder', MediaFinder, {selector: '[data-control="mediafinder"]'})
+})();

@@ -104,6 +104,10 @@ class ServiceProvider extends AppServiceProvider
             $manager->registerSourcePath(File::symbolizePath('igniter::/'));
 
             $manager->addFromManifest($this->root.'/resources/views/admin/_meta/assets.json');
+
+            if (config('igniter-system.loadJqueryCompat', true)) {
+                $manager->addJs('js/jquery-compat.js', 'jquery-compat-js');
+            }
         });
     }
 

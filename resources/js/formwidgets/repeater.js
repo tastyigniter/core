@@ -3,23 +3,96 @@
  *
  * Data attributes:
  * - data-control="repeater" - enables the plugin on an element
+ *
+ * Events (window):
+ * - ti:repeater.itemAdded
+ * - ti:repeater.itemRemoved
  */
-
-+function ($) {
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
     "use strict";
 
-    // FIELD REPEATER CLASS DEFINITION
-    // ============================
+    const {data: getData} = ti.utils
 
-    var Repeater = function (element, options) {
-        this.options = options
-        this.$el = $(element)
-        this.$appendTo = $(this.options.appendTo, this.$el)
-        this.$sortable = null
-        this.$sortableContainer = $(this.options.sortableContainer, this.$el)
+    class Repeater {
+        constructor(element, options) {
+            this.options = options
+            this.el = element
+            this.appendTo = this.el.querySelector(this.options.appendTo)
+            this.sortable = null
+            this.sortableContainer = this.el.querySelector(this.options.sortableContainer)
 
-        // Init
-        this.init()
+            this.init()
+        }
+
+        init() {
+            ti.on(this.el, 'click', '[data-control="add-item"]', (event, target) => this.addItem(event, target))
+            ti.on(this.el, 'click', '[data-control="remove-item"]', (event, target) => this.removeItem(event, target))
+
+            this.bindSorting()
+        }
+
+        bindSorting() {
+            const sortableOptions = {
+                handle: this.options.sortableHandle,
+
+                ghostClass: "sortable-ghost",  // Class name for the drop placeholder
+                chosenClass: "sortable-chosen",  // Class name for the chosen item
+                dragClass: "sortable-drag",  // Class name for the dragging item
+                fallbackClass: "sortable-fallback",  // Class name for the cloned DOM Element when using forceFallback
+            }
+
+            if (this.sortableContainer)
+                this.sortable = Sortable.create(this.sortableContainer, sortableOptions)
+        }
+
+        unbind() {
+            if (this.sortable) this.sortable.destroy()
+            ti.widget.forget(this.el, 'repeater')
+        }
+
+        removeItem(event, element) {
+            const target = getData(element, 'target'),
+                prompt = getData(element, 'prompt')
+
+            const remove = () => {
+                if (target) document.querySelectorAll(target).forEach((el) => el.remove())
+
+                ti.trigger(window, 'ti:repeater.itemRemoved', {}, {bubbles: false})
+            }
+
+            if (prompt && String(prompt).length) {
+                ti.flashMessage.confirm(prompt, remove)
+
+                return false
+            }
+
+            remove()
+        }
+
+        addItem(event) {
+            const template = this.el.querySelector('[data-repeater-template]')
+
+            if (!template) {
+                throw new Error("No template element found with attribute [data-repeater-template]")
+            }
+
+            const findString = String(getData(template, 'find')),
+                find = new RegExp(findString, "g"),
+                secFind = new RegExp(findString.replace(/_/g, '-'), "g"),
+                replace = getData(template, 'replace')
+
+            if (this.appendTo) {
+                this.appendTo.querySelectorAll('.repeater-item-placeholder').forEach((el) => el.remove())
+                ti.utils.insertHTML(this.appendTo, template.innerHTML.replace(find, replace).replace(secFind, replace), 'append')
+            }
+
+            template.dataset.replace = parseInt(replace)+1
+
+            ti.render.trigger()
+
+            ti.trigger(window, 'ti:repeater.itemAdded', {}, {bubbles: false})
+        }
     }
 
     Repeater.DEFAULTS = {
@@ -28,109 +101,5 @@
         sortableHandle: '.repeater-item-handle',
     }
 
-    Repeater.prototype.init = function () {
-        this.$el.on('click', '[data-control="add-item"]', $.proxy(this.addItem, this))
-        this.$el.on('click', '[data-control="remove-item"]', $.proxy(this.removeItem, this))
-
-        this.bindSorting()
-    }
-
-    Repeater.prototype.bindSorting = function () {
-        var sortableOptions = {
-            handle: this.options.sortableHandle,
-
-            ghostClass: "sortable-ghost",  // Class name for the drop placeholder
-            chosenClass: "sortable-chosen",  // Class name for the chosen item
-            dragClass: "sortable-drag",  // Class name for the dragging item
-            fallbackClass: "sortable-fallback",  // Class name for the cloned DOM Element when using forceFallback
-        }
-
-        if (this.$sortableContainer.get(0))
-            this.$sortable = Sortable.create(this.$sortableContainer.get(0), sortableOptions)
-    }
-
-    Repeater.prototype.unbind = function () {
-        this.$sortable.destroy()
-        this.$el.removeData('ti.repeater')
-    }
-
-    Repeater.prototype.removeItem = function (event) {
-        var $element = $(event.currentTarget),
-            $parent = $($element.data('target')),
-            prompt = $element.data('prompt'),
-            remove = function () {
-                $parent.remove()
-
-                $(window).trigger(jQuery.Event('repeaterItemRemoved'))
-            }
-
-        if (prompt && prompt.length) {
-            $.ti.flashMessage.confirm(prompt, remove)
-
-            return false
-        }
-
-        remove()
-    }
-
-    Repeater.prototype.addItem = function (event) {
-        var self = this,
-            $element = $(event.target),
-            $template = self.$el.find('[data-repeater-template]'),
-            $newTemplate = $template.clone(),
-            findString = $template.data('find'),
-            find = new RegExp(findString, "g"),
-            secFind = new RegExp(findString.replace(/_/g, '-'), "g"),
-            replace = $template.data('replace')
-
-        if (!$newTemplate.length) {
-            throw new Error("No template element found with attribute [data-repeater-template]")
-        }
-
-        this.$appendTo.find('.repeater-item-placeholder').remove()
-
-        this.$appendTo.append($newTemplate[0].innerHTML.replace(find, replace).replace(secFind, replace))
-        $template.data('replace', parseInt(replace)+1)
-
-        $(document).trigger('render')
-
-        $(window).trigger(jQuery.Event('repeaterItemAdded'))
-    }
-
-    // FIELD REPEATER PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.repeater
-
-    $.fn.repeater = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.repeater')
-            var options = $.extend({}, Repeater.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.repeater', (data = new Repeater(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.repeater.Constructor = Repeater
-
-    // FIELD REPEATER NO CONFLICT
-    // =================
-
-    $.fn.repeater.noConflict = function () {
-        $.fn.repeater = old
-        return this
-    }
-
-    // FIELD REPEATER DATA-API
-    // ===============
-
-    $(document).render(function () {
-        $('[data-control="repeater"]', document).repeater()
-    });
-
-}(window.jQuery);
+    ti.widget('repeater', Repeater)
+})();

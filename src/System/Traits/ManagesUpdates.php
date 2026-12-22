@@ -174,7 +174,6 @@ trait ManagesUpdates
 
     protected function prepareAssets()
     {
-        $this->addJs('vendor/typeahead.js', 'typeahead-js');
         $this->addJs('updates.js', 'updates-js');
         $this->addJs('formwidgets/recordeditor.modal.js', 'recordeditor-modal-js');
     }

@@ -140,6 +140,14 @@ it('sets search term correctly', function() {
         ->and($this->mediaManagerWidget->getSession('media_search'))->toBe('');
 });
 
+it('clears search term when search is empty', function() {
+    $this->mediaManagerWidget->putSession('media_search', 'filename');
+
+    request()->request->add(['search' => null]);
+    expect($this->mediaManagerWidget->onSearch())->toBeArray()
+        ->and($this->mediaManagerWidget->getSession('media_search'))->toBe('');
+});
+
 it('throws exception when validation fails in onGoToFolder', function() {
     expect(fn() => $this->mediaManagerWidget->onGoToFolder())->toThrow(ValidationException::class);
 });

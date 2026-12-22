@@ -4,194 +4,184 @@
  * Displays the animated loading indicator at the top of the page.
  *
  * JavaScript API:
- * $.ti.loadingIndicator.show()
- * $.ti.loadingIndicator.hide()
+ * ti.loadingIndicator.show()
+ * ti.loadingIndicator.hide()
  *
  * By default if the show() method has been called several times, the hide() method should be
  * called the same number of times in order to hide the card. Use hide(true) to hide the
  * indicator forcibly.
  */
-+function ($) {
-    "use strict"
+import ti from '../core'
+import {on, one} from '../core/events'
+import {data as getData, ready} from '../core/utils'
 
-    if ($.ti === undefined)
-        $.ti = {}
+const LOADER_CLASS = 'ti-loading',
+    LOADER_MARGIN = 12.5,
+    LOADER_LEFT_MARGIN = LOADER_MARGIN / 100,
+    LOADER_RIGHT_MARGIN = 1-LOADER_LEFT_MARGIN
 
-    const LOADER_CLASS = 'ti-loading',
-        LOADER_MARGIN = 12.5,
-        LOADER_LEFT_MARGIN = LOADER_MARGIN / 100,
-        LOADER_RIGHT_MARGIN = 1-LOADER_LEFT_MARGIN;
-
-
-    var LoadingIndicator = function () {
-        var self = this
+class LoadingIndicator {
+    constructor() {
         this.timeout = undefined
         this.counter = 0
         this.progress = 0
-        this.indicator = $('<div/>').addClass('bar-loading-indicator loaded')
-            .append($('<div />').addClass('bar'))
-            .append($('<div />').addClass('bar-loaded'))
-        this.bar = this.indicator.find('.bar')
-        this.bar.html('<div class="peg"></div>')
 
-        $(document).ready(function () {
-            $(document.body).append(self.indicator)
-        })
+        this.indicator = document.createElement('div')
+        this.indicator.className = 'bar-loading-indicator loaded'
+        this.bar = document.createElement('div')
+        this.bar.className = 'bar'
+        this.bar.innerHTML = '<div class="peg"></div>'
+        const loaded = document.createElement('div')
+        loaded.className = 'bar-loaded'
+        this.indicator.append(this.bar, loaded)
+
+        ready(() => document.body.append(this.indicator))
     }
 
-    LoadingIndicator.barTemplate = [
-        '<div class="bar" role="bar">',
-        '<div class="peg"></div>',
-        '</div>',
-    ].join('\n')
-
-    LoadingIndicator.prototype.show = function () {
+    show() {
         this.counter++
 
         // Restart the animation
-        this.bar.after(this.bar = this.bar.clone()).remove()
+        const clone = this.bar.cloneNode(true)
+        this.bar.replaceWith(clone)
+        this.bar = clone
 
         if (this.counter > 1)
             return
 
         this.progress = LOADER_LEFT_MARGIN
-        this.indicator.removeClass('loaded')
-        $(document.body).addClass('ti-loading')
+        this.indicator.classList.remove('loaded')
+        document.body.classList.add('ti-loading')
 
-        this.bar.animate({translateX: '0%'}, 0)
-
-        var self = this
-        setTimeout(function () {
-            self.animate()
-            self.trickle()
+        setTimeout(() => {
+            this.animate()
+            this.trickle()
         }, 0)
     }
 
-    LoadingIndicator.prototype.hide = function (force) {
+    hide(force) {
         this.counter--
         if (force !== undefined && force)
             this.counter = 0
 
         if (this.counter <= 0) {
-            this.indicator.addClass('loaded')
-            $(document.body).removeClass('ti-loading')
+            this.indicator.classList.add('loaded')
+            document.body.classList.remove('ti-loading')
         }
     }
 
-    LoadingIndicator.prototype.animate = function () {
-        this.indicator.animate({translateX: this.progress * 100+'%'}, 200)
+    animate() {
+        // Progress is tracked for API compatibility; the bar itself is animated with CSS.
     }
 
-    LoadingIndicator.prototype.clear = function () {
+    clear() {
         if (this.timeout) clearTimeout(this.timeout)
         this.timeout = undefined
     }
 
-    LoadingIndicator.prototype.trickle = function () {
-        var self = this
-        this.timeout = setTimeout(function () {
-            self.increment((LOADER_RIGHT_MARGIN-self.progress) * .035 * Math.random())
-            self.trickle()
+    trickle() {
+        this.timeout = setTimeout(() => {
+            this.increment((LOADER_RIGHT_MARGIN-this.progress) * .035 * Math.random())
+            this.trickle()
         }, 350+(400 * Math.random()))
     }
 
-    LoadingIndicator.prototype.increment = function (amount) {
+    increment(amount) {
         if (this.progress < LOADER_RIGHT_MARGIN) this.progress += amount || .05
         this.animate()
     }
+}
 
-    $.ti.loadingIndicator = new LoadingIndicator()
+LoadingIndicator.barTemplate = [
+    '<div class="bar" role="bar">',
+    '<div class="peg"></div>',
+    '</div>',
+].join('\n')
 
-    // BAR LOAD INDICATOR DATA-API
-    // ==============
+ti.loadingIndicator = new LoadingIndicator()
+ti.loadingIndicator.Constructor = LoadingIndicator
 
-    $(document)
-        .on('ajaxPromise', '[data-request]', function (event) {
-            // Prevent this event from bubbling up to a non-related data-request
-            // element, for example a <form> tag wrapping a <button> tag
-            event.stopPropagation()
+// BAR LOAD INDICATOR DATA-API
+// ==============
 
-            $.ti.loadingIndicator.show()
+on(document, 'ti:ajaxPromise', '[data-request]', function (event, el) {
+    // Prevent this event from bubbling up to a non-related data-request
+    // element, for example a <form> tag wrapping a <button> tag
+    event.stopPropagation()
 
-            // This code will cover instances where the element has been removed
-            // from the DOM, making the resolution event below an orphan.
-            var $el = $(this)
-            $(window).one('ajaxUpdateComplete', function () {
-                if ($el.closest('html').length === 0)
-                    $.ti.loadingIndicator.hide()
-            })
-        })
-        .on('ajaxFail ajaxDone', '[data-request]', function (event) {
-            event.stopPropagation()
-            $.ti.loadingIndicator.hide()
-        })
+    ti.loadingIndicator.show()
 
-    // BUTTON LOAD INDICATOR DATA-API
-    // ==============
+    // This code will cover instances where the element has been removed
+    // from the DOM, making the resolution event below an orphan.
+    one(window, 'ti:ajaxUpdateComplete', function () {
+        if (!el.isConnected)
+            ti.loadingIndicator.hide()
+    })
+})
 
-    $(document)
-        .on('ajaxPromise', '[data-request]', function () {
-            var $target = $(this)
+on(document, 'ti:ajaxFail ti:ajaxDone', '[data-request]', function (event) {
+    event.stopPropagation()
+    ti.loadingIndicator.hide()
+})
 
-            if ($target.data('attach-loading') !== undefined) {
-                attachLoadingToggleClass($target, true)
-            }
+// BUTTON LOAD INDICATOR DATA-API
+// ==============
 
-            if ($target.is('form')) {
-                attachLoadingToggleClass($('[data-attach-loading]', $target), true)
-                replaceLoadingToggleClass($('[data-replace-loading]', $target), true)
-            }
-
-            if ($target.data('replace-loading') !== undefined) {
-                replaceLoadingToggleClass($target, true)
-            }
-        })
-        .on('ajaxFail ajaxDone', '[data-request]', function () {
-            var $target = $(this)
-
-            if ($target.data('attach-loading') !== undefined) {
-                attachLoadingToggleClass($target, false)
-            }
-
-            if ($target.is('form')) {
-                attachLoadingToggleClass($('[data-attach-loading]', $target), false)
-                replaceLoadingToggleClass($('[data-replace-loading]', $target), false)
-            }
-
-            if ($target.data('replace-loading') !== undefined) {
-                replaceLoadingToggleClass($target, false)
-            }
-        })
-
-    function attachLoadingToggleClass($el, show) {
-        if (!$el || !$el.length)
-            return;
-
-        var loaderClass = $el.data('attach-loading').length ? $el.data('attach-loading') : LOADER_CLASS
-
-        if (show === true) {
-            $el.addClass(loaderClass)
-                .prop('disabled', true)
-        } else {
-            $el.removeClass(loaderClass)
-                .prop('disabled', false)
-        }
+function toggleTargetLoading(target, show) {
+    if (getData(target, 'attach-loading') !== undefined) {
+        attachLoadingToggleClass(target, show)
     }
 
-    function replaceLoadingToggleClass($el, show) {
-        if (!$el || !$el.length)
-            return;
-
-        var loaderClass = $el.data('replace-loading').length ? $el.data('replace-loading') : LOADER_CLASS
-
-        if (show === true) {
-            $el.children().wrapAll('<div class="replace-loading-bk d-none"></div>')
-            $el.find('.replace-loading-bk').before('<i class="replace-loading '+loaderClass+'"></i>')
-            $el.prop('disabled', true)
-        } else {
-            $el.find('.replace-loading').remove()
-            $el.find('.replace-loading-bk').children().unwrap()
-            $el.prop('disabled', false)
-        }
+    if (target.tagName === 'FORM') {
+        target.querySelectorAll('[data-attach-loading]').forEach((el) => attachLoadingToggleClass(el, show))
+        target.querySelectorAll('[data-replace-loading]').forEach((el) => replaceLoadingToggleClass(el, show))
     }
-}(window.jQuery);
+
+    if (getData(target, 'replace-loading') !== undefined) {
+        replaceLoadingToggleClass(target, show)
+    }
+}
+
+on(document, 'ti:ajaxPromise', '[data-request]', function (event, el) {
+    toggleTargetLoading(el, true)
+})
+
+on(document, 'ti:ajaxFail ti:ajaxDone', '[data-request]', function (event, el) {
+    toggleTargetLoading(el, false)
+})
+
+function attachLoadingToggleClass(el, show) {
+    if (!el) return
+
+    const loaderClass = el.getAttribute('data-attach-loading') || LOADER_CLASS
+
+    el.classList.toggle(loaderClass, show === true)
+    el.disabled = show === true
+}
+
+function replaceLoadingToggleClass(el, show) {
+    if (!el) return
+
+    const loaderClass = el.getAttribute('data-replace-loading') || LOADER_CLASS
+
+    if (show === true) {
+        // Same as jQuery's children().wrapAll(): only element children are wrapped
+        const children = Array.from(el.children)
+        if (children.length) {
+            const backup = document.createElement('div')
+            backup.className = 'replace-loading-bk d-none'
+            children[0].before(backup)
+            backup.append(...children)
+            const icon = document.createElement('i')
+            icon.className = 'replace-loading '+loaderClass
+            backup.before(icon)
+        }
+        el.disabled = true
+    } else {
+        el.querySelectorAll('.replace-loading').forEach((node) => node.remove())
+        el.querySelectorAll('.replace-loading-bk').forEach((backup) => backup.replaceWith(...backup.childNodes))
+        el.disabled = false
+    }
+}
+
+export default LoadingIndicator

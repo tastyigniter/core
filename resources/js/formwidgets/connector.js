@@ -1,17 +1,58 @@
-+function ($) {
+/*
+ * Connector form widget
+ *
+ * Data attributes:
+ * - data-control="connector" - enables the plugin on an element
+ */
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
     "use strict";
 
-    // FIELD CONNECTOR CLASS DEFINITION
-    // ============================
+    class Connector {
+        constructor(element, options) {
+            this.options = options
+            this.el = element
+            this.sortable = null
+            this.sortableContainer = this.el.querySelector(this.options.sortableContainer)
 
-    var Connector = function (element, options) {
-        this.options = options
-        this.$el = $(element)
-        this.$sortable = null
-        this.$sortableContainer = $(this.options.sortableContainer, this.$el)
+            this.init()
+        }
 
-        // Init
-        this.init()
+        init() {
+            if (!this.options.editable)
+                return
+
+            ti.on(this.el, 'click', '[data-control="load-item"]', (event, button) => this.onLoadItem(event, button))
+
+            this.bindSorting()
+        }
+
+        bindSorting() {
+            if (!this.sortableContainer) return
+
+            this.sortable = Sortable.create(this.sortableContainer, {
+                handle: this.options.sortableHandle,
+            })
+        }
+
+        unbind() {
+            if (this.sortable) this.sortable.destroy()
+            ti.widget.forget(this.el, 'connector')
+            this.el = null
+        }
+
+        // EVENT HANDLERS
+        // ============================
+
+        onLoadItem(event, button) {
+            new ti.recordEditor.modal({
+                alias: this.options.alias,
+                recordId: ti.utils.data(button, 'item-id'),
+                onSave: function () {
+                    this.hide()
+                },
+            })
+        }
     }
 
     Connector.DEFAULTS = {
@@ -21,78 +62,5 @@
         sortableContainer: '.field-connector-items',
     }
 
-    Connector.prototype.init = function () {
-        if (!this.options.editable)
-            return
-
-        this.$el.on('click', '[data-control="load-item"]', $.proxy(this.onLoadItem, this))
-
-        this.bindSorting()
-    }
-
-    Connector.prototype.bindSorting = function () {
-        var sortableOptions = {
-            handle: this.options.sortableHandle,
-        }
-
-        this.$sortable = Sortable.create(this.$sortableContainer.get(0), sortableOptions)
-    }
-
-    Connector.prototype.unbind = function () {
-        this.$sortable.destroy()
-        this.$el.removeData('ti.connector')
-        this.$el = null
-    }
-
-    // EVENT HANDLERS
-    // ============================
-
-    Connector.prototype.onLoadItem = function (event) {
-        var $button = $(event.currentTarget)
-
-        new $.ti.recordEditor.modal({
-            alias: this.options.alias,
-            recordId: $button.data('itemId'),
-            onSave: function () {
-                this.hide()
-            }
-        })
-    }
-
-    // FIELD CONNECTOR PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.connector
-
-    $.fn.connector = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.connector')
-            var options = $.extend({}, Connector.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.connector', (data = new Connector(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.connector.Constructor = Connector
-
-    // FIELD CONNECTOR NO CONFLICT
-    // =================
-
-    $.fn.connector.noConflict = function () {
-        $.fn.connector = old
-        return this
-    }
-
-    // FIELD CONNECTOR DATA-API
-    // ===============
-
-    $(document).render(function () {
-        $('[data-control="connector"]', document).connector()
-    });
-
-}(window.jQuery);
+    ti.widget('connector', Connector)
+})();

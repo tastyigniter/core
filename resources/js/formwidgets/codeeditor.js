@@ -1,29 +1,86 @@
 /*
- * Code editor form field control
+ * Code editor form field control (CodeMirror)
  *
  * Data attributes:
- * - data-control="code-editor" - enables the summer note plugin
+ * - data-control="code-editor" - enables the editor on the wrapper of a <textarea>
  *
  * JavaScript API:
- * $('textarea').codeEditor()
+ * ti.widget.get(el, 'codeEditor').editor  // CodeMirror instance
  */
-+function ($) {
-    "use strict"
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
+    "use strict";
 
-    // CODEEDITOR CLASS DEFINITION
-    // ============================
+    class CodeEditor {
+        constructor(element, options) {
+            this.el = element
+            this.options = options
+            this.textarea = this.el.querySelector(':scope > textarea')
+            this.form = this.el.closest('form')
+            this.editor = null
 
-    var CodeEditor = function (element, options) {
-        this.$el = $(element)
-        this.options = options
-        this.$textarea = this.$el.find(">textarea:first")
-        this.$form = this.$el.closest("form")
-        this.editor = null
+            this.init()
+        }
 
-        this.init()
+        init() {
+            this.onDispose = () => this.dispose()
+            this.el.addEventListener('ti:control.dispose', this.onDispose, {once: true})
+
+            if (!this.textarea) return
+
+            // Textarea must have an identifier
+            if (!this.textarea.getAttribute('id')) {
+                this.textarea.setAttribute('id', 'element-'+Math.random().toString(36).substring(7))
+            }
+
+            this.registerHandlers()
+
+            this.initCodeMirror()
+        }
+
+        registerHandlers() {
+            const tabs = this.el.closest('[data-control="form-tabs"]')
+            if (!tabs) return
+
+            this.onTabShown = () => this.refreshEditor()
+            tabs.querySelectorAll('.nav').forEach((nav) => nav.addEventListener('shown.bs.tab', this.onTabShown))
+        }
+
+        unregisterHandlers() {
+        }
+
+        dispose() {
+            this.unregisterHandlers()
+
+            if (this.editor) this.editor.toTextArea()
+
+            ti.widget.forget(this.el, 'codeEditor')
+
+            this.options = null
+            this.el = null
+            this.textarea = null
+            this.form = null
+            this.editor = null
+        }
+
+        initCodeMirror() {
+            this.editor = CodeMirror.fromTextArea(this.textarea, this.options)
+            this.editor.setSize(null, this.options.height)
+
+            if (this.form) this.form.addEventListener('ti:ajaxSetup', () => this.onAjaxSetup())
+        }
+
+        refreshEditor() {
+            const pane = this.el.closest('.tab-pane')
+            if (pane && ti.utils.isVisible(pane)) {
+                this.editor.refresh()
+            }
+        }
+
+        onAjaxSetup() {
+            this.editor.save()
+        }
     }
-
-    CodeEditor.prototype.constructor = CodeEditor
 
     CodeEditor.DEFAULTS = {
         changedSelector: null,
@@ -33,106 +90,15 @@
         readOnly: false,
         lineNumbers: true,
         dragDrop: false,
-        // tabSize: 2,
-        height: 600
+        height: 600,
     }
 
-    CodeEditor.prototype.init = function () {
-        this.$el.one("dispose-control", $.proxy(this.dispose))
-
-        // Textarea must have an identifier
-        if (!this.$textarea.attr("id")) {
-            this.$textarea.attr("id", "element-" + Math.random().toString(36).substring(7))
-        }
-
-        this.registerHandlers()
-
-        // Initialize code mirror
-        this.initCodeMirror()
-    }
-
-    CodeEditor.prototype.registerHandlers = function () {
-        this.$el.closest('[data-control="form-tabs"]').find('.nav').on('shown.bs.tab', $.proxy(this.refreshEditor, this))
-    }
-
-    CodeEditor.prototype.unregisterHandlers = function () {
-
-    }
-
-    CodeEditor.prototype.dispose = function () {
-        this.unregisterHandlers()
-
-        this.$textarea.summernote("destroy")
-
-        this.$el.removeData("ti.codeEditor")
-
-        this.options = null
-        this.$el = null
-        this.$textarea = null
-        this.$form = null
-        this.editor = null
-    }
-
-    CodeEditor.prototype.initCodeMirror = function () {
-        this.editor = CodeMirror.fromTextArea(this.$textarea[0], this.options)
-        this.editor.setSize(null, this.options.height)
-
-        this.$form.on('ajaxSetup', $.proxy(this.onAjaxSetup, this))
-    }
-
-    CodeEditor.prototype.refreshEditor = function () {
-        if (this.$el.closest('.tab-pane').is(':visible')) {
-            this.editor.refresh()
-        }
-    }
-
-    CodeEditor.prototype.onAjaxSetup = function () {
-        this.editor.save();
-    }
-
-    // CodeEditor PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.codeEditor
-
-    $.fn.codeEditor = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data("ti.codeEditor")
-            var options = $.extend({}, CodeEditor.DEFAULTS, $this.data(), typeof option == "object" && option)
-            if (!data) $this.data("ti.codeEditor", (data = new CodeEditor(this, options)))
-            if (typeof option == "string") result = data[option].apply(data, args)
-            if (typeof result != "undefined") return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.codeEditor.Constructor = CodeEditor
-
-    // CodeEditor NO CONFLICT
-    // =================
-
-    $.fn.codeEditor.noConflict = function () {
-        $.fn.codeEditor = old
-        return this
-    }
-
-    // CodeEditor DATA-API
-    // ===============
-    $(document).render(function () {
-        $("[data-control=\"code-editor\"]").codeEditor()
-    })
-
+    ti.widget('codeEditor', CodeEditor, {selector: '[data-control="code-editor"]'})
 
     // BUTTON DEFINITIONS
     // =================
 
-    if ($.ti === undefined)
-        $.ti = {}
-
-    $.ti.codeEditorButtons = [
+    ti.codeEditorButtons = [
         "paragraphFormat",
         "paragraphStyle",
         "quote",
@@ -149,7 +115,6 @@
         "insertFile",
         "insertHR",
         "fullscreen",
-        "html"
+        "html",
     ]
-
-}(window.jQuery)
+})();

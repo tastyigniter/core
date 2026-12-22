@@ -1,166 +1,157 @@
 /*
- * Rich text editor form field control (WYSIWYG)
+ * Rich text editor form field control (WYSIWYG, Jodit)
  *
  * Data attributes:
- * - data-control="rich-editor" - enables the summer note plugin
+ * - data-control="rich-editor" - enables the editor on the wrapper of a <textarea>
+ * - data-height - editor height in pixels
  *
  * JavaScript API:
- * $('textarea').richEditor()
+ * const richEditor = ti.widget.get(el, 'richEditor')
+ * richEditor.editor          // Jodit instance
+ * richEditor.getContent() / richEditor.setContent(html)
  */
-+function ($) {
-    "use strict"
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
+    "use strict";
 
-    // RICHEDITOR CLASS DEFINITION
-    // ============================
+    class RichEditor {
+        constructor(element, options) {
+            this.el = element
+            this.options = options
+            this.textarea = this.el.querySelector(':scope > textarea')
+            this.form = this.el.closest('form')
+            this.editor = null
 
-    var RichEditor = function (element, options) {
-        this.$el = $(element)
-        this.options = options
-        this.$textarea = this.$el.find(">textarea:first")
-        this.$form = this.$el.closest("form")
-        this.editor = null
-
-        this.init()
-    }
-
-    RichEditor.prototype.constructor = RichEditor
-
-    RichEditor.prototype.init = function () {
-        this.$el.one("dispose-control", $.proxy(this.dispose))
-
-        // Textarea must have an identifier
-        if (!this.$textarea.attr("id")) {
-            this.$textarea.attr("id", "element-" + Math.random().toString(36).substring(7))
+            this.init()
         }
 
-        this.registerHandlers()
+        init() {
+            this.onDispose = () => this.dispose()
+            this.el.addEventListener('ti:control.dispose', this.onDispose, {once: true})
 
-        // Initialize Summer note
-        this.initSummerNote()
-    }
+            if (!this.textarea) return
 
-    RichEditor.prototype.registerHandlers = function () {
-    }
-
-    RichEditor.prototype.unregisterHandlers = function () {
-
-    }
-
-    RichEditor.prototype.dispose = function () {
-        this.unregisterHandlers()
-
-        this.$textarea.summernote("destroy")
-
-        this.$el.removeData("ti.richEditor")
-
-        this.options = null
-        this.$el = null
-        this.$textarea = null
-        this.$form = null
-        this.editor = null
-    }
-
-    RichEditor.prototype.initSummerNote = function () {
-        if (this.options.buttons.mediafinder === undefined) {
-            this.options.buttons.mediafinder = $.proxy(this.mediaFinderButton, this)
-        }
-
-        this.editor = this.$textarea.summernote(this.options)
-    }
-
-    RichEditor.prototype.mediaFinderButton = function (context) {
-        var ui = $.summernote.ui;
-
-        var $finderButton = ui.button({
-            contents: '<i class="fa fa-image"/>',
-            click: $.proxy(this.onShowImageDialog, this)
-        });
-
-        return $finderButton.render();
-    }
-
-    RichEditor.prototype.onShowImageDialog = function (event) {
-        var self = this,
-            $button = $(event.target)
-
-        new $.ti.mediaManager.modal({
-            alias: "mediamanager",
-            selectMode: this.options.mediaSelectMode,
-            chooseButton: true,
-            // goToItem: $findValue.val(),
-            onInsert: function (items) {
-                if (!items.length) {
-                    alert("Please select image(s) to insert.")
-                    return
-                }
-
-                self.insertImageFromMediaPopup($button, items)
-
-                this.hide()
+            // Textarea must have an identifier
+            if (!this.textarea.getAttribute('id')) {
+                this.textarea.setAttribute('id', 'element-'+Math.random().toString(36).substring(7))
             }
-        })
-    }
 
-    RichEditor.prototype.insertImageFromMediaPopup = function ($element, items) {
-        var start = 0
-        for (var i = start, len = items.length; i < len; i++) {
-            var item = items[i].querySelector("[data-media-item]"),
-                filename = item.getAttribute('data-media-item-name'),
-                url = item.getAttribute('data-media-item-url')
+            this.registerHandlers()
 
-            this.$textarea.summernote('insertImage', url, filename);
+            this.initEditor()
+        }
+
+        registerHandlers() {
+        }
+
+        unregisterHandlers() {
+        }
+
+        dispose() {
+            this.unregisterHandlers()
+
+            if (this.editor) this.editor.destruct()
+
+            ti.widget.forget(this.el, 'richEditor')
+
+            this.options = null
+            this.el = null
+            this.textarea = null
+            this.form = null
+            this.editor = null
+        }
+
+        initEditor() {
+            const buttons = (this.options.buttons || RichEditor.DEFAULTS.buttons).slice()
+
+            const config = Object.assign({}, RichEditor.JODIT_DEFAULTS, {
+                height: this.options.height,
+                language: this.options.language || 'auto',
+                buttons: buttons,
+                buttonsMD: buttons,
+                buttonsSM: buttons,
+                buttonsXS: buttons,
+                controls: {
+                    mediafinder: {
+                        name: 'mediafinder',
+                        icon: 'image',
+                        tooltip: 'Insert media',
+                        exec: () => this.onShowImageDialog(),
+                    },
+                },
+            }, this.options.jodit || {})
+
+            this.editor = Jodit.make(this.textarea, config)
+        }
+
+        getContent() {
+            return this.editor ? this.editor.value : (this.textarea ? this.textarea.value : '')
+        }
+
+        setContent(html) {
+            if (this.editor) this.editor.value = html
+            else if (this.textarea) this.textarea.value = html
+        }
+
+        onShowImageDialog() {
+            const self = this
+
+            new ti.mediaManager.modal({
+                alias: "mediamanager",
+                selectMode: this.options.mediaSelectMode,
+                chooseButton: true,
+                chooseButtonText: this.options.chooseButtonText,
+                onInsert: function (items) {
+                    if (!items.length) {
+                        alert("Please select image(s) to insert.")
+                        return
+                    }
+
+                    self.insertImageFromMediaPopup(items)
+
+                    this.hide()
+                },
+            })
+        }
+
+        insertImageFromMediaPopup(items) {
+            for (let i = 0, len = items.length; i < len; i++) {
+                const item = items[i].querySelector("[data-media-item]"),
+                    filename = item.getAttribute('data-media-item-name'),
+                    url = item.getAttribute('data-media-item-url')
+
+                this.editor.selection.insertImage(url, {alt: filename})
+            }
         }
     }
 
     RichEditor.DEFAULTS = {
         mediaSelectMode: "multi",
+        chooseButtonText: 'Insert',
         height: 300,
-        toolbar: [
-            ['style', ['style']],
-            ['font', ['bold', 'underline', 'clear']],
-            ['fontname', ['fontname']],
-            ['color', ['color']],
-            ['para', ['ul', 'ol', 'paragraph']],
-            ['table', ['table']],
-            ['insert', ['link', 'mediafinder']],
-            ['view', ['fullscreen', 'codeview', 'help']]
+        // Toolbar equivalent to the former summernote toolbar:
+        // style | bold underline clear | fontname | color | ul ol paragraph | table | link mediafinder | fullscreen codeview help
+        buttons: [
+            'paragraph', '|',
+            'bold', 'underline', 'eraser', '|',
+            'font', '|',
+            'brush', '|',
+            'ul', 'ol', 'align', '|',
+            'table', '|',
+            'link', 'mediafinder', '|',
+            'fullsize', 'source', 'about',
         ],
-        buttons: {mediafinder: undefined}
     }
 
-    // RICHEDITOR PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.richEditor
-
-    $.fn.richEditor = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data("ti.richEditor")
-            var options = $.extend({}, RichEditor.DEFAULTS, $this.data(), typeof option == "object" && option)
-            if (!data) $this.data("ti.richEditor", (data = new RichEditor(this, options)))
-            if (typeof option == "string") result = data[option].apply(data, args)
-            if (typeof result != "undefined") return false
-        })
-
-        return result ? result : this
+    RichEditor.JODIT_DEFAULTS = {
+        toolbarAdaptive: false,
+        showCharsCounter: false,
+        showWordsCounter: false,
+        showXPathInStatusbar: false,
+        askBeforePasteHTML: false,
+        askBeforePasteFromWord: false,
+        defaultActionOnPaste: 'insert_clear_html',
     }
 
-    $.fn.richEditor.Constructor = RichEditor
-
-    // RICHEDITOR NO CONFLICT
-    // =================
-
-    $.fn.richEditor.noConflict = function () {
-        $.fn.richEditor = old
-        return this
-    }
-
-    // RICHEDITOR DATA-API
-    // ===============
-    $(document).render(function () {
-        $("[data-control=\"rich-editor\"]").richEditor()
-    })
-
-}(window.jQuery);
+    ti.widget('richEditor', RichEditor, {selector: '[data-control="rich-editor"]'})
+})();

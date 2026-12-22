@@ -1,82 +1,88 @@
-+function ($) {
+/*
+ * Components form widget
+ *
+ * Data attributes:
+ * - data-control="components" - enables the plugin on an element
+ */
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
     "use strict";
 
-    var Components = function (element, options) {
-        this.$el = $(element)
-        this.options = options
+    const {data: getData} = ti.utils
 
-        this.init()
-        this.initSortable()
-    }
+    class Components {
+        constructor(element, options) {
+            this.el = element
+            this.options = options
 
-    Components.prototype.constructor = Components
+            this.init()
+            this.initSortable()
+        }
 
-    Components.prototype.init = function () {
-        this.$el.on('change', '[data-component-control="attach"]', $.proxy(this.onAttachComponent, this))
-        this.$el.on('click', '[data-component-control="load"]', $.proxy(this.onLoadComponent, this))
-        this.$el.on('click', '[data-component-control="remove"]', $.proxy(this.onRemoveComponent, this))
-    }
+        init() {
+            ti.on(this.el, 'change', '[data-component-control="attach"]', (event, select) => this.onAttachComponent(event, select))
+            ti.on(this.el, 'click', '[data-component-control="load"]', (event, button) => this.onLoadComponent(event, button))
+            ti.on(this.el, 'click', '[data-component-control="remove"]', (event, button) => this.onRemoveComponent(event, button))
+        }
 
-    Components.prototype.initSortable = function () {
-        var $sortableContainer = $(this.options.sortableContainer, this.$el).get(0)
+        initSortable() {
+            const sortableContainer = this.el.querySelector(this.options.sortableContainer)
+            if (!sortableContainer) return
 
-        Sortable.create($sortableContainer, {
-            handle: '.handle',
-            animation: 150,
-        })
-    }
+            Sortable.create(sortableContainer, {
+                handle: '.handle',
+                animation: 150,
+            })
+        }
 
-    // EVENT HANDLERS
-    // ============================
+        // EVENT HANDLERS
+        // ============================
 
-    Components.prototype.onAttachComponent = function (event) {
-        var $select = $(event.currentTarget),
-            componentAlias = $select.val()
+        onAttachComponent(event, select) {
+            const componentAlias = select.value
 
-        $select.prop('disabled', true)
-        $.request(this.options.attachHandler, {
-            data: {recordId: componentAlias},
-        }).always(function () {
-            $select.prop('disabled', false)
-        });
-    }
+            select.disabled = true
+            ti.request(this.options.attachHandler, {
+                data: {recordId: componentAlias},
+            }).catch(() => {}).finally(() => {
+                select.disabled = false
+            })
+        }
 
-    Components.prototype.onLoadComponent = function (event) {
-        var $button = $(event.currentTarget),
-            $container = this.$el.find('.components-container'),
-            $component = $button.closest('[data-control="component"]'),
-            componentAlias = $component.data('componentAlias'),
-            componentContext = $button.data('componentContext')
+        onLoadComponent(event, button) {
+            const container = this.el.querySelector('.components-container'),
+                component = button.closest('[data-control="component"]'),
+                componentAlias = getData(component, 'component-alias'),
+                componentContext = getData(button, 'component-context')
 
-        new $.ti.recordEditor.modal({
-            alias: this.options.alias,
-            recordData: {'context': componentContext, 'alias': componentAlias},
-            onSave: function () {
-                this.hide()
-                $container.animate({
-                    scrollLeft: $container.find('.components-item:last-child').position().left
-                }, 500)
-            }
-        })
-    }
+            new ti.recordEditor.modal({
+                alias: this.options.alias,
+                recordData: {'context': componentContext, 'alias': componentAlias},
+                onSave: function () {
+                    this.hide()
+                    const last = container ? container.querySelector('.components-item:last-child') : null
+                    if (last) container.scrollTo({left: last.offsetLeft, behavior: 'smooth'})
+                },
+            })
+        }
 
-    Components.prototype.onRemoveComponent = function (event) {
-        var $button = $(event.currentTarget),
-            prompt = $button.data('prompt'),
-            $component = $button.closest('[data-control="component"]'),
-            componentAlias = $component.data('componentAlias')
+        onRemoveComponent(event, button) {
+            const prompt = getData(button, 'prompt'),
+                component = button.closest('[data-control="component"]'),
+                componentAlias = getData(component, 'component-alias')
 
-        if (prompt.length && !confirm(prompt))
-            return false;
+            if (prompt && String(prompt).length && !confirm(prompt))
+                return false
 
-        $.ti.loadingIndicator.show()
-        $.request(this.options.removeHandler, {
-            data: {code: componentAlias},
-        }).done(function () {
-            $component.remove()
-        }).always(function () {
-            $.ti.loadingIndicator.hide()
-        });
+            ti.loadingIndicator.show()
+            ti.request(this.options.removeHandler, {
+                data: {code: componentAlias},
+            }).then(() => {
+                component.remove()
+            }).catch(() => {}).finally(() => {
+                ti.loadingIndicator.hide()
+            })
+        }
     }
 
     Components.DEFAULTS = {
@@ -86,38 +92,5 @@
         sortableContainer: '.is-sortable',
     }
 
-    // FormTable PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.components
-
-    $.fn.components = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.components')
-            var options = $.extend({}, Components.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.components', (data = new Components(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.components.Constructor = Components
-
-    // Components NO CONFLICT
-    // =================
-
-    $.fn.components.noConflict = function () {
-        $.fn.components = old
-        return this
-    }
-
-    // Components DATA-API
-    // ===============
-    $(document).render(function () {
-        $('[data-control="components"]').components()
-    })
-}(window.jQuery);
+    ti.widget('components', Components)
+})();

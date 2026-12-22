@@ -168,6 +168,20 @@ return [
     'enableCsrfProtection' => env('ENABLE_CSRF', true),
 
     /*
+    |--------------------------------------------------------------------------
+    | jQuery Compatibility
+    |--------------------------------------------------------------------------
+    |
+    | The admin JavaScript no longer depends on jQuery. When enabled, jQuery
+    | and a compatibility layer ($.ti.*, $.request, $.fn widget plugins and
+    | the former ajax* jQuery events) are loaded for extensions and themes
+    | that have not migrated to the vanilla window.ti API yet.
+    |
+    */
+
+    'loadJqueryCompat' => env('IGNITER_LOAD_JQUERY_COMPAT', true),
+
+    /*
     | --------------------------------------------------------------------------
     | Updates Endpoint
     | --------------------------------------------------------------------------

@@ -31,7 +31,7 @@
                         />
                         <a
                             class="btn btn-light btn-carte-help"
-                            onclick="$('#carte-help').slideToggle()"
+                            onclick="ti.utils.toggle('#carte-help')"
                         ><i class="fa fa-question-circle"></i></a>
                     </div>
                     <button

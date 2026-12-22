@@ -1,110 +1,131 @@
-+function ($) {
+/*
+ * Media manager modal
+ *
+ * new ti.mediaManager.modal({
+ *     alias: 'mediamanager',
+ *     selectMode: 'single',
+ *     onInsert(items) {},   // items: array of selected .media-item elements
+ *     onClose() {},
+ * })
+ */
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
     "use strict";
 
-    if ($.ti.mediaManager === undefined)
-        $.ti.mediaManager = {}
+    if (ti.mediaManager === undefined)
+        ti.mediaManager = {}
 
-    var MediaManagerModal = function (options) {
-        this.modal = null
-        this.$modalRootElement = null
+    class MediaManagerModal {
+        constructor(options) {
+            this.modal = null
+            this.modalRootElement = null
+            this.modalElement = null
 
-        this.options = $.extend({}, MediaManagerModal.DEFAULTS, options)
+            this.options = Object.assign({}, MediaManagerModal.DEFAULTS, options)
 
-        this.init()
-        this.show()
-    }
-
-    MediaManagerModal.prototype.dispose = function () {
-        this.modal.hide()
-        this.$modalRootElement.remove()
-        this.$modalElement = null
-        this.$modalRootElement = null
-    }
-
-    MediaManagerModal.prototype.init = function () {
-        if (this.options.alias === undefined)
-            throw new Error('Media Manager modal option "alias" is not set.')
-
-        this.$modalRootElement = $('<div/>', {
-            id: 'media-manager',
-            class: 'media-modal modal fade',
-            role: 'dialog',
-            tabindex: -1,
-            ariaLabelled: '#media-manager',
-            ariaHidden: true,
-        })
-
-        this.$modalRootElement.one('hide.bs.modal', $.proxy(this.onModalHidden, this))
-        this.$modalRootElement.one('shown.bs.modal', $.proxy(this.onModalShown, this))
-    }
-
-    MediaManagerModal.prototype.show = function () {
-        var self = this,
-            handler = this.options.alias + '::onLoadPopup'
-
-        var data = {
-            selectMode: this.options.selectMode,
-            goToItem: this.options.goToItem,
-            chooseButton: this.options.chooseButton ? 1 : 0,
-            chooseButtonText: this.options.chooseButtonText,
+            this.init()
+            this.show()
         }
 
-        $.ti.loadingIndicator.show()
-        $.request(handler, {data: data})
-            .done(function (json) {
-                self.$modalRootElement.html(json.result);
-                $('body').append(self.$modalRootElement)
-                self.modal = new bootstrap.Modal(self.$modalRootElement)
-                self.modal.show()
+        dispose() {
+            if (this.modal) this.modal.hide()
+            if (this.modalRootElement) this.modalRootElement.remove()
+            this.modalElement = null
+            this.modalRootElement = null
+        }
 
-            })
-            .always(function () {
-                $.ti.loadingIndicator.hide()
-            })
-    }
+        init() {
+            if (this.options.alias === undefined)
+                throw new Error('Media Manager modal option "alias" is not set.')
 
-    MediaManagerModal.prototype.hide = function () {
-        if (this.$modalElement)
-            this.modal.hide()
-    }
+            const root = this.modalRootElement = document.createElement('div')
+            root.id = 'media-manager'
+            root.className = 'media-modal modal fade'
+            root.setAttribute('role', 'dialog')
+            root.setAttribute('tabindex', '-1')
+            root.setAttribute('aria-labelledby', '#media-manager')
+            root.setAttribute('aria-hidden', 'true')
 
-    MediaManagerModal.prototype.getMediaManagerElement = function () {
-        return this.$modalElement.find('[data-control="media-manager"]')
-    }
+            root.addEventListener('hide.bs.modal', (event) => this.onModalHidden(event), {once: true})
+            root.addEventListener('shown.bs.modal', (event) => this.onModalShown(event), {once: true})
+        }
 
-    MediaManagerModal.prototype.insertMedia = function () {
-        var items = this.getMediaManagerElement().mediaManager('getSelectedItems')
+        show() {
+            const handler = this.options.alias+'::onLoadPopup'
 
-        if (this.options.onInsert !== undefined)
-            this.options.onInsert.call(this, items)
-    }
+            const data = {
+                selectMode: this.options.selectMode,
+                goToItem: this.options.goToItem,
+                chooseButton: this.options.chooseButton ? 1 : 0,
+                chooseButtonText: this.options.chooseButtonText,
+            }
 
-    MediaManagerModal.prototype.onModalHidden = function (event) {
-        var mediaManager = this.$modalElement.find('[data-control="media-manager"]')
+            ti.loadingIndicator.show()
+            ti.request(handler, {data: data})
+                .then((json) => {
+                    ti.utils.insertHTML(this.modalRootElement, json.result)
+                    document.body.append(this.modalRootElement)
+                    this.modal = new bootstrap.Modal(this.modalRootElement)
+                    this.modal.show()
+                })
+                .catch(() => {})
+                .finally(() => {
+                    ti.loadingIndicator.hide()
+                })
+        }
 
-        this.dispose()
+        hide() {
+            if (this.modalElement)
+                this.modal.hide()
+        }
 
-        mediaManager.remove()
+        getMediaManagerElement() {
+            return this.modalElement ? this.modalElement.querySelector('[data-control="media-manager"]') : null
+        }
 
-        if (this.options.onClose !== undefined)
-            this.options.onClose.call(this)
-    }
+        getMediaManager() {
+            const element = this.getMediaManagerElement()
+            return element ? ti.widget.getOrCreate(element, 'mediaManager') : null
+        }
 
-    MediaManagerModal.prototype.onModalShown = function (event) {
-        this.$modalElement = $(event.target)
+        insertMedia() {
+            const mediaManager = this.getMediaManager(),
+                items = mediaManager ? mediaManager.getSelectedItems() : []
 
-        this.$modalElement.on('insert.media.ti.mediamanager', $.proxy(this.insertMedia, this))
+            if (this.options.onInsert !== undefined)
+                this.options.onInsert.call(this, items)
+        }
 
-        this.$modalElement.find('[data-control="media-manager"]').mediaManager('selectMarkedItem')
+        onModalHidden(event) {
+            const mediaManager = this.getMediaManagerElement()
+
+            this.dispose()
+
+            if (mediaManager) mediaManager.remove()
+
+            if (this.options.onClose !== undefined)
+                this.options.onClose.call(this)
+        }
+
+        onModalShown(event) {
+            this.modalElement = event.target
+
+            this.modalElement.addEventListener('ti:mediamanager.insert', () => this.insertMedia())
+
+            // The popup markup is rendered after the last ti:render, so initialise widgets in it now
+            ti.initWidgets(null, this.modalElement)
+
+            const mediaManager = this.getMediaManager()
+            if (mediaManager) mediaManager.selectMarkedItem()
+        }
     }
 
     MediaManagerModal.DEFAULTS = {
         alias: undefined,
         selectMode: undefined,
         onInsert: undefined,
-        onClose: undefined
+        onClose: undefined,
     }
 
-    $.ti.mediaManager.modal = MediaManagerModal
-}(window.jQuery);
-
+    ti.mediaManager.modal = MediaManagerModal
+})();

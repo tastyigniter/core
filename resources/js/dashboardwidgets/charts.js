@@ -1,22 +1,34 @@
 /*
- * Charts plugin
+ * Charts plugin (Chart.js)
  *
  * Data attributes:
  * - data-control="chart" - enables the plugin on an element
  */
-+function ($) {
-    "use strict"
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
+    "use strict";
 
-    // FIELD CHART CONTROL CLASS DEFINITION
-    // ============================
+    class ChartControl {
+        constructor(element, options) {
+            this.options = options
+            this.el = element
+            this.chartJs = null
 
-    var ChartControl = function (element, options) {
-        this.options = options
-        this.$el = $(element)
-        this.chartJs = null
+            this.initChartJs()
+        }
 
-        // Init
-        this.initChartJs();
+        initChartJs() {
+            const chartOptions = (this.options.type === 'line') ? ChartControl.LINE_TYPE_OPTIONS : ChartControl.PIE_TYPE_OPTIONS
+            this.options.options = Object.assign({}, this.options.options, chartOptions, ChartControl.DEFAULTS.options)
+            this.chartJs = new Chart(this.el.querySelector('canvas'), this.options)
+            this.chartJs.update()
+        }
+
+        unbind() {
+            if (this.chartJs) this.chartJs.destroy()
+            ti.widget.forget(this.el, 'chartControl')
+            this.chartJs = null
+        }
     }
 
     ChartControl.DEFAULTS = {
@@ -25,7 +37,7 @@
         options: {
             responsive: true,
             maintainAspectRatio: false,
-        }
+        },
     }
 
     ChartControl.LINE_TYPE_OPTIONS = {
@@ -35,21 +47,21 @@
                 ticks: {
                     callback: function (value) {
                         if (value % 1 === 0) {
-                            return value;
+                            return value
                         }
-                    }
-                }
+                    },
+                },
             },
             x: {
                 type: 'time',
                 time: {
-                    unit: 'day'
+                    unit: 'day',
                 },
                 gridLines: {
-                    display: false
-                }
-            }
-        }
+                    display: false,
+                },
+            },
+        },
     }
 
     ChartControl.PIE_TYPE_OPTIONS = {
@@ -60,52 +72,5 @@
         },
     }
 
-    ChartControl.prototype.initChartJs = function () {
-        var chartOptions = (this.options.type === 'line') ? ChartControl.LINE_TYPE_OPTIONS : ChartControl.PIE_TYPE_OPTIONS
-        this.options.options = $.extend({}, this.options.options, chartOptions, ChartControl.DEFAULTS.options)
-        this.chartJs = new Chart(this.$el.find('canvas'), this.options)
-        this.chartJs.update()
-    }
-
-    ChartControl.prototype.unbind = function () {
-        this.$el.chartControl('destroy')
-        this.$el.removeData('ti.chartControl')
-        this.chartJs = null
-    }
-
-    // FIELD CHART CONTROL PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.chartControl
-
-    $.fn.chartControl = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.chartControl')
-            var options = $.extend({}, ChartControl.DEFAULTS, $this.data(), typeof option === 'object' && option)
-            if (!data) $this.data('ti.chartControl', (data = new ChartControl(this, options)))
-            if (typeof option === 'string') result = data[option].apply(data, args)
-            if (typeof result !== 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.chartControl.Constructor = ChartControl
-
-    // FIELD CHART CONTROL NO CONFLICT
-    // =================
-
-    $.fn.chartControl.noConflict = function () {
-        $.fn.chartControl = old
-        return this
-    }
-
-    // FIELD CHART CONTROL DATA-API
-    // ===============
-
-    $(document).render(function () {
-        $('[data-control="chart"]').chartControl()
-    })
-}(window.jQuery)
+    ti.widget('chartControl', ChartControl, {selector: '[data-control="chart"]'})
+})();

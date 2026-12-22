@@ -4,129 +4,100 @@
  * Data attributes:
  * - data-control="colorpicker" - enables the plugin on an element
  */
-+function ($) {
-    "use strict"
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
+    "use strict";
 
-    // FIELD REPEATER CLASS DEFINITION
-    // ============================
+    class ColorPicker {
+        constructor(element, options) {
+            this.options = options
+            this.el = element
+            this.color = this.el.querySelector('[data-colorpicker-color]')
+            this.text = this.el.querySelector('[data-colorpicker-text]')
+            this.handlers = []
 
-    var ColorPicker = function (element, options) {
-        this.options = options
-        this.$el = $(element)
-        this.$color = this.$el.find('[data-colorpicker-color]')
-        this.$text = this.$el.find('[data-colorpicker-text]')
+            this.init()
+        }
 
-        // Init
-        this.init()
-    }
+        listen(target, types, handler) {
+            if (!target) return
+            types.split(' ').forEach((type) => {
+                target.addEventListener(type, handler)
+                this.handlers.push([target, type, handler])
+            })
+        }
 
-    ColorPicker.DEFAULTS = {
-    }
+        init() {
+            this.el.querySelectorAll('[data-swatches-color]').forEach((swatch) => {
+                this.listen(swatch, 'click', (event) => this.onPresetClick(event))
+            })
+            this.listen(this.color, 'input change', () => this.onColorChange())
+            this.listen(this.text, 'input', () => this.onTextInput())
+            this.listen(this.text, 'change blur', () => this.onTextCommit())
+        }
 
-    ColorPicker.prototype.init = function () {
-        this.$el.find('[data-swatches-color]').on('click', $.proxy(this.onPresetClick, this))
-        this.$color.on('input change', $.proxy(this.onColorChange, this))
-        this.$text.on('input', $.proxy(this.onTextInput, this))
-        this.$text.on('change blur', $.proxy(this.onTextCommit, this))
-    }
+        unbind() {
+            this.handlers.forEach(([target, type, handler]) => target.removeEventListener(type, handler))
+            this.handlers = []
+            ti.widget.forget(this.el, 'colorPicker')
+            this.picker = null
+        }
 
-    ColorPicker.prototype.unbind = function () {
-        this.$el.find('[data-swatches-color]').off('click')
-        this.$color.off('input change')
-        this.$text.off('input change blur')
-        this.$el.removeData('ti.colorpicker')
-        this.picker = null
-    }
+        onPresetClick(event) {
+            this.setColor(ti.utils.data(event.currentTarget, 'swatches-color'))
+        }
 
-    ColorPicker.prototype.onPresetClick = function (event) {
-        var color = $(event.currentTarget).data('swatchesColor')
+        onColorChange() {
+            if (this.text) this.text.value = this.color.value
+        }
 
-        this.setColor(color)
-    }
+        onTextInput() {
+            const color = this.normalizeHex(this.text.value)
 
-    ColorPicker.prototype.onColorChange = function () {
-        this.$text.val(this.$color.val())
-    }
+            if (color && this.color) {
+                this.color.value = color
+            }
+        }
 
-    ColorPicker.prototype.onTextInput = function () {
-        var color = this.normalizeHex(this.$text.val())
+        onTextCommit() {
+            const color = this.normalizeHex(this.text.value)
 
-        if (color) {
-            this.$color.val(color)
+            if (color) {
+                this.setColor(color)
+            }
+        }
+
+        setColor(color) {
+            color = this.normalizeHex(color) || color
+
+            if (this.color) this.color.value = color
+            if (this.text) this.text.value = color
+        }
+
+        normalizeHex(value) {
+            if (!value) {
+                return null
+            }
+
+            let hex = String(value).trim()
+
+            if (hex.charAt(0) !== '#') {
+                hex = '#'+hex
+            }
+
+            if (/^#([A-Fa-f0-9]{3})$/.test(hex)) {
+                hex = '#'+hex[1]+hex[1]+hex[2]+hex[2]+hex[3]+hex[3]
+            }
+
+            if (!/^#([A-Fa-f0-9]{6})$/.test(hex)) {
+                return null
+            }
+
+            return hex.toLowerCase()
         }
     }
 
-    ColorPicker.prototype.onTextCommit = function () {
-        var color = this.normalizeHex(this.$text.val())
+    ColorPicker.DEFAULTS = {}
 
-        if (color) {
-            this.setColor(color)
-        }
-    }
-
-    ColorPicker.prototype.setColor = function (color) {
-        color = this.normalizeHex(color) || color
-
-        this.$color.val(color)
-        this.$text.val(color)
-    }
-
-    ColorPicker.prototype.normalizeHex = function (value) {
-        if (!value) {
-            return null
-        }
-
-        var hex = String(value).trim()
-
-        if (hex.charAt(0) !== '#') {
-            hex = '#' + hex
-        }
-
-        if (/^#([A-Fa-f0-9]{3})$/.test(hex)) {
-            hex = '#' + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3]
-        }
-
-        if (!/^#([A-Fa-f0-9]{6})$/.test(hex)) {
-            return null
-        }
-
-        return hex.toLowerCase()
-    }
-
-    // FIELD ColorPicker PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.colorPicker
-
-    $.fn.colorPicker = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.colorpicker')
-            var options = $.extend({}, ColorPicker.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.colorpicker', (data = new ColorPicker(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.colorPicker.Constructor = ColorPicker
-
-    // FIELD ColorPicker NO CONFLICT
-    // =================
-
-    $.fn.colorPicker.noConflict = function () {
-        $.fn.colorPicker = old
-        return this
-    }
-
-    // FIELD ColorPicker DATA-API
-    // ===============
-
-    $(document).render(function () {
-        $('[data-control="colorpicker"]').colorPicker()
-    })
-
-}(window.jQuery)
+    ti.widget('colorPicker', ColorPicker, {selector: '[data-control="colorpicker"]', dataKey: 'ti.colorpicker'})
+})();

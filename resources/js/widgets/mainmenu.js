@@ -1,114 +1,92 @@
-+function ($) {
+/*
+ * Main menu
+ *
+ * Data attributes:
+ * - data-control="mainmenu" - enables the plugin on an element
+ * - data-alias - widget alias
+ */
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
     "use strict";
 
-    // MAINMENU CLASS DEFINITION
-    // ============================
+    const {data: getData} = ti.utils
 
-    var MainMenu = function (element, options) {
-        this.options = options
-        this.$el = $(element)
-        this.loadingHtml = '<span class="ti-loading spinner-border text-muted fa-3x fa-fw"></span>'
+    class MainMenu {
+        constructor(element, options) {
+            this.options = options
+            this.el = element
+            this.loadingHtml = '<span class="ti-loading spinner-border text-muted fa-3x fa-fw"></span>'
 
-        // Init
-        this.init()
-    }
+            this.init()
+        }
 
-    MainMenu.prototype.init = function () {
-        if (this.options.alias === undefined)
-            throw new Error('Main menu option "alias" is not set.')
+        init() {
+            if (this.options.alias === undefined)
+                throw new Error('Main menu option "alias" is not set.')
 
-        this.$el.on('show.bs.dropdown', '.dropdown', $.proxy(this.onDropdownShow, this))
-    }
+            ti.on(this.el, 'show.bs.dropdown', '.dropdown', (event) => this.onDropdownShow(event))
+        }
 
-    MainMenu.prototype.requestOptions = function ($itemMenu) {
-        var itemName = $itemMenu.data('mainmenu-item'),
-            requestHandler = $itemMenu.data('mainmenu-item-handler')
-                ? $itemMenu.data('mainmenu-item-handler')
-                : this.options.alias+'::onGetDropdownOptions'
+        requestOptions(itemMenu) {
+            const itemName = getData(itemMenu, 'mainmenu-item'),
+                requestHandler = getData(itemMenu, 'mainmenu-item-handler')
+                    ? getData(itemMenu, 'mainmenu-item-handler')
+                    : this.options.alias+'::onGetDropdownOptions'
 
-        if ($itemMenu.hasClass('is-loaded'))
-            return
+            if (itemMenu.classList.contains('is-loaded'))
+                return
 
-        $.request(requestHandler, {
-            type: 'GET',
-            data: {item: itemName}
-        }).done(function () {
-            $itemMenu.addClass('is-loaded')
-        })
-    }
+            ti.request(requestHandler, {
+                type: 'GET',
+                data: {item: itemName},
+            }).then(() => {
+                itemMenu.classList.add('is-loaded')
+            }).catch(() => {})
+        }
 
-    MainMenu.prototype.clearOptions = function (itemName) {
-        var $itemMenu = this.$el.find('[data-mainmenu-item='+itemName+']')
+        clearOptions(itemName) {
+            const itemMenu = this.el.querySelector('[data-mainmenu-item='+itemName+']')
 
-        if (!$itemMenu.length || !$itemMenu.hasClass('is-loaded'))
-            return
+            if (!itemMenu || !itemMenu.classList.contains('is-loaded'))
+                return
 
-        $itemMenu.dropdown('hide')
-        $itemMenu.removeClass('is-loaded')
-        $itemMenu.find('.dropdown-body').html(this.loadingHtml)
-    }
+            const toggle = itemMenu.querySelector('[data-bs-toggle="dropdown"]')
+            if (toggle) bootstrap.Dropdown.getOrCreateInstance(toggle).hide()
+            itemMenu.classList.remove('is-loaded')
+            itemMenu.querySelectorAll('.dropdown-body').forEach((body) => body.innerHTML = this.loadingHtml)
+        }
 
-    MainMenu.prototype.updateBadgeCount = function (itemName, count) {
-        var $itemMenu = this.$el.find('[data-mainmenu-item='+itemName+']'),
-            $dropdownBadge = $itemMenu.find('[data-bs-toggle="dropdown"] .badge')
+        updateBadgeCount(itemName, count) {
+            const itemMenu = this.el.querySelector('[data-mainmenu-item='+itemName+']')
+            if (!itemMenu) return
 
-        $dropdownBadge.removeClass('hide');
-    }
+            itemMenu.querySelectorAll('[data-bs-toggle="dropdown"] .badge').forEach((badge) => badge.classList.remove('hide'))
+        }
 
-    // EVENT HANDLERS
-    // ============================
+        // EVENT HANDLERS
+        // ============================
 
-    MainMenu.prototype.onDropdownShow = function (event) {
-        var $toggle = $(event.relatedTarget),
-            $itemMenu = $toggle.closest('[data-mainmenu-item]')
+        onDropdownShow(event) {
+            const toggle = event.relatedTarget,
+                itemMenu = toggle ? toggle.closest('[data-mainmenu-item]') : null
 
-        if (window.matchMedia('(max-width: 600px)'))
-            $('.sidebar, .nav-sidebar').collapse('hide')
+            // Note: matchMedia() returns an object, so this always runs (unchanged from the jQuery version)
+            if (window.matchMedia('(max-width: 600px)')) {
+                document.querySelectorAll('.sidebar, .nav-sidebar').forEach((el) => {
+                    bootstrap.Collapse.getOrCreateInstance(el, {toggle: false}).hide()
+                })
+            }
 
-        if (!$itemMenu.length)
-            return;
+            if (!itemMenu)
+                return
 
-        this.requestOptions($itemMenu)
+            this.requestOptions(itemMenu)
+        }
     }
 
     MainMenu.DEFAULTS = {
         alias: undefined,
     }
 
-    // FIELD MainMenu PLUGIN DEFINITION
-    // ============================
-
-    var old = $.fn.mainMenu
-
-    $.fn.mainMenu = function (option) {
-        var args = Array.prototype.slice.call(arguments, 1), result
-        this.each(function () {
-            var $this = $(this)
-            var data = $this.data('ti.mainMenu')
-            var options = $.extend({}, MainMenu.DEFAULTS, $this.data(), typeof option == 'object' && option)
-            if (!data) $this.data('ti.mainMenu', (data = new MainMenu(this, options)))
-            if (typeof option == 'string') result = data[option].apply(data, args)
-            if (typeof result != 'undefined') return false
-        })
-
-        return result ? result : this
-    }
-
-    $.fn.mainMenu.Constructor = MainMenu
-
-    // FIELD MainMenu NO CONFLICT
-    // =================
-
-    $.fn.mainMenu.noConflict = function () {
-        $.fn.mainMenu = old
-        return this
-    }
-
-    // FIELD MainMenu DATA-API
-    // ===============
-
-    $(document).render(function () {
-        $('[data-control="mainmenu"]').mainMenu()
-    });
-
-}(window.jQuery);
+    ti.widget('mainMenu', MainMenu, {selector: '[data-control="mainmenu"]'})
+})();

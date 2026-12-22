@@ -5,7 +5,8 @@
  * The whole tree is kept as state and written to a hidden JSON input.
  * Vanilla JS, uses the global Sortable and bootstrap libraries.
  */
-(function () {
+// Leading semicolon: this file is concatenated with others that may lack a trailing one
+;(function () {
     'use strict'
 
     const uid = (prefix) => prefix + Math.random().toString(36).slice(2, 10)
@@ -424,8 +425,8 @@
             this.request(loadHandler, data).then((response) => {
                 content.innerHTML = response.result
 
-                // Initialise jQuery based form field widgets inside the modal
-                if (window.jQuery) window.jQuery(document).trigger('render')
+                // Initialise form field widgets inside the modal
+                ti.render.trigger()
 
                 const form = content.querySelector('form[data-page-builder-form]')
                 form.addEventListener('submit', (event) => {
@@ -502,8 +503,8 @@
         }
 
         alert(message) {
-            if (window.jQuery && window.jQuery.ti && window.jQuery.ti.flashMessage) {
-                window.jQuery.ti.flashMessage({class: 'danger', text: message})
+            if (window.ti && ti.flashMessage) {
+                ti.flashMessage({class: 'danger', text: message})
             } else {
                 window.alert(message)
             }
@@ -607,5 +608,5 @@
     }
 
     // Re-initialise after admin AJAX partial updates
-    if (window.jQuery) window.jQuery(document).on('render', init)
+    if (window.ti) ti.render(init)
 })()
