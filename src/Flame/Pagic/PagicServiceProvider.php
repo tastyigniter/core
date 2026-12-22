@@ -53,7 +53,8 @@ class PagicServiceProvider extends ServiceProvider
 
         $this->app->alias('pagic', Environment::class);
 
-        $this->app->singleton('pagic', fn(): Environment => new Environment(new Loader, [
+        // Scoped: it holds request state (see the Octane audit, CORE-17), so each request gets its own.
+        $this->app->scoped('pagic', fn(): Environment => new Environment(new Loader, [
             'debug' => config('app.debug', false),
             'cache' => new FileCache(config('view.compiled')),
             'templateClass' => Template::class,

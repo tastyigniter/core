@@ -41,7 +41,8 @@ class HtmlServiceProvider extends ServiceProvider
      */
     protected function registerFormBuilder()
     {
-        $this->app->singleton('form', function(Application $app): FormBuilder {
+        // Scoped: it holds request state (see the Octane audit, CORE-17), so each request gets its own.
+        $this->app->scoped('form', function(Application $app): FormBuilder {
             $form = new FormBuilder($app['html'], $app['url'], $app['view'], $app['session.store']->token(), $app['request']);
 
             return $form->setSessionStore($app['session.store']);

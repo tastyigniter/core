@@ -167,7 +167,8 @@ class ServiceProvider extends AppServiceProvider
      */
     protected function registerSingletons()
     {
-        $this->app->singleton('assets', fn(): Libraries\Assets => new Libraries\Assets);
+        // Scoped: it holds request state (see the Octane audit, CORE-17), so each request gets its own.
+        $this->app->scoped('assets', fn(): Libraries\Assets => new Libraries\Assets);
 
         $this->app->singleton('country', fn($app): Libraries\Country => new Libraries\Country);
 

@@ -37,6 +37,7 @@ class Manipulator
     {
         $this->file = $file;
         $this->manipulations = new Collection;
+        $this->tempFilePath = null;
 
         return $this;
     }
