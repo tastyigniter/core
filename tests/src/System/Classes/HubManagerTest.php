@@ -22,7 +22,9 @@ it('prepares request correctly', function() {
         'igniter-system.edgeUpdates' => true,
         'igniter-system.carteKey' => 'carte_key',
     ]);
-    App::partialMock()->shouldReceive('runningInConsole')->andReturnFalse();
+    // A web request served by a Laravel Octane worker on a CLI server: a console process.
+    App::partialMock()->shouldReceive('runningInConsole')->andReturnTrue();
+    app()->instance('request', \Illuminate\Http\Request::create('https://example.com/admin/updates'));
     $expectedResponse = ['data' => []];
     Http::fake(['https://api.tastyigniter.com/v2/items' => Http::response($expectedResponse)]);
 
@@ -212,4 +214,13 @@ it('publishes translations', function() {
 
     $result = $this->hubManager->publishTranslations('locale', ['pack1', 'pack2']);
     expect($result)->toBe($expectedResponse);
+});
+
+it('does not send the host and user IP headers outside a web request', function() {
+    app()->instance('request', new \Illuminate\Http\Request);
+    Http::fake(['https://api.tastyigniter.com/v2/items' => Http::response(['data' => []])]);
+
+    $this->hubManager->listItems([]);
+
+    Http::assertSent(fn(Request $request): bool => !$request->hasHeader('X-Igniter-Host') && !$request->hasHeader('X-Igniter-User-Ip'));
 });

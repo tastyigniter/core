@@ -184,3 +184,10 @@ it('returns empty cli data when the cli binary fails', function(): void {
     expect($result->shortSummary)->toBe(lang('igniter::system.system.checks.php_cli_unavailable'))
         ->and($result->meta[lang('igniter::system.system.checks.memory_cli')])->toBe(lang('igniter::system.system.checks.unavailable'));
 });
+
+it('reports the web server of the request, not of the worker process', function(): void {
+    // Under Laravel Octane $_SERVER is the worker's: the request carries the web server.
+    app()->instance('request', \Illuminate\Http\Request::create('/', server: ['SERVER_SOFTWARE' => 'FrankenPHP']));
+
+    expect((fn() => $this->context()['server'])->call(makePhpCheck()))->toBe('FrankenPHP');
+});

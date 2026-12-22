@@ -68,7 +68,8 @@ class WebServerSecurityCheck extends Check
     protected function meta(array $context): array
     {
         $meta = [
-            lang('igniter::system.system.checks.web_server') => $_SERVER['SERVER_SOFTWARE'] ?? lang('igniter::system.system.checks.unknown'),
+            // The request's server values: under Laravel Octane $_SERVER is the worker's, not the request's.
+            lang('igniter::system.system.checks.web_server') => request()->server('SERVER_SOFTWARE') ?? lang('igniter::system.system.checks.unknown'),
         ];
 
         foreach ($context as $key => $probe) {
