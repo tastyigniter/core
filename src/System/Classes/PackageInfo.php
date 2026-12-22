@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Igniter\System\Classes;
 
-use Igniter\Flame\Mail\Markdown;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class PackageInfo
 {
@@ -38,6 +38,7 @@ class PackageInfo
         public string $hash = '',
         public string $updatedAt = '',
         public string $homepage = '',
+        public bool $changeLogUnavailable = false,
     ) {}
 
     public static function fromArray(array $array): static
@@ -57,6 +58,7 @@ class PackageInfo
             $array['hash'] ?? '',
             $array['updated_at'] ?? $array['updatedAt'] ?? '',
             $array['homepage'] ?? '',
+            (bool)($array['changeLogUnavailable'] ?? false),
         );
     }
 
@@ -77,6 +79,7 @@ class PackageInfo
             'hash' => $this->hash,
             'updatedAt' => $this->updatedAt,
             'homepage' => $this->homepage,
+            'changeLogUnavailable' => $this->changeLogUnavailable,
         ];
     }
 
@@ -94,11 +97,19 @@ class PackageInfo
 
     public function changeLog(): HtmlString|string
     {
-        if (!$tag = collect(array_get($this->tags, 'data', []))->first()) {
-            return '';
-        }
+        $html = collect(array_get($this->tags, 'data', []))
+            ->filter(fn(array $tag): bool => filled($tag['description'] ?? null))
+            ->map(fn(array $tag): string => sprintf(
+                '<div class="release-note mb-3"><h4 class="release-note-version fw-bold border-bottom pb-2">%s</h6>%s</div>',
+                e($tag['tag'] ?? ''),
+                Str::markdown($tag['description'], [
+                    'html_input' => 'strip',
+                    'allow_unsafe_links' => false,
+                ]),
+            ))
+            ->implode('');
 
-        return Markdown::parse($tag['description']);
+        return $html === '' ? '' : new HtmlString($html);
     }
 
     public function publishedAt(): string

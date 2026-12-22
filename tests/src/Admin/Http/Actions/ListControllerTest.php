@@ -11,6 +11,7 @@ use Igniter\Admin\Models\Status;
 use Igniter\Admin\Widgets\Lists;
 use Igniter\Admin\Widgets\Toolbar;
 use Igniter\Flame\Exception\FlashException;
+use Illuminate\Support\Facades\Event;
 
 beforeEach(function() {
     $this->controller = new class extends AdminController
@@ -177,4 +178,19 @@ it('hides non action public methods from being routed as actions', function(stri
 
 it('still routes the index action', function() {
     expect($this->controller->checkAction('index'))->toBeTrue();
+});
+
+it('only deletes records the list shows the current user', function() {
+    $visible = Status::factory()->create(['status_for' => 'order']);
+    $hidden = Status::factory()->create(['status_for' => 'reservation']);
+    Event::listen('admin.list.extendQuery', function($widget, $query) {
+        $query->where('status_for', 'order');
+    });
+
+    request()->request->add(['checked' => [$visible->getKey(), $hidden->getKey()]]);
+
+    $this->listController->index_onDelete();
+
+    expect(Status::find($visible->getKey()))->toBeNull()
+        ->and(Status::find($hidden->getKey()))->not->toBeNull();
 });

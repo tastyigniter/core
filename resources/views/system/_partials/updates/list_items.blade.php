@@ -41,7 +41,24 @@
                 </p>
             </div>
             <div class="description col col-sm-7">
-                {{ $item->changeLog() }}
+                @if ($item->changeLogUnavailable)
+                    <p class="text-muted small mb-0">@lang('igniter::system.updates.text_release_notes_unavailable')</p>
+                @elseif ($changeLog = $item->changeLog())
+                    <div class="release-notes" data-release-notes>
+                        <div class="release-notes-body">
+                            {{ $changeLog }}
+                        </div>
+                        <a
+                            class="release-notes-toggle small d-none"
+                            href="#"
+                            role="button"
+                            aria-expanded="false"
+                            data-release-notes-toggle
+                            data-label-more="{{ lang('igniter::system.updates.text_show_more') }}"
+                            data-label-less="{{ lang('igniter::system.updates.text_show_less') }}"
+                        >@lang('igniter::system.updates.text_show_more')</a>
+                    </div>
+                @endif
             </div>
             <div class="col col-sm-2 text-right">
                 @if ($ignored)

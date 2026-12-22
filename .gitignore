@@ -7,3 +7,4 @@ mix-manifest.json
 .phpunit.result.cache
 .phpunit.cache
 
+/dist

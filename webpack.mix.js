@@ -1,8 +1,39 @@
+const fs = require('fs');
+const path = require('path');
 const mix = require('laravel-mix');
 const src = 'resources';
-const dist = 'public';
+const packageRoot = __dirname;
 
-mix.setPublicPath('./public');
+/** The TastyIgniter site this package is installed in, found by walking up to its artisan file. */
+function findSiteRoot(from) {
+    for (let dir = path.dirname(from); dir !== path.dirname(dir); dir = path.dirname(dir)) {
+        if (fs.existsSync(path.join(dir, 'artisan'))) {
+            return dir;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Where the compiled assets go. CI (or BUILD_TO_PUBLIC=1) writes the package's own public
+ * folder, which is committed and published with the package. Local builds write straight to
+ * the site's public/vendor/igniter folder that the admin loads from, so public/ stays as CI
+ * left it; outside a site they go to dist/.
+ */
+function resolveOutDir() {
+    if (process.env.CI || process.env.BUILD_TO_PUBLIC) {
+        return path.join(packageRoot, 'public');
+    }
+
+    const site = findSiteRoot(packageRoot);
+
+    return site ? path.join(site, 'public/vendor/igniter') : path.join(packageRoot, 'dist');
+}
+
+const dist = path.relative(packageRoot, resolveOutDir()) || '.';
+
+mix.setPublicPath(dist);
 
 /*
  |--------------------------------------------------------------------------

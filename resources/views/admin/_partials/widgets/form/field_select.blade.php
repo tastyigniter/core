@@ -6,9 +6,12 @@
     $fieldValue = !is_array($fieldValue) ? [$fieldValue] : $fieldValue;
 @endphp
 @if($this->previewMode)
+    @php
+        $selectedOption = ((array)($fieldOptions[$field->value] ?? ''))[0] ?? '';
+    @endphp
     <div
         class="form-control-static"
-    >@isset($fieldOptions[$field->value])@lang($fieldOptions[$field->value])@endisset</div>
+    >{{ is_lang_key((string)$selectedOption) ? lang($selectedOption) : $selectedOption }}</div>
 @else
     <select
         id="{{ $field->getId() }}"

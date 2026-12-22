@@ -421,10 +421,12 @@ class UpdateManager
         $installedItems = $this->composerManager->listInstalledPackages()->keyBy('name');
 
         $result = $this->fetchOutdatedItems($force);
+        $releaseNotes = array_get($result, 'release_notes', []);
+        $releaseNotesFailed = (bool)array_get($result, 'release_notes_failed', false);
 
         [$ignoredItems, $items] = collect(array_get($result, 'items', []))
             ->filter(fn($package): bool => $installedItems->has($package['name']) && $package['latest-status'] !== 'up-to-date')
-            ->map(function(array $package) use ($installedItems): PackageInfo {
+            ->map(function(array $package) use ($installedItems, $releaseNotes, $releaseNotesFailed): PackageInfo {
                 $installedPackageInfo = $installedItems->get($package['name']);
                 $packageManifest = $package['name'] === PackageInfo::CORE
                     ? PackageInfo::CORE_MANIFEST
@@ -435,6 +437,8 @@ class UpdateManager
                 $installedPackageInfo['version'] = $package['latest'];
                 $installedPackageInfo['installedVersion'] = $package['version'];
                 $installedPackageInfo = array_merge($installedPackageInfo, $packageManifest);
+                $installedPackageInfo['tags'] = ['data' => array_get($releaseNotes, $package['name'], [])];
+                $installedPackageInfo['changeLogUnavailable'] = $releaseNotesFailed;
 
                 return PackageInfo::fromArray($installedPackageInfo);
             })
@@ -528,6 +532,7 @@ class UpdateManager
             logger()->info(implode(PHP_EOL, $composerLog));
 
             $response['items'] = array_get($outdatedItems, 'installed', []);
+            $response = array_merge($response, $this->fetchReleaseNotes($response['items']));
             $response['last_checked_at'] = Carbon::now()->toDateTimeString();
 
             Cache::put($cacheKey, $response, now()->addHours(config('igniter-system.composerOutdatedCacheTTL', 6)));
@@ -539,6 +544,44 @@ class UpdateManager
     //
     //
     //
+
+    /**
+     * Fetch release notes for the outdated TastyIgniter packages from the hub.
+     * A failure is remembered, so the update list can show the notes as unavailable.
+     */
+    protected function fetchReleaseNotes(array $outdatedItems): array
+    {
+        $installedPackageNames = $this->composerManager->listInstalledPackages()->pluck('name')->all();
+
+        $items = collect($outdatedItems)
+            ->filter(fn(array $package): bool => in_array($package['name'], $installedPackageNames, true)
+                && array_get($package, 'latest-status') !== 'up-to-date'
+                && filled(array_get($package, 'version'))
+                && filled(array_get($package, 'latest')))
+            ->map(fn(array $package): array => [
+                'name' => $package['name'],
+                'from' => $package['version'],
+                'to' => $package['latest'],
+            ])
+            ->values()
+            ->all();
+
+        if ($items === []) {
+            return ['release_notes' => [], 'release_notes_failed' => false];
+        }
+
+        try {
+            $releaseNotes = collect(array_get($this->hubManager->listReleaseNotes($items), 'data', []))
+                ->mapWithKeys(fn(array $item): array => [$item['name'] => array_get($item, 'tags', [])])
+                ->all();
+
+            return ['release_notes' => $releaseNotes, 'release_notes_failed' => false];
+        } catch (Throwable $throwable) {
+            logger()->error('Failed to fetch release notes: '.$throwable->getMessage());
+
+            return ['release_notes' => [], 'release_notes_failed' => true];
+        }
+    }
 
     public function preInstall(): void
     {

@@ -112,6 +112,22 @@ it('rejects filenames containing null bytes or parent traversal', function(strin
     'parent traversal' => ['../photo.jpg'],
 ]);
 
+it('rejects filenames containing markup characters', function(string $filename) {
+    expect(fn() => $this->validator->validateFilename($filename))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_invalid_file_name'));
+})->with([
+    'tag' => ['photo<img src=x onerror=alert(1)>.png'],
+    'double quote' => ['photo" onerror="alert(1).png'],
+]);
+
+it('accepts everyday filenames', function(string $filename) {
+    $this->validator->validateFilename($filename);
+})->with([
+    'accents and brackets' => ['Café (1).jpg'],
+    'apostrophe' => ["Joe's burger.jpg"],
+    'ampersand' => ['Fish & chips.png'],
+])->throwsNoExceptions();
+
 it('rejects svg that sanitizes to nothing', function() {
     expect(fn() => $this->validator->validateAndSanitize('logo.svg', 'not an svg document'))
         ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_unsafe_file_content'));

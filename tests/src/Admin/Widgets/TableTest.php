@@ -133,6 +133,12 @@ it('prepares columns array correctly', function() {
     expect($this->tableWidget->prepareColumnsArray())->toBeArray();
 });
 
+it('only leaves columns rendered from a partial unescaped', function() {
+    $columns = collect($this->tableWidget->prepareColumnsArray())->pluck('escape', 'field');
+
+    expect($columns->all())->toBe(['column1' => true, 'status_name' => false]);
+});
+
 it('getAttributes method returns string', function() {
     expect($this->tableWidget->getAttributes())->toBeString();
 });

@@ -32,6 +32,7 @@ it('creates PackageInfo instance from array', function() {
         ->and($packageInfo->hash)->toBe('')
         ->and($packageInfo->updatedAt)->toBe('')
         ->and($packageInfo->homepage)->toBe('')
+        ->and($packageInfo->changeLogUnavailable)->toBeFalse()
         ->and($packageInfo->isCore())->toBeFalse();
 });
 
@@ -47,15 +48,47 @@ it('returns empty string if no changelog tag exists and no description provided'
     expect($packageInfo->changeLog())->toBe('');
 });
 
-it('returns changelog if tag exists', function() {
+it('returns release notes for every tag with a description, newest first', function() {
     $packageInfo = new PackageInfo('test-code', 'test-package', 'test-type', 'test-name', '1.0.0', tags: [
         'data' => [
-            ['name' => 'tag1', 'description' => 'tag **description**'],
-            ['name' => 'tag2', 'description' => ''],
+            ['tag' => 'v1.2.0', 'description' => 'tag **description**'],
+            ['tag' => 'v1.1.0', 'description' => ''],
+            ['tag' => 'v1.0.1', 'description' => '- Fixed a bug'],
         ],
     ]);
 
-    expect((string)$packageInfo->changeLog())->toBe("<p>tag <strong>description</strong></p>\n");
+    expect((string)$packageInfo->changeLog())->toBe(
+        '<div class="release-note mb-3"><h4 class="release-note-version fw-bold border-bottom pb-2">v1.2.0</h6><p>tag <strong>description</strong></p>'."\n".'</div>'
+        .'<div class="release-note mb-3"><h4 class="release-note-version fw-bold border-bottom pb-2">v1.0.1</h6><ul>'."\n".'<li>Fixed a bug</li>'."\n".'</ul>'."\n".'</div>',
+    );
+});
+
+it('strips raw html and unsafe links from release notes', function() {
+    $packageInfo = new PackageInfo('test-code', 'test-package', 'test-type', 'test-name', '1.0.0', tags: [
+        'data' => [
+            ['tag' => '<b>v1.2.0</b>', 'description' => "<script>alert(1)</script>\n\n[click](javascript:alert(1))"],
+        ],
+    ]);
+
+    $changeLog = (string)$packageInfo->changeLog();
+
+    expect($changeLog)->not->toContain('<script>')
+        ->and($changeLog)->not->toContain('javascript:')
+        ->and($changeLog)->toContain('&lt;b&gt;v1.2.0&lt;/b&gt;');
+});
+
+it('round trips changeLogUnavailable through array', function() {
+    $packageInfo = PackageInfo::fromArray([
+        'code' => 'test-code',
+        'package' => 'test-package',
+        'type' => 'test-type',
+        'name' => 'test-name',
+        'version' => '1.0.0',
+        'changeLogUnavailable' => true,
+    ]);
+
+    expect($packageInfo->changeLogUnavailable)->toBeTrue()
+        ->and(PackageInfo::fromArray($packageInfo->toArray())->changeLogUnavailable)->toBeTrue();
 });
 
 it('returns formatted published date with custom format', function() {
