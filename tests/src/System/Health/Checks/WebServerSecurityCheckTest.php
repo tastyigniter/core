@@ -7,6 +7,7 @@ namespace Igniter\Tests\System\Health\Checks;
 use Igniter\System\Health\Checks\WebServerSecurityCheck;
 use Igniter\System\Health\Result;
 use Igniter\System\Health\WebServerSecurityProbes;
+use Illuminate\Http\Request;
 use Mockery;
 
 function mockWebServerSecurityProbes(array $probes): void
@@ -66,7 +67,7 @@ it('fails with docs link when a probe is vulnerable', function(): void {
 
 it('reports the web server of the request, not of the worker process', function(): void {
     // Under Laravel Octane $_SERVER is the worker's: the request carries the web server.
-    app()->instance('request', \Illuminate\Http\Request::create('/', server: ['SERVER_SOFTWARE' => 'FrankenPHP']));
+    app()->instance('request', Request::create('/', server: ['SERVER_SOFTWARE' => 'FrankenPHP']));
 
     $meta = (fn() => $this->meta([]))->call(resolve(WebServerSecurityCheck::class));
 

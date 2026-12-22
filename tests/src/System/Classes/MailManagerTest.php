@@ -11,6 +11,7 @@ use Igniter\System\Models\MailTemplate;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\HtmlString;
+use Illuminate\View\ViewException;
 use ReflectionProperty;
 
 it('renders mail templates', function() {
@@ -102,7 +103,7 @@ it('leaves no partial state behind when a mail fails to render', function() {
     $level = ob_get_level();
 
     expect(fn() => $manager->renderView("@partial('test_partial', ['name' => 'Jane Doe']) {{ throw new \\RuntimeException('Failed') }} @endpartial"))
-        ->toThrow(\Illuminate\View\ViewException::class, 'Failed');
+        ->toThrow(ViewException::class, 'Failed');
 
     expect(ob_get_level())->toBe($level)
         ->and((new ReflectionProperty($manager, 'partialStack'))->getValue($manager))->toBe([])
@@ -111,9 +112,9 @@ it('leaves no partial state behind when a mail fails to render', function() {
 
 it('restores the rendering mode when a mail fails to render', function() {
     $manager = resolve(MailManager::class);
-    $template = new \Igniter\System\Models\MailTemplate(['body' => '{{ throw new \\RuntimeException("Failed") }}']);
+    $template = new MailTemplate(['body' => '{{ throw new \\RuntimeException("Failed") }}']);
 
-    expect(fn() => $manager->renderTemplate($template))->toThrow(\Illuminate\View\ViewException::class);
+    expect(fn() => $manager->renderTemplate($template))->toThrow(ViewException::class);
 
     expect((new ReflectionProperty($manager, 'isRenderingHtml'))->getValue($manager))->toBeFalse();
 });
