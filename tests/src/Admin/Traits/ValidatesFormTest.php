@@ -192,3 +192,28 @@ it('validates form request class', function() {
 
     expect($result)->toBe($saveData);
 });
+
+it('drops validated values posted outside the form', function() {
+    $trait = new class
+    {
+        use ValidatesForm;
+
+        public $config = ['request' => TestRequest::class];
+
+        public function testValidateFormWidget(Form $form, mixed $saveData): mixed
+        {
+            return $this->validateFormWidget($form, $saveData);
+        }
+    };
+
+    $form = new class extends Form
+    {
+        public ?array $config = [];
+
+        public function __construct() {}
+    };
+
+    request()->merge(['name' => 'Posted outside the form']);
+
+    expect($trait->testValidateFormWidget($form, ['comment' => 'A comment']))->toBe(['comment' => 'A comment']);
+});
