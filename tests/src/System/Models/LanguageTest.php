@@ -121,6 +121,8 @@ it('does not update translation if text is the same', function() {
 it('updates translation if text is different', function() {
     $language = Language::create(['code' => 'en']);
     Lang::shouldReceive('get')->andReturn('old value');
+    // Saving a translation drops the lines the translator has loaded.
+    Lang::shouldReceive('setLoaded')->with([])->once();
 
     expect($language->updateTranslation('group', 'namespace', 'key', 'new value'))->toBeTrue();
 });
