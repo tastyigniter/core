@@ -63,3 +63,12 @@ it('fails with docs link when a probe is vulnerable', function(): void {
         ])
         ->and($result->meta['custom_probe'])->toBe('Custom secured');
 });
+
+it('reports the web server of the request, not of the worker process', function(): void {
+    // Under Laravel Octane $_SERVER is the worker's: the request carries the web server.
+    app()->instance('request', \Illuminate\Http\Request::create('/', server: ['SERVER_SOFTWARE' => 'FrankenPHP']));
+
+    $meta = (fn() => $this->meta([]))->call(resolve(WebServerSecurityCheck::class));
+
+    expect($meta[lang('igniter::system.system.checks.web_server')])->toBe('FrankenPHP');
+});
