@@ -779,3 +779,10 @@ it('shows a translation edited elsewhere on the next request', function(): void 
 
     expect(__($key))->toBe('Second');
 });
+
+it('does not share the Pagic environment with every view', function(): void {
+    // A shared value outlives the request: it would keep the previous request's controller in memory.
+    resolve('pagic');
+
+    expect(View::getShared())->not->toHaveKey('___env');
+});

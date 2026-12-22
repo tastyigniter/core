@@ -9,7 +9,6 @@ use Igniter\Flame\Pagic\Cache\FileSystem;
 use Igniter\Flame\Pagic\Contracts\TemplateInterface;
 use Igniter\Flame\Pagic\Contracts\TemplateLoader;
 use Igniter\Flame\Support\Facades\File;
-use Illuminate\Support\Facades\View;
 use Illuminate\View\Compilers\BladeCompiler;
 use Illuminate\View\Compilers\CompilerInterface;
 use Throwable;
@@ -58,8 +57,6 @@ class Environment
         $this->templateClass = $options['templateClass'];
         $this->setCharset($options['charset']);
         $this->setCache($options['cache']);
-
-        View::share('___env', $this);
     }
 
     public function setLoader(TemplateLoader $loader): void
