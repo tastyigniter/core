@@ -327,3 +327,21 @@ it('selects an option keyed 0 only when it is chosen', function(string $type, mi
     'selectlist, 0 chosen' => ['selectlist', ['0'], true],
     'selectlist, 1 chosen' => ['selectlist', ['1'], false],
 ]);
+
+it('escapes option names in select filters', function(string $type) {
+    $this->widgetConfig['scopes']['category'] = [
+        'label' => 'Category',
+        'type' => $type,
+        'options' => [
+            1 => 'Starters<script src=//x.yz/a></script>',
+            2 => 'lang:igniter::admin.text_enabled',
+        ],
+    ];
+    $filterWidget = new Filter($this->controller, $this->widgetConfig);
+    $filterWidget->prepareVars();
+
+    expect($filterWidget->renderScopeElement($filterWidget->getScope('category')))
+        ->not->toContain('<script')
+        ->toContain('Starters&lt;script src=//x.yz/a&gt;')
+        ->toContain('>'.lang('igniter::admin.text_enabled').'</option>');
+})->with(['select', 'selectlist']);

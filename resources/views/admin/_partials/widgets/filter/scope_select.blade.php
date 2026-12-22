@@ -10,7 +10,7 @@
             <option
                 value="{{ $key }}"
                 {!! (!is_null($options['active']) && (string)$options['active'] === (string)$key) ? 'selected="selected"' : '' !!}
-            >@lang($value)</option>
+            >{{ is_lang_key((string)$value) ? lang($value) : $value }}</option>
         @endforeach
     </select>
 </div>
