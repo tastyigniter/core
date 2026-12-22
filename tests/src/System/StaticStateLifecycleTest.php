@@ -764,3 +764,18 @@ it('starts a new image manipulation without the previous temporary file', functi
 
     expect((new ReflectionProperty($manipulator, 'tempFilePath'))->getValue($manipulator))->toBeNull();
 });
+
+it('shows a translation edited elsewhere on the next request', function(): void {
+    $key = 'igniter::default.text_octane_check';
+    \Igniter\Flame\Translation\Models\Translation::create([
+        'locale' => 'en', 'namespace' => 'igniter', 'group' => 'default', 'item' => 'text_octane_check', 'text' => 'First',
+    ]);
+    expect(__($key))->toBe('First');
+
+    // Another worker saves the change: it clears the shared cache, but not this worker's loaded lines.
+    \Igniter\Flame\Translation\Models\Translation::query()->where('item', 'text_octane_check')->update(['text' => 'Second']);
+    cache()->flush();
+    nextRequest();
+
+    expect(__($key))->toBe('Second');
+});
