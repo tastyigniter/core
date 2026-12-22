@@ -109,6 +109,9 @@ class ClassLoader
         }
 
         $this->write($this->manifest);
+
+        // A long-running worker builds on every request: write again only once a new class is added.
+        $this->manifestIsDirty = false;
     }
 
     /**
@@ -403,7 +406,9 @@ class ClassLoader
             throw new RuntimeException('The '.$path.' directory must be present and writable.');
         }
 
-        $this->files->put(
+        // Written to a temporary file and moved into place, so a request in another
+        // worker never reads a half-written manifest.
+        $this->files->replace(
             $this->manifestPath, '<?php return '.var_export($manifest, true).';',
         );
     }
