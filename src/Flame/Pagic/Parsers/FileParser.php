@@ -38,7 +38,7 @@ class FileParser
         $className = $data['className'];
 
         if (!$className || !class_exists($className)) {
-            $this->fileCache->load($data['filePath']);
+            $this->loadClassFile($data['filePath']);
         }
 
         if ((!$className || !class_exists($className)) && ($data = $this->handleCorruptCache($data))) {
@@ -90,9 +90,6 @@ class FileParser
         $code = trim($this->object->code ?? '');
         $parentClass = trim($this->object->getCodeClassParent());
 
-        $uniqueName = bin2hex(random_bytes(16));
-        $className = 'Pagic'.$uniqueName.'Class';
-
         $code = preg_replace('/^\s*function/m', 'public function', $code);
         $code = preg_replace('/^\<\?php/', '', (string)$code);
         $code = preg_replace('/^\<\?/', '', (string)preg_replace('/\?>$/', '', (string)$code));
@@ -105,6 +102,13 @@ class FileParser
         if (!empty($parentClass)) {
             $parentClass = ' extends '.$parentClass;
         }
+
+        // Named after the compiled source, so every worker gives the same template the same class.
+        // A changed template gets a new name, and a class already declared in this process is never
+        // declared again (long-running workers keep classes between requests).
+        $className = 'Pagic'.md5(implode("\n", [
+            $this->object->getFilePath(), $parentClass, implode('', $imports[0]), $code,
+        ])).'Class';
 
         $fileContents = '<?php '.PHP_EOL;
         $fileContents .= sprintf('/* %s */', $this->object->getFilePath()).PHP_EOL;
@@ -119,11 +123,30 @@ class FileParser
         $fileContents .= '}'.PHP_EOL;
 
         // Evaluates PHP content in order to detect syntax errors
-        eval('?>'.$fileContents);
+        if (!class_exists($className, false)) {
+            eval('?>'.$fileContents);
+        }
 
         $this->fileCache->write($path, $fileContents);
 
         return $className;
+    }
+
+    /**
+     * Loads the compiled file unless the class it declares is already loaded. The file
+     * path is fixed while its class changes with the template, so it is included every
+     * time it holds a class this process has not seen.
+     */
+    protected function loadClassFile(string $path): void
+    {
+        if (!File::isFile($path)) {
+            return;
+        }
+
+        $className = $this->extractClassFromFile($path);
+        if ($className && !class_exists($className, false)) {
+            $this->fileCache->load($path);
+        }
     }
 
     protected function handleCorruptCache(array $data): array
