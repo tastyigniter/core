@@ -255,6 +255,15 @@ class Theme
         return $this->active;
     }
 
+    /**
+     * Runs the theme's (and its parent's) theme.php for the current request.
+     *
+     * It runs on every storefront request, so it may do per-request work such as adding
+     * JavaScript variables. Under a long-running server (Laravel Octane) the same process
+     * serves many requests, so theme.php must not declare functions, classes or constants
+     * (a second request fails with "cannot redeclare") and must not add event listeners
+     * (they pile up, one more per request). Put those in an extension instead.
+     */
     public function loadThemeFile(): void
     {
         if (File::exists($path = $this->getPath().'/theme.php')) {
