@@ -8,6 +8,7 @@ use Facades\Igniter\System\Helpers\SystemHelper;
 use Igniter\Flame\Support\RequestCache;
 use Igniter\System\Health\Checks\PhpCheck;
 use Igniter\System\Health\Result;
+use Illuminate\Http\Request;
 use Mockery;
 
 function setPhpCheckCliData(?array $data): void
@@ -187,7 +188,7 @@ it('returns empty cli data when the cli binary fails', function(): void {
 
 it('reports the web server of the request, not of the worker process', function(): void {
     // Under Laravel Octane $_SERVER is the worker's: the request carries the web server.
-    app()->instance('request', \Illuminate\Http\Request::create('/', server: ['SERVER_SOFTWARE' => 'FrankenPHP']));
+    app()->instance('request', Request::create('/', server: ['SERVER_SOFTWARE' => 'FrankenPHP']));
 
     expect((fn() => $this->context()['server'])->call(makePhpCheck()))->toBe('FrankenPHP');
 });

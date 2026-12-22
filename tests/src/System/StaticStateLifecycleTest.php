@@ -15,6 +15,7 @@ use Igniter\Admin\Facades\AdminMenu;
 use Igniter\Admin\Providers\FormServiceProvider;
 use Igniter\Admin\Providers\MenuItemServiceProvider;
 use Igniter\Admin\ServiceProvider as AdminServiceProvider;
+use Igniter\Flame\Database\Attach\Manipulator;
 use Igniter\Flame\Database\Attach\MediaAdder;
 use Igniter\Flame\Filesystem\Filesystem;
 use Igniter\Flame\Pagic\Model as PagicModel;
@@ -22,6 +23,7 @@ use Igniter\Flame\Pagic\PagicServiceProvider;
 use Igniter\Flame\Pagic\Router as PagicRouter;
 use Igniter\Flame\Support\Extendable;
 use Igniter\Flame\Support\Facades\Igniter;
+use Igniter\Flame\Translation\Models\Translation;
 use Igniter\Main\Classes\MainController;
 use Igniter\Main\Classes\MediaItem;
 use Igniter\Main\Classes\RouteRegistrar;
@@ -753,11 +755,11 @@ it('gives each request its own instance of the services that hold request state'
     'assets' => ['assets'],
     'pagic' => ['pagic'],
     'MediaAdder' => [MediaAdder::class],
-    'Manipulator' => [\Igniter\Flame\Database\Attach\Manipulator::class],
+    'Manipulator' => [Manipulator::class],
 ]);
 
 it('starts a new image manipulation without the previous temporary file', function(): void {
-    $manipulator = resolve(\Igniter\Flame\Database\Attach\Manipulator::class);
+    $manipulator = resolve(Manipulator::class);
     (new ReflectionProperty($manipulator, 'tempFilePath'))->setValue($manipulator, '/tmp/previous.jpg');
 
     $manipulator->useFile('next.jpg');
@@ -767,13 +769,13 @@ it('starts a new image manipulation without the previous temporary file', functi
 
 it('shows a translation edited elsewhere on the next request', function(): void {
     $key = 'igniter::default.text_octane_check';
-    \Igniter\Flame\Translation\Models\Translation::create([
+    Translation::create([
         'locale' => 'en', 'namespace' => 'igniter', 'group' => 'default', 'item' => 'text_octane_check', 'text' => 'First',
     ]);
     expect(__($key))->toBe('First');
 
     // Another worker saves the change: it clears the shared cache, but not this worker's loaded lines.
-    \Igniter\Flame\Translation\Models\Translation::query()->where('item', 'text_octane_check')->update(['text' => 'Second']);
+    Translation::query()->where('item', 'text_octane_check')->update(['text' => 'Second']);
     cache()->flush();
     nextRequest();
 
