@@ -46,7 +46,7 @@
         if (!$form.length)
             return
 
-        $form.find('[data-status-comment]').html(status.status_comment)
+        $form.find('[data-status-comment]').val(status.status_comment)
         $form.find('[data-status-notify]').prop('checked', status.notify_customer)
     }
 
