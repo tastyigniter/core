@@ -69,7 +69,7 @@ abstract class Model extends EloquentModel
     {
         parent::__construct($attributes);
         $this->addObservableEvents(['fetching', 'fetched']);
-        $this->bootNicerEvents();
+        static::bootNicerEvents();
         $this->extendableConstruct();
         $this->fill($attributes);
 
@@ -77,6 +77,19 @@ abstract class Model extends EloquentModel
             self::$primitiveCastTypes[] = 'time';
             self::$primitiveCastTypes[] = 'serialize';
         }
+    }
+
+    /**
+     * Bind the nicer events while the model boots, after its traits and before its observers.
+     *
+     * The constructor only binds them once the model has booted, too late for afterBoot().
+     */
+    #[Override]
+    protected static function bootTraits()
+    {
+        static::whenBooted(static fn() => static::bootNicerEvents());
+
+        parent::bootTraits();
     }
 
     /**
@@ -279,7 +292,7 @@ abstract class Model extends EloquentModel
     /**
      * Bind some nicer events to this model, in the format of method overrides.
      */
-    protected function bootNicerEvents()
+    protected static function bootNicerEvents()
     {
         $class = static::class;
 
