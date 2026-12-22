@@ -60,6 +60,11 @@ class MediaUploadValidator
             throw new ApplicationException(lang('igniter::main.media_manager.alert_dotfile_not_allowed'));
         }
 
+        // Markup characters have no place in a filename and are dangerous wherever the name is displayed
+        if (strpbrk($basename, '<>"') !== false) {
+            throw new ApplicationException(lang('igniter::main.media_manager.alert_invalid_file_name'));
+        }
+
         $lowerBasename = strtolower($basename);
         $lowerName = strtolower(pathinfo($basename, PATHINFO_FILENAME));
 
