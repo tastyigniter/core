@@ -29,7 +29,8 @@ class DatabaseServiceProvider extends BaseDatabaseServiceProvider
 
         parent::register();
 
-        $this->app->singleton(Manipulator::class);
+        // Scoped: it holds the file being worked on (see the Octane audit, CORE-17).
+        $this->app->scoped(Manipulator::class);
         // A new one each time: it holds the file being added until the model is saved.
         $this->app->bind(MediaAdder::class);
         $this->app->singleton(MemoryCache::class);

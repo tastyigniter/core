@@ -36,7 +36,8 @@ class TranslationServiceProvider extends BaseServiceProvider
             return $trans;
         });
 
-        $this->app->singleton('translator.localization', fn(Application $app): Localization => new Localization($app['request'], $app['config']));
+        // Scoped: it holds request state (see the Octane audit, CORE-17), so each request gets its own.
+        $this->app->scoped('translator.localization', fn(Application $app): Localization => new Localization($app['request'], $app['config']));
 
         $this->app->alias('translator', Translator::class);
         $this->app->alias('translator.localization', Localization::class);

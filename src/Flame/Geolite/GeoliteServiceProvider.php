@@ -17,7 +17,8 @@ class GeoliteServiceProvider extends ServiceProvider
     #[Override]
     public function register(): void
     {
-        $this->app->singleton('geocoder', fn($app): Geocoder => new Geocoder($app));
+        // Scoped: it holds request state (see the Octane audit, CORE-17), so each request gets its own.
+        $this->app->scoped('geocoder', fn($app): Geocoder => new Geocoder($app));
 
         $this->app->singleton('geolite', fn(): Geolite => new Geolite);
 

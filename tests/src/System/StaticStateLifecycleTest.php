@@ -736,3 +736,31 @@ it('routes a page changed in the same second the theme routes were built from it
         File::deleteDirectory(dirname($themePath));
     }
 });
+
+it('gives each request its own instance of the services that hold request state', function(string $abstract): void {
+    // Resolved while the worker boots, as adding one to octane.warm would do.
+    $first = resolve($abstract);
+
+    nextRequest();
+
+    expect(resolve($abstract))->not->toBe($first);
+})->with([
+    'flash' => ['flash'],
+    'currency' => ['currency'],
+    'form' => ['form'],
+    'translator.localization' => ['translator.localization'],
+    'geocoder' => ['geocoder'],
+    'assets' => ['assets'],
+    'pagic' => ['pagic'],
+    'MediaAdder' => [MediaAdder::class],
+    'Manipulator' => [\Igniter\Flame\Database\Attach\Manipulator::class],
+]);
+
+it('starts a new image manipulation without the previous temporary file', function(): void {
+    $manipulator = resolve(\Igniter\Flame\Database\Attach\Manipulator::class);
+    (new ReflectionProperty($manipulator, 'tempFilePath'))->setValue($manipulator, '/tmp/previous.jpg');
+
+    $manipulator->useFile('next.jpg');
+
+    expect((new ReflectionProperty($manipulator, 'tempFilePath'))->getValue($manipulator))->toBeNull();
+});

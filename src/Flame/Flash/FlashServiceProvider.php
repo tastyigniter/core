@@ -17,6 +17,7 @@ class FlashServiceProvider extends ServiceProvider
     {
         $this->app->bind(FlashStore::class);
 
-        $this->app->singleton('flash', FlashBag::class);
+        // Scoped: it holds request state (see the Octane audit, CORE-17), so each request gets its own.
+        $this->app->scoped('flash', FlashBag::class);
     }
 }
