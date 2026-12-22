@@ -24,6 +24,7 @@ use Igniter\Flame\Support\Extendable;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Classes\MainController;
 use Igniter\Main\Classes\MediaItem;
+use Igniter\Main\Classes\RouteRegistrar;
 use Igniter\Main\Classes\ThemeManager;
 use Igniter\Main\Events\ThemeGetActiveEvent;
 use Igniter\Main\Models\Theme as ThemeModel;
@@ -49,6 +50,7 @@ use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Events\Routing;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\File;
@@ -647,8 +649,90 @@ it('keeps the routes when rebuilding the theme routes fails', function(): void {
     nextRequest();
     $routes = app('router')->getRoutes();
     Event::listen('igniter.main.registerRoutes', fn() => throw new RuntimeException('Broken page'));
+    RouteRegistrar::forgetBuiltThemeRoutes();
 
     expect(fn() => nextRequest())->toThrow(RuntimeException::class, 'Broken page')
         ->and(app('router')->getRoutes())->toBe($routes)
         ->and(app('router')->getGroupStack())->toBe([]);
+});
+
+/**
+ * Dates the theme's folders and theme.json a few seconds back, as files changed before the
+ * current second: a file changed within the second the routes are built is checked again.
+ */
+function settleLifecycleTheme(string $themePath): void
+{
+    foreach ([$themePath.'/_pages', $themePath.'/theme.json'] as $path) {
+        touch($path, time() - 10);
+    }
+}
+
+it('keeps the theme routes while the theme and its pages are unchanged', function(): void {
+    $themePath = makeLifecycleTheme();
+    writeThemePage($themePath, 'lifecycle-page', '/lifecycle-page');
+    settleLifecycleTheme($themePath);
+    $activeTheme = 'lifecycle-theme';
+    activateTheme($activeTheme);
+
+    try {
+        nextRequest();
+        $routes = app('router')->getRoutes();
+
+        nextRequest();
+        nextRequest();
+        expect(app('router')->getRoutes())->toBe($routes);
+
+        // Another package rebuilds its own routes into a new collection: no theme rebuild follows.
+        $replaced = new RouteCollection;
+        foreach ($routes->getRoutes() as $route) {
+            $replaced->add($route);
+        }
+
+        app('router')->setRoutes($replaced);
+        nextRequest();
+        expect(app('router')->getRoutes())->toBe($replaced);
+        $routes = $replaced;
+
+        // A page file changed outside the admin, for example by a deploy.
+        writeThemePage($themePath, 'lifecycle-other', '/lifecycle-other');
+        settleLifecycleTheme($themePath);
+        nextRequest();
+        expect(app('router')->getRoutes())->not->toBe($routes)
+            ->and(Route::has('igniter.theme.lifecycle-other'))->toBeTrue();
+
+        $routes = app('router')->getRoutes();
+        nextRequest();
+        expect(app('router')->getRoutes())->toBe($routes);
+    } finally {
+        File::deleteDirectory(dirname($themePath));
+    }
+});
+
+it('routes a page changed in the same second the theme routes were built from it', function(): void {
+    $themePath = makeLifecycleTheme();
+    $activeTheme = 'lifecycle-theme';
+    activateTheme($activeTheme);
+    $page = $themePath.'/_pages/lifecycle-page.blade.php';
+
+    try {
+        // Start at the beginning of a second, so the page is built and changed within it.
+        time_sleep_until(floor(microtime(true)) + 1);
+        $changedAt = time();
+        writeThemePage($themePath, 'lifecycle-page', '/lifecycle-aaaa');
+        touch($page, $changedAt);
+        touch(dirname($page), $changedAt);
+        nextRequest();
+        expect(Route::has('igniter.theme.lifecycle-page'))->toBeTrue();
+
+        // Same size and the same modification time: only the content changed.
+        writeThemePage($themePath, 'lifecycle-page', '/lifecycle-bbbb');
+        touch($page, $changedAt);
+        expect(time())->toBe($changedAt);
+        nextRequest();
+
+        expect(app('router')->getRoutes()->match(Request::create('/lifecycle-bbbb'))->getName())
+            ->toBe('igniter.theme.lifecycle-page');
+    } finally {
+        File::deleteDirectory(dirname($themePath));
+    }
 });
