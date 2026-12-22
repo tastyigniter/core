@@ -13,7 +13,7 @@ use Illuminate\View\Factory;
 
 class Igniter
 {
-    protected const string VERSION = 'v4.6.4';
+    protected const string VERSION = 'v4.6.5';
 
     /**
      * The base path for extensions.
