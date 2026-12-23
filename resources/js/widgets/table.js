@@ -27,6 +27,7 @@
         resizable: true,
         paginationLoop: false,
         useAjax: false,
+        escape: true,
     }
 
     Table.prototype.init = function () {

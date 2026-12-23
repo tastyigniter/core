@@ -119,11 +119,12 @@ trait ValidatesForm
 
         // if we don't have in config then fallback to a FormRequest class
         if (property_exists($this, 'config') && $requestClass = array_get($this->config, 'request')) {
-            $validated = array_merge($validated,
+            $validated = array_merge($validated, $this->onlyFormData(
                 $this->resolveFormRequest($requestClass, function($request) use ($saveData) {
                     $request->merge($saveData);
                 })->validated(),
-            );
+                $saveData,
+            ));
         }
 
         return $validated ?: $saveData;
@@ -132,6 +133,16 @@ trait ValidatesForm
     protected function validateFormRequest(?string $requestClass, callable $callback): array
     {
         return $this->resolveFormRequest($requestClass, $callback)->validated() ?? [];
+    }
+
+    /**
+     * A form request validates the whole HTTP request, so its validated data can hold values
+     * posted outside the form. Keep only the fields the form itself collected, so a field
+     * removed from the form, or disabled, can not be saved by posting it separately.
+     */
+    protected function onlyFormData(array $validated, mixed $saveData): array
+    {
+        return array_intersect_key($validated, array_undot((array)$saveData));
     }
 
     protected function resolveFormRequest(string $requestClass, callable $callback): FormRequest

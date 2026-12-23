@@ -354,6 +354,19 @@ class Lists extends BaseWidget
     }
 
     /**
+     * Returns a query limited to the records this list may show to the current user, such as
+     * those of their locations, whatever filter or search is applied to the list.
+     */
+    public function newScopedQuery(): Builder
+    {
+        $query = $this->model->newQuery()->select($this->model->getTable().'.*');
+
+        $this->fireSystemEvent('admin.list.extendQueryBefore', [$query]);
+
+        return $this->fireSystemEvent('admin.list.extendQuery', [$query]) ?: $query;
+    }
+
+    /**
      * Returns all the records from the supplied model, after filtering.
      */
     protected function getRecords(): Collection|LengthAwarePaginator

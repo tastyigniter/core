@@ -430,9 +430,9 @@ class FormController extends ControllerAction
     protected function validateSaveData(Model $model, mixed $saveData): bool|array
     {
         if (!is_null($requestClass = $this->getConfig($this->context.'[request]', $this->getConfig('request')))) {
-            return $this->validateFormRequest($requestClass, function(FormRequest $request) use ($saveData) {
+            return $this->onlyFormData($this->validateFormRequest($requestClass, function(FormRequest $request) use ($saveData) {
                 $request->merge($saveData);
-            });
+            }), $saveData);
         }
 
         if (($validated = $this->controller->formValidate($model, $this->formWidget)) === false) {

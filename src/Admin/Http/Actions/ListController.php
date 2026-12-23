@@ -111,17 +111,15 @@ class ListController extends ControllerAction
             $alias = $this->primaryAlias;
         }
 
-        $listConfig = $this->makeConfig($this->listConfig[$alias], $this->requiredConfig);
+        if (!$this->listWidgets) {
+            $this->makeLists();
+        }
 
-        $modelClass = $listConfig['model'];
-        $model = new $modelClass;
-        $model = $this->controller->listExtendModel($model, $alias);
-
-        $query = $model->newQuery();
-        $this->controller->listExtendQueryBefore($query, $alias);
-
-        $query->whereIn($model->getKeyName(), $checkedIds);
-        $records = $query->get();
+        // Limit the records to those the list shows this user, see Lists::newScopedQuery()
+        $listWidget = $this->listWidgets[$alias];
+        $records = $listWidget->newScopedQuery()
+            ->whereIn($listWidget->model->getQualifiedKeyName(), $checkedIds)
+            ->get();
 
         // Delete records
         if ($count = $records->count()) {

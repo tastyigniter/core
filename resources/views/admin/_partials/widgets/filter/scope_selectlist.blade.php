@@ -20,7 +20,7 @@
                 <option
                     value="{{ $key }}"
                     {!! in_array((string)$key, array_map(strval(...), array_filter($options['active'], filled(...))), true) ? 'selected="selected"' : '' !!}
-                >@lang($value)</option>
+                >{{ is_lang_key((string)$value) ? lang($value) : $value }}</option>
             @endforeach
         </select>
     </div>

@@ -4,6 +4,12 @@
 +function ($) {
     "use strict";
 
+    var escapeHtml = function (value) {
+        return String(value ?? '').replace(/[&<>"']/g, function (char) {
+            return '&#'+char.charCodeAt(0)+';'
+        })
+    }
+
     if ($.ti === undefined) $.ti = {}
 
     if ($.ti.mediaManager === undefined)
@@ -263,21 +269,31 @@
             if (itemFileType === 'image')
                 previewSelector = '[data-media-image-selection-template]'
 
-            previewTemplate = container.querySelector(previewSelector).innerHTML
-                .replace('{fileType}', itemFileType)
-                .replace('{src}', item.getAttribute('data-media-item-url'))
-                .replace('{url}', item.getAttribute('data-media-item-url'))
+            // Item values come from uploaded files, so escape them before they become markup
+            var fillTemplate = function (template, values) {
+                return template.replace(/\{(\w+)\}/g, function (placeholder, key) {
+                    return key in values ? escapeHtml(values[key]) : placeholder
+                })
+            }
+
+            previewTemplate = fillTemplate(container.querySelector(previewSelector).innerHTML, {
+                fileType: itemFileType,
+                src: item.getAttribute('data-media-item-url'),
+                url: item.getAttribute('data-media-item-url'),
+            })
 
             template = container.querySelector('[data-media-single-selection-template]').innerHTML
-            previewContainer.innerHTML = template
-                .replace('{name}', item.getAttribute('data-media-item-name'))
-                .replace('{size}', item.getAttribute('data-media-item-size'))
-                .replace('{dimension}', item.getAttribute('data-media-item-dimension'))
-                .replace('{src}', item.getAttribute('data-media-item-url'))
-                .replace('{url}', item.getAttribute('data-media-item-url'))
-                .replace('{path}', item.getAttribute('data-media-item-path'))
-                .replace('{modified}', item.getAttribute('data-media-item-modified'))
-                .replace('<div data-media-preview-placeholder></div>', previewTemplate)
+            previewContainer.innerHTML = fillTemplate(template, {
+                name: item.getAttribute('data-media-item-name'),
+                size: item.getAttribute('data-media-item-size'),
+                dimension: item.getAttribute('data-media-item-dimension'),
+                src: item.getAttribute('data-media-item-url'),
+                url: item.getAttribute('data-media-item-url'),
+                path: item.getAttribute('data-media-item-path'),
+                modified: item.getAttribute('data-media-item-modified'),
+            }).replace('<div data-media-preview-placeholder></div>', function () {
+                return previewTemplate
+            })
         }
         // No selection
         else if (items.length == 0) {
