@@ -77,8 +77,7 @@ class PhpCheck extends Check
         return [
             'cli' => $cli,
             'cliVersion' => $cli['version'] ?? lang('igniter::system.system.checks.unavailable'),
-            // The request's server values: under Laravel Octane $_SERVER is the worker's, not the request's.
-            'server' => request()->server('SERVER_SOFTWARE') ?? lang('igniter::system.system.checks.unknown'),
+            'server' => SystemHelper::webServerName() ?? lang('igniter::system.system.checks.unknown'),
             'webBytes' => $webBytes,
             'cliBytes' => $cliBytes,
             'required' => $required,

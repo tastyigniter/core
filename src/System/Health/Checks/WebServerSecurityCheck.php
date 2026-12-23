@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Igniter\System\Health\Checks;
 
+use Facades\Igniter\System\Helpers\SystemHelper;
 use Igniter\System\Health\Check;
 use Igniter\System\Health\Result;
 use Igniter\System\Health\WebServerSecurityProbes;
@@ -68,8 +69,7 @@ class WebServerSecurityCheck extends Check
     protected function meta(array $context): array
     {
         $meta = [
-            // The request's server values: under Laravel Octane $_SERVER is the worker's, not the request's.
-            lang('igniter::system.system.checks.web_server') => request()->server('SERVER_SOFTWARE') ?? lang('igniter::system.system.checks.unknown'),
+            lang('igniter::system.system.checks.web_server') => SystemHelper::webServerName() ?? lang('igniter::system.system.checks.unknown'),
         ];
 
         foreach ($context as $key => $probe) {
