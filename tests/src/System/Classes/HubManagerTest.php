@@ -22,9 +22,7 @@ it('prepares request correctly', function() {
         'igniter-system.edgeUpdates' => true,
         'igniter-system.carteKey' => 'carte_key',
     ]);
-    // A web request served by a Laravel Octane worker on a CLI server: a console process.
-    App::partialMock()->shouldReceive('runningInConsole')->andReturnTrue();
-    app()->instance('request', \Illuminate\Http\Request::create('https://example.com/admin/updates'));
+    App::partialMock()->shouldReceive('runningInConsole')->andReturnFalse();
     $expectedResponse = ['data' => []];
     Http::fake(['https://api.tastyigniter.com/v2/items' => Http::response($expectedResponse)]);
 
@@ -216,8 +214,9 @@ it('publishes translations', function() {
     expect($result)->toBe($expectedResponse);
 });
 
-it('does not send the host and user IP headers outside a web request', function() {
-    app()->instance('request', new \Illuminate\Http\Request);
+it('does not send the host and user IP headers from the console', function() {
+    // Artisan commands have a made-up request too, so the request cannot tell them apart.
+    expect(request()->server('REQUEST_METHOD'))->toBe('GET');
     Http::fake(['https://api.tastyigniter.com/v2/items' => Http::response(['data' => []])]);
 
     $this->hubManager->listItems([]);

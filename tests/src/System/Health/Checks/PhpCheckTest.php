@@ -8,7 +8,6 @@ use Facades\Igniter\System\Helpers\SystemHelper;
 use Igniter\Flame\Support\RequestCache;
 use Igniter\System\Health\Checks\PhpCheck;
 use Igniter\System\Health\Result;
-use Illuminate\Http\Request;
 use Mockery;
 
 function setPhpCheckCliData(?array $data): void
@@ -31,6 +30,7 @@ beforeEach(function(): void {
     setPhpCheckCliData(['version' => '8.3.0', 'ini' => ['memory_limit' => '512M']]);
     SystemHelper::shouldReceive('phpIniValueInBytes')->with('memory_limit')->andReturn(512 * 1024 * 1024)->byDefault();
     SystemHelper::shouldReceive('phpSizeInBytes')->with('512M')->andReturn(512 * 1024 * 1024)->byDefault();
+    SystemHelper::shouldReceive('webServerName')->andReturnNull()->byDefault();
 });
 
 afterEach(function(): void {
@@ -186,9 +186,8 @@ it('returns empty cli data when the cli binary fails', function(): void {
         ->and($result->meta[lang('igniter::system.system.checks.memory_cli')])->toBe(lang('igniter::system.system.checks.unavailable'));
 });
 
-it('reports the web server of the request, not of the worker process', function(): void {
-    // Under Laravel Octane $_SERVER is the worker's: the request carries the web server.
-    app()->instance('request', Request::create('/', server: ['SERVER_SOFTWARE' => 'FrankenPHP']));
+it('reports the web server', function(): void {
+    SystemHelper::shouldReceive('webServerName')->andReturn('FrankenPHP');
 
     expect((fn() => $this->context()['server'])->call(makePhpCheck()))->toBe('FrankenPHP');
 });

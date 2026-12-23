@@ -7,6 +7,7 @@ namespace Igniter\System\Classes;
 use Facades\Igniter\System\Helpers\SystemHelper;
 use Igniter\Flame\Exception\SystemException;
 use Igniter\Flame\Support\Facades\Igniter;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -110,9 +111,7 @@ class HubManager
             $headers['Authorization'] = 'Bearer '.$siteKey;
         }
 
-        // Only for a web request. Laravel Octane on a CLI server (Swoole, RoadRunner) runs web
-        // requests in a console process, so ask the request rather than runningInConsole().
-        if (request()->server->has('REQUEST_METHOD')) {
+        if (!App::runningInConsole()) {
             $headers['X-Igniter-Host'] = gethostname() ?: 'unknown';
             $headers['X-Igniter-User-Ip'] = request()->ip();
         }
