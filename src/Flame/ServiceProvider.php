@@ -29,6 +29,7 @@ use Igniter\Flame\Providers\UrlServiceProvider;
 use Igniter\Flame\Scaffold\ScaffoldServiceProvider;
 use Igniter\Flame\Support\ClassLoader;
 use Igniter\Flame\Support\Facades\Igniter;
+use Igniter\Flame\Support\Igniter as IgniterSupport;
 use Igniter\Flame\Support\MediaUploadValidator;
 use Igniter\Flame\Support\RequestCache;
 use Igniter\Flame\Translation\Middleware\Localization;
@@ -72,7 +73,9 @@ class ServiceProvider extends \Illuminate\Support\ServiceProvider
     #[Override]
     public function register(): void
     {
-        $this->app->singleton(Igniter::class);
+        // The class behind the facade, not the facade itself: long-running workers clear resolved
+        // facades between requests and jobs, and would otherwise lose everything registered at boot.
+        $this->app->singleton(IgniterSupport::class);
 
         $this->mergeConfigFiles();
 
