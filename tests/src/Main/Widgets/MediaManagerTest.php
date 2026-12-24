@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Igniter\Tests\Main\Widgets;
 
+use Igniter\Flame\Exception\ApplicationException;
 use Igniter\Flame\Exception\FlashException;
 use Igniter\Flame\Support\Facades\File;
 use Igniter\Main\Classes\MediaLibrary;
@@ -14,6 +15,7 @@ use Igniter\User\Models\User;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 beforeEach(function() {
@@ -243,9 +245,22 @@ it('throws exception when folder already exist in onRenameFolder', function() {
     app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
     $mediaLibrary->shouldReceive('getConfig')->with('enable_rename', null)->andReturnTrue();
     $mediaLibrary->shouldReceive('exists')->with('/test-folder')->andReturnTrue();
+    $mediaLibrary->shouldReceive('folderExists')->with('/test-folder')->andReturnTrue();
     $mediaLibrary->shouldReceive('exists')->with('/existing-folder')->andReturnTrue();
     expect(fn() => $this->mediaManagerWidget->onRenameFolder())
         ->toThrow(FlashException::class, lang('igniter::main.media_manager.alert_file_exists'));
+});
+
+it('throws exception when path is a file in onRenameFolder', function() {
+    Storage::fake('public');
+    $mediaLibrary = resolve(MediaLibrary::class);
+    $mediaLibrary->put('/note.txt', 'note');
+    request()->request->add(['path' => '/note.txt', 'name' => 'note.html']);
+
+    expect(fn() => $this->mediaManagerWidget->onRenameFolder())
+        ->toThrow(FlashException::class, lang('igniter::main.media_manager.alert_invalid_path'))
+        ->and($mediaLibrary->exists('/note.txt'))->toBeTrue()
+        ->and($mediaLibrary->exists('/note.html'))->toBeFalse();
 });
 
 it('renames a folder', function() {
@@ -256,6 +271,7 @@ it('renames a folder', function() {
     app()->instance(MediaLibrary::class, $mediaLibrary = mock(MediaLibrary::class)->makePartial());
     $mediaLibrary->shouldReceive('getConfig')->with('enable_rename', null)->andReturnTrue();
     $mediaLibrary->shouldReceive('exists')->with('/test-folder')->andReturnTrue();
+    $mediaLibrary->shouldReceive('folderExists')->with('/test-folder')->andReturnTrue();
     $mediaLibrary->shouldReceive('exists')->with('/new-folder')->andReturnFalse();
     $mediaLibrary->shouldReceive('rename')->with('/test-folder', '/new-folder')->once();
     $mediaLibrary->shouldReceive('resetCache')->once();
@@ -344,6 +360,17 @@ it('throws exception when destination file already exist in onRenameFile', funct
     $mediaLibrary->shouldReceive('exists')->with('/test-folder/existing-file.png')->andReturnTrue();
     expect(fn() => $this->mediaManagerWidget->onRenameFile())
         ->toThrow(FlashException::class, lang('igniter::main.media_manager.alert_file_exists'));
+});
+
+it('throws exception when the extension changes in onRenameFile', function() {
+    Storage::fake('public');
+    $mediaLibrary = resolve(MediaLibrary::class);
+    $mediaLibrary->put('/docs/note.txt', 'note');
+    request()->request->add(['path' => '/docs', 'file' => 'note.txt', 'name' => 'note.svg']);
+
+    expect(fn() => $this->mediaManagerWidget->onRenameFile())
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_extension_changed'))
+        ->and($mediaLibrary->exists('/docs/note.txt'))->toBeTrue();
 });
 
 it('renames a file', function() {

@@ -77,6 +77,7 @@ return [
         'alert_file_exists' => 'File/Folder already exists',
         'alert_file_not_found' => 'Permission denied or file not found',
         'alert_extension_not_allowed' => 'File extension is not allowed.',
+        'alert_extension_changed' => 'The file extension cannot be changed.',
         'alert_permission' => 'Warning: You do not have permission to %s, contact system administrator.',
         'alert_new_folder_disabled' => 'Creating new folder is disabled, check image/media manager settings.',
         'alert_rename_disabled' => 'Renaming file/folder is disabled, check image/media manager settings.',

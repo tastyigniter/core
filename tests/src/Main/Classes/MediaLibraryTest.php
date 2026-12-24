@@ -178,10 +178,49 @@ it('moves a file when moveFile is called', function() {
 it('renames a file when rename is called', function() {
     $filesystem = mock(Filesystem::class);
     Storage::shouldReceive('disk')->andReturn($filesystem);
+    $filesystem->shouldReceive('directoryExists')->andReturnFalse();
     $filesystem->shouldReceive('move')->andReturnTrue();
 
     expect($this->mediaLibrary->rename('old-file.jpg', 'new-file.jpg'))->toBeTrue();
 });
+
+it('refuses to rename a file to another extension or a blocked name', function(string $newName) {
+    Storage::fake('public');
+    Storage::disk('public')->put($this->mediaLibrary->getMediaPath('note.txt'), 'note');
+
+    expect(fn() => $this->mediaLibrary->rename('note.txt', $newName))->toThrow(ApplicationException::class)
+        ->and($this->mediaLibrary->exists('note.txt'))->toBeTrue()
+        ->and($this->mediaLibrary->exists($newName))->toBeFalse();
+})->with(['note.svg', 'note.html', 'note.php', '.htaccess', '.note.txt', 'web.config.txt', 'note']);
+
+it('keeps the extension check when only the case differs', function() {
+    Storage::fake('public');
+    Storage::disk('public')->put($this->mediaLibrary->getMediaPath('note.TXT'), 'note');
+
+    expect($this->mediaLibrary->rename('note.TXT', 'renamed.txt'))->toBeTrue()
+        ->and($this->mediaLibrary->exists('renamed.txt'))->toBeTrue();
+});
+
+it('renames a folder but not to a hidden one', function() {
+    Storage::fake('public');
+    $this->mediaLibrary->makeFolder('menus');
+
+    expect(fn() => $this->mediaLibrary->rename('menus', '.menus'))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_dotfile_not_allowed'))
+        ->and($this->mediaLibrary->rename('menus', 'menus.v2'))->toBeTrue()
+        ->and($this->mediaLibrary->folderExists('menus.v2'))->toBeTrue()
+        ->and($this->mediaLibrary->folderExists('menus'))->toBeFalse();
+});
+
+it('refuses to move or copy a file over one with another extension', function(string $method) {
+    Storage::fake('public');
+    Storage::disk('public')->put($this->mediaLibrary->getMediaPath('note.txt'), 'note');
+    Storage::disk('public')->put($this->mediaLibrary->getMediaPath('logo.svg'), 'logo');
+
+    expect(fn() => $this->mediaLibrary->$method('/note.txt/.', '/logo.svg/.'))
+        ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_extension_changed'))
+        ->and($this->mediaLibrary->get('logo.svg'))->toBe('logo');
+})->with(['moveFile', 'copyFile']);
 
 it('deletes multiple files when deleteFiles is called', function() {
     $filesystem = mock(Filesystem::class);

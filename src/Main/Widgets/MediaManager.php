@@ -277,6 +277,11 @@ class MediaManager extends BaseWidget
         ]);
 
         $path = trim((string)array_get($validated, 'path'));
+
+        throw_unless($mediaLibrary->folderExists($path), new FlashException(
+            lang('igniter::main.media_manager.alert_invalid_path'),
+        ));
+
         $newPath = Str::deduplicate(File::dirname($path).'/'.trim((string)array_get($validated, 'name')), DIRECTORY_SEPARATOR);
 
         throw_if($mediaLibrary->exists($newPath), new FlashException(
