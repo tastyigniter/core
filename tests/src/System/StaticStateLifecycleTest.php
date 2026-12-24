@@ -836,3 +836,23 @@ it('adds no listener per request when the notification manager is loaded once', 
     expect($sendInNewRequest())->toBe($loaded)
         ->and($sendInNewRequest())->toBe($loaded);
 });
+
+it('keeps what was registered at boot when a long-running worker clears the facades', function(): void {
+    $igniter = Igniter::getFacadeRoot();
+    $migrationPaths = Igniter::migrationPath();
+    $controllerPaths = Igniter::controllerPath();
+    $prunableModels = Igniter::prunableModels();
+
+    expect($migrationPaths)->not->toBeEmpty()
+        ->and($controllerPaths)->not->toBeEmpty()
+        ->and($prunableModels)->not->toBeEmpty()
+        ->and(Igniter::usingMailerConfigFile())->toBeTrue();
+
+    nextRequest();
+
+    expect(Igniter::getFacadeRoot())->toBe($igniter)
+        ->and(Igniter::migrationPath())->toBe($migrationPaths)
+        ->and(Igniter::controllerPath())->toBe($controllerPaths)
+        ->and(Igniter::prunableModels())->toBe($prunableModels)
+        ->and(Igniter::usingMailerConfigFile())->toBeTrue();
+});
