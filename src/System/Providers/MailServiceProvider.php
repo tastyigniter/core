@@ -28,6 +28,9 @@ use Igniter\System\MailBlocks\Spacer;
 use Igniter\System\MailBlocks\Subcopy;
 use Igniter\System\MailBlocks\Table;
 use Igniter\System\MailBlocks\Text;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\SyncJob;
+use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Override;
@@ -81,13 +84,21 @@ class MailServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Igniter::useMailerConfigFile();
-
         Event::listen('mailer.beforeRegister', function() {
             if (!Igniter::usingMailerConfigFile()) {
                 resolve(MailManager::class)->applyMailerConfigValues();
             }
         });
+
+        // Queue workers and Octane keep the mailers they have built, so mail settings changed
+        // meanwhile are picked up before the next job or request (see the Octane audit, QW-04).
+        Event::listen(JobProcessing::class, function(JobProcessing $event) {
+            // Sync jobs run inside the request or job that dispatched them.
+            if (!$event->job instanceof SyncJob) {
+                $this->refreshMailers();
+            }
+        });
+        Event::listen(Routing::class, fn() => $this->refreshMailers());
 
         Event::listen('admin.form.extendFieldsBefore', function(Form $widget) {
             if ($widget->getController() instanceof Settings
@@ -102,5 +113,13 @@ class MailServiceProvider extends ServiceProvider
                 ], 'use_config_file');
             }
         });
+    }
+
+    protected function refreshMailers(): void
+    {
+        // Mailers that are not built yet get the current settings when they are.
+        if (app()->resolved('mail.manager') && !Igniter::usingMailerConfigFile()) {
+            resolve(MailManager::class)->refreshMailerConfigValues();
+        }
     }
 }
