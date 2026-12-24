@@ -50,6 +50,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Foundation\AliasLoader;
+use Illuminate\Notifications\ChannelManager;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Event;
@@ -102,6 +103,7 @@ class ServiceProvider extends AppServiceProvider
         $this->defineEloquentMorphMaps();
         $this->resolveFlashSessionKey();
         $this->clearStaticCacheOnTerminate();
+        $this->keepNotificationManagerInWorkers();
 
         // Set the timezone when the application boots (console commands, queue workers), then
         // again on every request before it is routed: long-running workers such as Octane
@@ -147,6 +149,20 @@ class ServiceProvider extends AppServiceProvider
 
             return View::make('igniter.system::_partials/pending_migrations_alert')->render();
         });
+    }
+
+    /**
+     * Laravel's notification manager adds an event listener the first time it sends. Octane would
+     * make a new manager for every request that sends, and each listener would stay in the worker
+     * (see the Octane audit, CORE-23). Loaded when the worker starts, one manager serves them all.
+     */
+    protected function keepNotificationManagerInWorkers(): void
+    {
+        $services = Config::get('octane.warm');
+
+        if (is_array($services) && !in_array(ChannelManager::class, $services, true)) {
+            Config::set('octane.warm', [...$services, ChannelManager::class]);
+        }
     }
 
     protected function updateTimezone()

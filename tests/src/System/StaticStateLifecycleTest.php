@@ -51,6 +51,10 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Notifications\Events\NotificationFailed;
+use Illuminate\Notifications\Notification;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Event;
@@ -787,4 +791,44 @@ it('does not share the Pagic environment with every view', function(): void {
     resolve('pagic');
 
     expect(View::getShared())->not->toHaveKey('___env');
+});
+
+it('loads the notification manager when an octane worker starts', function(): void {
+    config(['octane.warm' => ['auth', 'cache']]);
+
+    (new SystemServiceProvider(app()))->boot();
+    (new SystemServiceProvider(app()))->boot();
+
+    expect(config('octane.warm'))->toBe(['auth', 'cache', ChannelManager::class]);
+});
+
+it('leaves the config alone when octane is not installed', function(): void {
+    expect(config()->has('octane'))->toBeFalse()
+        ->and(app()->resolved(ChannelManager::class))->toBeFalse();
+});
+
+it('adds no listener per request when the notification manager is loaded once', function(): void {
+    $notification = new class extends Notification
+    {
+        public function via(): array
+        {
+            return [];
+        }
+    };
+    $sendInNewRequest = function() use ($notification): int {
+        // Octane handles each request in a clone of the application the worker booted.
+        $sandbox = clone app();
+        $sandbox->make(ChannelManager::class)->send(new AnonymousNotifiable, $notification);
+
+        return count(Event::getRawListeners()[NotificationFailed::class] ?? []);
+    };
+
+    $before = $sendInNewRequest();
+    expect($sendInNewRequest())->toBe($before + 1);
+
+    app()->make(ChannelManager::class);
+    $loaded = $sendInNewRequest();
+
+    expect($sendInNewRequest())->toBe($loaded)
+        ->and($sendInNewRequest())->toBe($loaded);
 });
