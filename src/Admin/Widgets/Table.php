@@ -130,9 +130,9 @@ class Table extends BaseWidget
                 $data['title'] = lang($data['title']);
             }
 
-            if (isset($data['partial'])) {
-                unset($data['partial']);
-            }
+            // Only a column rendered from a partial holds markup, any other value is shown as text
+            $data['escape'] = !isset($data['partial']);
+            unset($data['partial']);
 
             $result[] = $data;
         }

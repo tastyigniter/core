@@ -52,11 +52,13 @@ it('sets a default country', function() {
 it('creates country', function() {
     actingAsSuperUser()
         ->post(route('igniter.system.countries', ['slug' => 'create']), [
-            'country_name' => 'Test United States',
-            'priority' => 1,
-            'iso_code_2' => 'US',
-            'iso_code_3' => 'USA',
-            'status' => 1,
+            'Country' => [
+                'country_name' => 'Test United States',
+                'priority' => 1,
+                'iso_code_2' => 'US',
+                'iso_code_3' => 'USA',
+                'status' => 1,
+            ],
         ], [
             'X-Requested-With' => 'XMLHttpRequest',
             'X-IGNITER-REQUEST-HANDLER' => 'onSave',
@@ -70,11 +72,13 @@ it('updates country', function() {
 
     actingAsSuperUser()
         ->post(route('igniter.system.countries', ['slug' => 'edit/'.$country->getKey()]), [
-            'country_name' => 'United States',
-            'priority' => 1,
-            'iso_code_2' => 'US',
-            'iso_code_3' => 'USA',
-            'status' => 1,
+            'Country' => [
+                'country_name' => 'United States',
+                'priority' => 1,
+                'iso_code_2' => 'US',
+                'iso_code_3' => 'USA',
+                'status' => 1,
+            ],
         ], [
             'X-Requested-With' => 'XMLHttpRequest',
             'X-IGNITER-REQUEST-HANDLER' => 'onSave',
