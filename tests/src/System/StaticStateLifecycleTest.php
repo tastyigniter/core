@@ -38,6 +38,7 @@ use Igniter\System\Classes\ControllerAction;
 use Igniter\System\Classes\ExtensionManager;
 use Igniter\System\Classes\HubManager;
 use Igniter\System\Health\Checks\PhpCheck;
+use Igniter\System\Health\HealthManager;
 use Igniter\System\Helpers\ViewHelper;
 use Igniter\System\Models\Country;
 use Igniter\System\Models\MailLayout;
@@ -93,6 +94,7 @@ function bootTimeRegistries(): array
         'pagicBooted' => count(staticValue(PagicModel::class, 'booted')),
         'navigationBoot' => count(staticValue(Navigation::class, 'bootCallbacks')),
         'templateBoot' => count(staticValue(Template::class, 'bootRenderHooks')),
+        'healthChecks' => count(staticValue(HealthManager::class, 'callbacks')),
     ];
 }
 
@@ -151,6 +153,7 @@ function fillBootTimeRegistries(): void
     Charts::registerDatasets(fn() => []);
     Statistics::registerCards(fn() => []);
     OnboardingSteps::registerCallback(fn() => null);
+    HealthManager::registerCallback(fn() => null);
     whileBooting(function(): void {
         resolve('admin.menu')->registerCallback(fn() => null);
         resolve('admin.template')->registerHook('endBody', fn(): string => '');
@@ -188,6 +191,7 @@ it('clears boot-time registries when a new application registers', function() {
         'pagicBooted' => 0,
         'navigationBoot' => 0,
         'templateBoot' => 0,
+        'healthChecks' => 0,
     ]);
 });
 
