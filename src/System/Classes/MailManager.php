@@ -89,6 +89,22 @@ class MailManager
         }
     }
 
+    /**
+     * Apply the current mail settings to mailers that may be built already. The mailers are
+     * dropped, and built again when next used, only when the settings have changed.
+     */
+    public function refreshMailerConfigValues(): void
+    {
+        $config = App::make('config');
+        $previous = [$config->get('mail'), $config->get('services')];
+
+        $this->applyMailerConfigValues();
+
+        if ($previous !== [$config->get('mail'), $config->get('services')]) {
+            App::make('mail.manager')->forgetMailers();
+        }
+    }
+
     public function getTemplate(string $code): MailTemplate
     {
         if (isset($this->templateCache[$code])) {

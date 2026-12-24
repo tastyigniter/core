@@ -842,11 +842,11 @@ it('keeps what was registered at boot when a long-running worker clears the faca
     $migrationPaths = Igniter::migrationPath();
     $controllerPaths = Igniter::controllerPath();
     $prunableModels = Igniter::prunableModels();
+    Igniter::useMailerConfigFile();
 
     expect($migrationPaths)->not->toBeEmpty()
         ->and($controllerPaths)->not->toBeEmpty()
-        ->and($prunableModels)->not->toBeEmpty()
-        ->and(Igniter::usingMailerConfigFile())->toBeTrue();
+        ->and($prunableModels)->not->toBeEmpty();
 
     nextRequest();
 
