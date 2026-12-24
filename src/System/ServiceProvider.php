@@ -23,6 +23,7 @@ use Igniter\System\Classes\MailBuilder\MailBuilder;
 use Igniter\System\Classes\MailManager;
 use Igniter\System\Classes\UpdateManager;
 use Igniter\System\Facades\Assets;
+use Igniter\System\Health\HealthManager;
 use Igniter\System\Http\Middleware\CheckRequirements;
 use Igniter\System\Http\Middleware\PoweredBy;
 use Igniter\System\Models\Country;
@@ -293,6 +294,7 @@ class ServiceProvider extends AppServiceProvider
         ControllerAction::extensionClearCallbacks();
         Extendable::clearExtendedClasses();
         Settings::clearInternalCache();
+        HealthManager::clearCallbacks();
     }
 
     /**

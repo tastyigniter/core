@@ -22,6 +22,14 @@ class HealthManager
         static::$callbacks[] = $callback;
     }
 
+    /**
+     * Forget the registered callbacks, so a new application instance starts without the previous one's.
+     */
+    public static function clearCallbacks(): void
+    {
+        static::$callbacks = [];
+    }
+
     public function registerChecks(array $checks): void
     {
         foreach ($checks as $check) {
