@@ -48,6 +48,7 @@ use Igniter\System\Models\RequestLog;
 use Igniter\System\Models\Settings;
 use Igniter\System\ServiceProvider as SystemServiceProvider;
 use Igniter\Tests\Flame\Database\Fixtures\TestModelForMedia;
+use Illuminate\Contracts\Queue\Job;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
@@ -56,6 +57,8 @@ use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\ChannelManager;
 use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Notifications\Notification;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Event;
@@ -855,4 +858,21 @@ it('keeps what was registered at boot when a long-running worker clears the faca
         ->and(Igniter::controllerPath())->toBe($controllerPaths)
         ->and(Igniter::prunableModels())->toBe($prunableModels)
         ->and(Igniter::usingMailerConfigFile())->toBeTrue();
+});
+
+it('forgets what was kept on the request before a queue worker starts the next job', function(): void {
+    request()->attributes->set('octane.check', 'from the previous job');
+
+    Event::dispatch(new JobProcessing('database', mock(Job::class, ['payload' => []])));
+
+    expect(request()->attributes->all())->toBe([]);
+});
+
+it('keeps what is on the request when a sync job runs inside it', function(): void {
+    request()->attributes->set('octane.check', 'from this request');
+
+    dispatch_sync(fn(): null => null);
+    Event::dispatch(new JobProcessing('sync', new SyncJob(app(), '{}', 'sync', 'sync')));
+
+    expect(request()->attributes->get('octane.check'))->toBe('from this request');
 });

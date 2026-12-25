@@ -52,6 +52,8 @@ use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Foundation\AliasLoader;
 use Illuminate\Notifications\ChannelManager;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Event;
@@ -105,6 +107,7 @@ class ServiceProvider extends AppServiceProvider
         $this->resolveFlashSessionKey();
         $this->clearStaticCacheOnTerminate();
         $this->keepNotificationManagerInWorkers();
+        $this->clearRequestAttributesBetweenJobs();
 
         // Set the timezone when the application boots (console commands, queue workers), then
         // again on every request before it is routed: long-running workers such as Octane
@@ -164,6 +167,21 @@ class ServiceProvider extends AppServiceProvider
         if (is_array($services) && !in_array(ChannelManager::class, $services, true)) {
             Config::set('octane.warm', [...$services, ChannelManager::class]);
         }
+    }
+
+    /**
+     * Values looked up once per request are kept in the request's attributes. A queue worker has
+     * a single request object for as long as it runs, so without this its jobs would keep using
+     * the first values they found (see the Octane audit, QW-05).
+     */
+    protected function clearRequestAttributesBetweenJobs(): void
+    {
+        $this->app['events']->listen(JobProcessing::class, function(JobProcessing $event): void {
+            // Sync jobs run inside the request or job that dispatched them, which still needs its values.
+            if (!$event->job instanceof SyncJob) {
+                request()->attributes->replace();
+            }
+        });
     }
 
     protected function updateTimezone()
