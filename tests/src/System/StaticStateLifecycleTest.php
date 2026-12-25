@@ -876,3 +876,30 @@ it('keeps what is on the request when a sync job runs inside it', function(): vo
 
     expect(request()->attributes->get('octane.check'))->toBe('from this request');
 });
+
+it('sets the timezone from the settings before a queue worker starts the next job', function(): void {
+    $timezone = date_default_timezone_get();
+    $startNextJob = function(): void {
+        app()->forgetScopedInstances();
+        Event::dispatch(new JobProcessing('database', mock(Job::class, ['payload' => []])));
+    };
+
+    try {
+        changeSettingElsewhere('timezone', 'Europe/Paris');
+        $startNextJob();
+        expect(date_default_timezone_get())->toBe('Europe/Paris');
+
+        // Neither an earlier job's timezone nor an old setting carries into the next job.
+        date_default_timezone_set('Asia/Tokyo');
+        changeSettingElsewhere('timezone', 'America/New_York');
+        $startNextJob();
+        expect(date_default_timezone_get())->toBe('America/New_York');
+
+        // A sync job leaves the timezone of the request or job it runs in alone.
+        date_default_timezone_set('Asia/Tokyo');
+        dispatch_sync(fn(): null => null);
+        expect(date_default_timezone_get())->toBe('Asia/Tokyo');
+    } finally {
+        date_default_timezone_set($timezone);
+    }
+});

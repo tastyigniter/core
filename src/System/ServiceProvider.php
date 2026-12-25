@@ -53,8 +53,6 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Foundation\AliasLoader;
-use Illuminate\Queue\Events\JobProcessing;
-use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Notifications\ChannelManager;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\SyncJob;
@@ -111,18 +109,18 @@ class ServiceProvider extends AppServiceProvider
         $this->resolveFlashSessionKey();
         $this->clearStaticCacheOnTerminate();
         $this->keepNotificationManagerInWorkers();
-        $this->clearRequestAttributesBetweenJobs();
+        $this->refreshWorkerBeforeEachJob();
 
         // Set the timezone when the application boots (console commands, queue workers), then
         // again on every request before it is routed: long-running workers such as Octane
         // boot once, and a change made during one request must not carry into the next.
+        // Queue workers do the same before each job, see refreshWorkerBeforeEachJob().
         $this->app->booted(fn() => $this->updateTimezone());
         $this->app['events']->listen(Routing::class, fn() => $this->updateTimezone());
 
         $this->loadCurrencyConfiguration();
         $this->loadLocalizationConfiguration();
         $this->loadGeocoderConfiguration();
-        $this->refreshWorkerBeforeEachJob();
 
         $this->app['events']->listen(MigrationsStarted::class, function() {
             Schema::disableForeignKeyConstraints();
@@ -161,25 +159,6 @@ class ServiceProvider extends AppServiceProvider
     }
 
     /**
-     * Queue workers keep running between jobs, so settings and theme files changed meanwhile are
-     * read again before the next job.
-     */
-    protected function refreshWorkerBeforeEachJob(): void
-    {
-        $this->app['events']->listen(JobProcessing::class, function(JobProcessing $event): void {
-            // Sync jobs run inside the request or job that dispatched them, which still needs its values.
-            if ($event->job instanceof SyncJob) {
-                return;
-            }
-
-            resolve(Settings::class)->resetFieldValues();
-            SettingsModel::clearInternalCache();
-            Finder::clearInternalCache();
-            $this->updateTimezone();
-        });
-    }
-
-    /**
      * Laravel's notification manager adds an event listener the first time it sends. Octane would
      * make a new manager for every request that sends, and each listener would stay in the worker
      * (see the Octane audit, CORE-23). Loaded when the worker starts, one manager serves them all.
@@ -194,17 +173,23 @@ class ServiceProvider extends AppServiceProvider
     }
 
     /**
-     * Values looked up once per request are kept in the request's attributes. A queue worker has
-     * a single request object for as long as it runs, so without this its jobs would keep using
-     * the first values they found (see the Octane audit, QW-05).
+     * A queue worker boots once and has a single request object for as long as it runs. Without
+     * this its jobs would keep using the first values looked up and kept in the request's
+     * attributes, and the timezone from when it started (see the Octane audit, QW-05 and QW-06).
      */
-    protected function clearRequestAttributesBetweenJobs(): void
+    protected function refreshWorkerBeforeEachJob(): void
     {
         $this->app['events']->listen(JobProcessing::class, function(JobProcessing $event): void {
             // Sync jobs run inside the request or job that dispatched them, which still needs its values.
-            if (!$event->job instanceof SyncJob) {
-                request()->attributes->replace();
+            if ($event->job instanceof SyncJob) {
+                return;
             }
+
+            request()->attributes->replace();
+            resolve(Settings::class)->resetFieldValues();
+            SettingsModel::clearInternalCache();
+            Finder::clearInternalCache();
+            $this->updateTimezone();
         });
     }
 
