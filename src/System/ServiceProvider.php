@@ -175,7 +175,8 @@ class ServiceProvider extends AppServiceProvider
     /**
      * A queue worker boots once and has a single request object for as long as it runs. Without
      * this its jobs would keep using the first values looked up and kept in the request's
-     * attributes, and the timezone from when it started (see the Octane audit, QW-05 and QW-06).
+     * attributes, the languages it has found, and the timezone from when it started
+     * (see the Octane audit, QW-05 to QW-07).
      */
     protected function refreshWorkerBeforeEachJob(): void
     {
@@ -188,6 +189,7 @@ class ServiceProvider extends AppServiceProvider
             request()->attributes->replace();
             resolve(Settings::class)->resetFieldValues();
             SettingsModel::clearInternalCache();
+            Language::clearInternalCache();
             Finder::clearInternalCache();
             $this->updateTimezone();
         });
