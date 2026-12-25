@@ -41,6 +41,7 @@ use Igniter\System\Health\Checks\PhpCheck;
 use Igniter\System\Health\HealthManager;
 use Igniter\System\Helpers\ViewHelper;
 use Igniter\System\Models\Country;
+use Igniter\System\Models\Language;
 use Igniter\System\Models\MailLayout;
 use Igniter\System\Models\MailPartial;
 use Igniter\System\Models\Page as StaticPage;
@@ -902,4 +903,37 @@ it('sets the timezone from the settings before a queue worker starts the next jo
     } finally {
         date_default_timezone_set($timezone);
     }
+});
+
+it('picks up translations and languages edited elsewhere before a queue worker starts the next job', function(): void {
+    $startNextJob = function(string $job = Job::class): void {
+        app()->forgetScopedInstances();
+        Event::dispatch(new JobProcessing('database', mock($job, ['payload' => []])));
+    };
+    $key = 'igniter::default.text_worker_check';
+    Translation::create([
+        'locale' => 'en', 'namespace' => 'igniter', 'group' => 'default', 'item' => 'text_worker_check', 'text' => 'First',
+    ]);
+    $startNextJob();
+    expect(__($key))->toBe('First')
+        ->and(Language::findByCode('xx'))->toBeNull()
+        ->and(Language::listSupported())->not->toHaveKey('xx');
+    $activeName = Language::getActiveLocale()->name;
+
+    // An admin saves the changes in a web request: that clears the shared cache, but nothing in this worker.
+    Translation::query()->where('item', 'text_worker_check')->update(['text' => 'Second']);
+    cache()->flush();
+    Language::query()->insert(['code' => 'xx', 'name' => 'Added', 'idiom' => 'xx', 'status' => 1, 'is_default' => 0]);
+    Language::query()->where('code', 'en')->update(['name' => 'Renamed']);
+
+    // A sync job leaves what the request or job it runs in has loaded alone.
+    $startNextJob(SyncJob::class);
+    expect(__($key))->toBe('First')
+        ->and(Language::getActiveLocale()->name)->toBe($activeName);
+
+    $startNextJob();
+    expect(__($key))->toBe('Second')
+        ->and(Language::findByCode('xx')?->name)->toBe('Added')
+        ->and(Language::listSupported())->toHaveKey('xx')
+        ->and(Language::getActiveLocale()->name)->toBe('Renamed');
 });

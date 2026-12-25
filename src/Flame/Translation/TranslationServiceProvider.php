@@ -6,6 +6,8 @@ namespace Igniter\Flame\Translation;
 
 use Igniter\Flame\Translation\Drivers\Database;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Translation\TranslationServiceProvider as BaseServiceProvider;
 use Override;
@@ -49,11 +51,21 @@ class TranslationServiceProvider extends BaseServiceProvider
         // The translator keeps the lines it has loaded. A long-running worker keeps the translator
         // between requests, so translations edited in the admin would never show: start each
         // request with none loaded, as a new process does (see the Octane audit, CORE-18).
-        $this->app['events']->listen(Routing::class, function() {
-            if ($this->app->resolved('translator')) {
-                $this->app['translator']->setLoaded([]);
+        // Queue workers do the same before each job (QW-07).
+        $this->app['events']->listen(Routing::class, fn() => $this->forgetLoadedLines());
+        $this->app['events']->listen(JobProcessing::class, function(JobProcessing $event): void {
+            // Sync jobs run inside the request or job that dispatched them.
+            if (!$event->job instanceof SyncJob) {
+                $this->forgetLoadedLines();
             }
         });
+    }
+
+    protected function forgetLoadedLines(): void
+    {
+        if ($this->app->resolved('translator')) {
+            $this->app['translator']->setLoaded([]);
+        }
     }
 
     #[Override]
