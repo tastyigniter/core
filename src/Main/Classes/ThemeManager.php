@@ -16,6 +16,7 @@ use Igniter\Main\Models\Theme as ThemeModel;
 use Igniter\Main\Template\Page;
 use Igniter\System\Classes\PackageManifest;
 use Igniter\System\Classes\UpdateManager;
+use Igniter\System\Classes\WorkerReloader;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use LogicException;
@@ -497,6 +498,8 @@ class ThemeManager
         } else {
             $this->removeTheme($themeCode);
         }
+
+        resolve(WorkerReloader::class)->requestReload();
     }
 
     public function installTheme(string $code, ?string $version = null): bool
@@ -522,13 +525,9 @@ class ThemeManager
      */
     public function updateInstalledThemes(string $code, ?bool $enable = true): void
     {
-        if ($enable) {
-            array_pull($this->disabledThemes, $code);
-        } else {
-            $this->disabledThemes[$code] = true;
-        }
+        $this->disabledThemes = resolve(PackageManifest::class)->updateDisabled($code, !$enable);
 
-        resolve(PackageManifest::class)->writeDisabled($this->disabledThemes);
+        resolve(WorkerReloader::class)->requestReload();
     }
 
     public function createChildTheme(string $parentThemeCode, ?string $childThemeCode = null): ThemeModel

@@ -326,17 +326,13 @@ class ExtensionManager
     {
         $code = $this->getIdentifier($code);
 
-        if ($enable) {
-            array_pull($this->disabledExtensions, $code);
-        } else {
-            $this->disabledExtensions[$code] = true;
-        }
-
-        $this->packageManifest->writeDisabled($this->disabledExtensions);
+        $this->disabledExtensions = $this->packageManifest->updateDisabled($code, !$enable);
 
         if (!is_null($extension = $this->findExtension($code))) {
             $extension->disabled = $enable === false;
         }
+
+        resolve(WorkerReloader::class)->requestReload();
 
         return true;
     }
@@ -493,5 +489,7 @@ class ExtensionManager
         } else {
             $this->removeExtension($code);
         }
+
+        resolve(WorkerReloader::class)->requestReload();
     }
 }

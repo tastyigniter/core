@@ -16,6 +16,7 @@ use Igniter\System\Classes\ExtensionManager;
 use Igniter\System\Classes\HubManager;
 use Igniter\System\Classes\PackageInfo;
 use Igniter\System\Classes\UpdateManager;
+use Igniter\System\Classes\WorkerReloader;
 use Igniter\System\Database\Seeds\DatabaseSeeder;
 use Igniter\System\Models\Extension;
 use Igniter\System\Models\Settings;
@@ -590,6 +591,9 @@ it('completes installation correctly', function() {
         ]),
     ];
 
+    app()->instance(WorkerReloader::class, $reloader = mock(WorkerReloader::class));
+    $reloader->shouldReceive('requestReload')->atLeast()->once();
+
     $updateManager = resolve(UpdateManager::class);
     $updateManager->completeInstall($requirements);
 });
@@ -613,6 +617,9 @@ it('throws exception when completing installation with invalid package type', fu
             'updatedAt' => '2021-01-01 00:00:00',
         ]),
     ];
+
+    app()->instance(WorkerReloader::class, $reloader = mock(WorkerReloader::class));
+    $reloader->shouldReceive('requestReload')->once();
 
     expect(fn() => $updateManager->completeInstall($requirements))->toThrow(UnexpectedValueException::class);
 });

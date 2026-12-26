@@ -13,6 +13,7 @@ use Igniter\Main\Classes\Theme;
 use Igniter\Main\Classes\ThemeManager;
 use Igniter\System\Classes\PackageManifest;
 use Igniter\System\Classes\UpdateManager;
+use Igniter\System\Classes\WorkerReloader;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -370,8 +371,10 @@ it('returns false when install theme can not be found', function() {
 
 it('updates installed themes config value', function() {
     app()->instance(PackageManifest::class, $packageManifest = mock(PackageManifest::class));
-    $packageManifest->shouldReceive('writeDisabled');
-    $this->themeManager->disabledThemes = ['themeCode' => true];
+    $packageManifest->shouldReceive('updateDisabled')->with('tests-theme', false)->once()->andReturn(['themeCode' => true]);
+    $packageManifest->shouldReceive('updateDisabled')->with('tests-theme', true)->once()->andReturn(['themeCode' => true, 'tests-theme' => true]);
+    app()->instance(WorkerReloader::class, $reloader = mock(WorkerReloader::class));
+    $reloader->shouldReceive('requestReload')->twice();
 
     $this->themeManager->updateInstalledThemes('tests-theme');
 
@@ -425,4 +428,14 @@ it('creates child theme successfully', function() {
 it('throws exception when renaming a theme source-root file to itself', function() {
     expect(fn() => $this->themeManager->renameFile('_files/test-file', '_files/test-file', 'tests-theme'))
         ->toThrow(SystemException::class, 'Theme template file already exists: _files/test-file');
+});
+
+it('asks for a worker reload when a theme is deleted', function() {
+    app()->instance(ComposerManager::class, $composerManager = mock(ComposerManager::class));
+    $composerManager->shouldReceive('getPackageName')->andReturn('tests/theme');
+    $composerManager->shouldReceive('uninstall')->once();
+    app()->instance(WorkerReloader::class, $reloader = mock(WorkerReloader::class));
+    $reloader->shouldReceive('requestReload')->once();
+
+    $this->themeManager->deleteTheme('tests-theme', false);
 });

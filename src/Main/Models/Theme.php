@@ -15,6 +15,7 @@ use Igniter\Main\Template\Layout;
 use Igniter\System\Classes\ComponentManager;
 use Igniter\System\Classes\ExtensionManager;
 use Igniter\System\Classes\PackageManifest;
+use Igniter\System\Classes\WorkerReloader;
 use Igniter\System\Models\Concerns\Defaultable;
 use Igniter\System\Models\Concerns\Switchable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -295,6 +296,8 @@ class Theme extends Model
         $theme->makeDefault();
 
         ThemeActivatedEvent::dispatch($theme);
+
+        resolve(WorkerReloader::class)->requestReload();
 
         return $theme;
     }
