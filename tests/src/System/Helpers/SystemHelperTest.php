@@ -9,6 +9,9 @@ use Igniter\Flame\Exception\SystemException;
 use Igniter\Flame\Support\Facades\File;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\System\Helpers\SystemHelper;
+use Illuminate\Http\Request;
+
+class RoadRunnerClient {}
 
 it('returns correct PHP version', function() {
     $version = (new SystemHelper)->phpVersion();
@@ -184,3 +187,20 @@ it('refuses env values containing line breaks or null bytes', function(string $s
     'null byte in value' => ['IGNITER_CARTE_KEY=', "IGNITER_CARTE_KEY=key\0"],
     'newline in search' => ["IGNITER_CARTE_KEY=\n", 'IGNITER_CARTE_KEY=key'],
 ]);
+
+it('names the web server of the request', function(): void {
+    app()->instance('request', Request::create('/', server: ['SERVER_SOFTWARE' => 'nginx/1.27']));
+
+    expect((new SystemHelper)->webServerName())->toBe('nginx/1.27');
+});
+
+it('names the octane server when the request does not carry one', function(): void {
+    app()->instance('request', Request::create('/'));
+
+    expect((new SystemHelper)->webServerName())->toBeNull();
+
+    // An Octane worker binds the client of the server it runs on.
+    app()->instance('Laravel\Octane\Contracts\Client', new RoadRunnerClient);
+
+    expect((new SystemHelper)->webServerName())->toBe('RoadRunner');
+});

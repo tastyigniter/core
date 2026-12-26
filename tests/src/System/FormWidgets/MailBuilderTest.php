@@ -6,6 +6,7 @@ namespace Igniter\Tests\System\FormWidgets;
 
 use Igniter\Admin\Classes\FormField;
 use Igniter\Flame\Exception\FlashException;
+use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\System\Classes\MailBuilder\MailBlockManager;
 use Igniter\System\Classes\MailManager;
 use Igniter\System\FormWidgets\MailBuilder;
@@ -189,6 +190,7 @@ it('reports preview render errors', function() {
 
 it('sends test messages of the draft', function() {
     config(['mail.default' => 'array']);
+    Igniter::useMailerConfigFile();
     request()->request->add([
         'email' => 'test@example.com',
         'blocks' => json_encode([['id' => 'b1', 'code' => 'text', 'settings' => ['content' => 'Draft body']]]),

@@ -25,9 +25,10 @@ class PagicServiceProvider extends ServiceProvider
 
         Model::setCacheManager($this->app['cache']);
 
+        // Clear only the caches filled during a request. Extensions and booted
+        // models are registered once per application (see register()) and must
+        // survive between requests in long-running workers such as Octane.
         $this->app->terminating(function() {
-            Model::clearExtendedClasses();
-            Model::clearBootedModels();
             Finder::clearInternalCache();
         });
     }
@@ -38,15 +39,22 @@ class PagicServiceProvider extends ServiceProvider
     #[Override]
     public function register(): void
     {
+        // Start every new application with a clean slate. Statics outlive the
+        // application instance (tests, long-running workers).
+        Model::clearExtendedClasses();
+        Model::clearBootedModels();
+
         $this->app->singleton('pagic.resolver', fn(): SourceResolver => new SourceResolver);
 
-        $this->app->singleton(Router::class);
+        // Scoped: the URL map and theme belong to one request (the active theme can change).
+        $this->app->scoped(Router::class);
 
         $this->app->singleton(FileCache::class, fn(): FileCache => new FileCache(config('igniter-pagic.parsedTemplateCachePath')));
 
         $this->app->alias('pagic', Environment::class);
 
-        $this->app->singleton('pagic', fn(): Environment => new Environment(new Loader, [
+        // Scoped: it holds request state (see the Octane audit, CORE-17), so each request gets its own.
+        $this->app->scoped('pagic', fn(): Environment => new Environment(new Loader, [
             'debug' => config('app.debug', false),
             'cache' => new FileCache(config('view.compiled')),
             'templateClass' => Template::class,

@@ -65,6 +65,21 @@ it('builds correctly', function() {
     $loader->build();
 });
 
+it('writes the manifest once per change, replacing the file whole', function() {
+    $files = mock(Filesystem::class);
+    $files->shouldReceive('dirname')->andReturn(sys_get_temp_dir());
+    $files->shouldReceive('replace')->once()->with('/manifest/classes.php', "<?php return array (\n  'Foo' => 'foo.php',\n);");
+    $files->shouldNotReceive('put');
+    $loader = new ClassLoader($files, '/base/path', '/manifest/classes.php');
+    $loader->manifest = ['Foo' => 'foo.php'];
+    (new ReflectionClass($loader))->getProperty('manifestIsDirty')->setValue($loader, true);
+
+    // One build per request in a long-running worker.
+    $loader->build();
+    $loader->build();
+    $loader->build();
+});
+
 it('loads a class from the manifest', function() {
     mkdir(base_path('extensions/custom/controller/Http/Controllers'), 0755, true);
     file_put_contents(base_path($path = 'extensions/custom/controller/Http/Controllers/TestController.php'), '<?php namespace Custom\\Controller\\Http\\Controllers; class TestController {}');

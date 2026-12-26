@@ -37,7 +37,9 @@ class FileSystem
     public function load(string $key): void
     {
         if (File::exists($key)) {
-            include_once $key;
+            // Not include_once: the file at a key is rewritten with a new class when its template
+            // changes, and a long-running worker has to load that new class.
+            include $key;
         }
     }
 

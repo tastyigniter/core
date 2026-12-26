@@ -23,6 +23,7 @@ use Igniter\System\Classes\MailBuilder\MailBuilder;
 use Igniter\System\Classes\MailManager;
 use Igniter\System\Classes\UpdateManager;
 use Igniter\System\Facades\Assets;
+use Igniter\System\Health\HealthManager;
 use Igniter\System\Http\Middleware\CheckRequirements;
 use Igniter\System\Http\Middleware\PoweredBy;
 use Igniter\System\Models\Country;
@@ -50,6 +51,10 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Foundation\AliasLoader;
+use Illuminate\Notifications\ChannelManager;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\SyncJob;
+use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -66,6 +71,7 @@ class ServiceProvider extends AppServiceProvider
     #[Override]
     public function register(): void
     {
+        $this->clearStaticRegistries();
         $this->registerSingletons();
         $this->registerFacadeAliases();
 
@@ -100,8 +106,15 @@ class ServiceProvider extends AppServiceProvider
         $this->defineEloquentMorphMaps();
         $this->resolveFlashSessionKey();
         $this->clearStaticCacheOnTerminate();
+        $this->keepNotificationManagerInWorkers();
+        $this->refreshWorkerBeforeEachJob();
 
+        // Set the timezone when the application boots (console commands, queue workers), then
+        // again on every request before it is routed: long-running workers such as Octane
+        // boot once, and a change made during one request must not carry into the next.
+        // Queue workers do the same before each job, see refreshWorkerBeforeEachJob().
         $this->app->booted(fn() => $this->updateTimezone());
+        $this->app['events']->listen(Routing::class, fn() => $this->updateTimezone());
 
         $this->loadCurrencyConfiguration();
         $this->loadLocalizationConfiguration();
@@ -113,13 +126,15 @@ class ServiceProvider extends AppServiceProvider
 
         $this->registerPendingMigrationsWarning();
 
-        if (!Igniter::runningInAdmin()) {
-            $this->app['events']->listen('exception.beforeRender', function($exception, $httpCode, $request) {
-                if ($exception instanceof ModelNotFoundException || $exception instanceof NotFoundHttpException) {
-                    RequestLog::createLog();
-                }
-            });
-        }
+        $this->app['events']->listen('exception.beforeRender', function($exception, $httpCode, $request) {
+            if (Igniter::runningInAdmin()) {
+                return;
+            }
+
+            if ($exception instanceof ModelNotFoundException || $exception instanceof NotFoundHttpException) {
+                RequestLog::createLog();
+            }
+        });
     }
 
     protected function registerPendingMigrationsWarning(): void
@@ -141,9 +156,51 @@ class ServiceProvider extends AppServiceProvider
         });
     }
 
+    /**
+     * Laravel's notification manager adds an event listener the first time it sends. Octane would
+     * make a new manager for every request that sends, and each listener would stay in the worker
+     * (see the Octane audit, CORE-23). Loaded when the worker starts, one manager serves them all.
+     */
+    protected function keepNotificationManagerInWorkers(): void
+    {
+        $services = Config::get('octane.warm');
+
+        if (is_array($services) && !in_array(ChannelManager::class, $services, true)) {
+            Config::set('octane.warm', [...$services, ChannelManager::class]);
+        }
+    }
+
+    /**
+     * A queue worker boots once and has a single request object for as long as it runs. Without
+     * this its jobs would keep using the first values looked up and kept in the request's
+     * attributes, the languages it has found, and the timezone from when it started
+     * (see the Octane audit, QW-05 to QW-07).
+     */
+    protected function refreshWorkerBeforeEachJob(): void
+    {
+        $this->app['events']->listen(JobProcessing::class, function(JobProcessing $event): void {
+            // Sync jobs run inside the request or job that dispatched them, which still needs its values.
+            if ($event->job instanceof SyncJob) {
+                return;
+            }
+
+            request()->attributes->replace();
+            Language::clearInternalCache();
+            $this->updateTimezone();
+        });
+    }
+
     protected function updateTimezone()
     {
-        date_default_timezone_set(Settings::get('timezone', Config::get('app.timezone', 'UTC')));
+        $default = Config::get('app.timezone', 'UTC');
+        $timezone = Settings::get('timezone', $default);
+
+        // An unknown stored zone makes PHP warn, which fails every request once it is set per request.
+        if (!is_string($timezone) || !in_array($timezone, timezone_identifiers_list(), true)) {
+            $timezone = in_array($default, timezone_identifiers_list(), true) ? $default : 'UTC';
+        }
+
+        date_default_timezone_set($timezone);
     }
 
     /**
@@ -151,13 +208,16 @@ class ServiceProvider extends AppServiceProvider
      */
     protected function registerSingletons()
     {
-        $this->app->singleton('assets', fn(): Libraries\Assets => new Libraries\Assets);
+        // Scoped: it holds request state (see the Octane audit, CORE-17), so each request gets its own.
+        $this->app->scoped('assets', fn(): Libraries\Assets => new Libraries\Assets);
 
         $this->app->singleton('country', fn($app): Libraries\Country => new Libraries\Country);
 
         $this->app->instance('path.uploads', base_path(Config::get('igniter-system.assets.media.path', 'assets/media/uploads')));
 
-        $this->app->singleton(Settings::class);
+        // Scoped: settings are read from the database once per request, so long-running
+        // workers such as Octane see changes made by other workers.
+        $this->app->scoped(Settings::class);
         $this->app->singleton(LogViewer::class);
 
         $this->app->singleton(ComponentManager::class);
@@ -246,15 +306,29 @@ class ServiceProvider extends AppServiceProvider
         ]);
     }
 
+    /**
+     * Clear registries that are filled while the application boots, so every new
+     * application starts with a clean slate. Statics outlive the application
+     * instance (tests, long-running workers), so they are cleared here instead of
+     * after each request, which would wipe them for the next request.
+     */
+    protected function clearStaticRegistries(): void
+    {
+        ModelAction::extensionClearCallbacks();
+        ControllerAction::extensionClearCallbacks();
+        Extendable::clearExtendedClasses();
+        Settings::clearInternalCache();
+        HealthManager::clearCallbacks();
+    }
+
+    /**
+     * Clear caches that are filled during a request.
+     */
     protected function clearStaticCacheOnTerminate()
     {
         $this->app->terminating(function() {
             Assets::clearInternalCache();
             SettingsModel::clearInternalCache();
-            ModelAction::extensionClearCallbacks();
-            ControllerAction::extensionClearCallbacks();
-            Extendable::clearExtendedClasses();
-            Settings::clearInternalCache();
             Language::clearInternalCache();
             Language::clearDefaultModels();
         });

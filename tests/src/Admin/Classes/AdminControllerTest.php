@@ -12,6 +12,7 @@ use Igniter\Admin\Widgets\Menu;
 use Igniter\Admin\Widgets\Toolbar;
 use Igniter\Flame\Exception\AjaxException;
 use Igniter\Flame\Exception\FlashException;
+use Igniter\Flame\Translation\Models\Translation;
 use Igniter\Main\Widgets\MediaManager;
 use Igniter\Tests\Fixtures\Controllers\TestController;
 use Igniter\User\Models\User;
@@ -452,7 +453,10 @@ it('refuses an action not named in an index only permission map for a user witho
 });
 
 it('escapes the translated title separator in the admin layout', function() {
-    app('translator')->addLines(['admin.site_title_separator' => '</title><script>alert(1)</script>'], 'en', 'igniter');
+    // Stored like an admin edit: lines added in memory are dropped when the request starts.
+    Translation::create([
+        'locale' => 'en', 'namespace' => 'igniter', 'group' => 'admin', 'item' => 'site_title_separator', 'text' => '</title><script>alert(1)</script>',
+    ]);
 
     actingAsSuperUser()
         ->get(route('igniter.system.languages'))

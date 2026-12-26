@@ -80,6 +80,28 @@ it('forgets the cached settings record after it is deleted', function() {
     SettingsModel::clearInternalCache();
 });
 
+it('reads settings changed by another process from the next queued job on', function() {
+    $this->settingsModel->set('key', 'first');
+
+    expect($this->settingsModel->get('key'))->toBe('first');
+
+    DB::table('extension_settings')->where('item', 'test_settings')->update(['data' => json_encode(['key' => 'second'])]);
+
+    // Once per job: the value stays the same until the job ends.
+    expect($this->settingsModel->get('key'))->toBe('first');
+
+    // What a queue worker does between jobs. It does not terminate the application.
+    app()->forgetScopedInstances();
+
+    expect($this->settingsModel->get('key'))->toBe('second')
+        ->and($this->settingsModel->isConfigured())->toBeTrue();
+
+    DB::table('extension_settings')->where('item', 'test_settings')->delete();
+    app()->forgetScopedInstances();
+
+    expect($this->settingsModel->isConfigured())->toBeFalse();
+});
+
 it('returns false if database is not available', function() {
     Igniter::shouldReceive('hasDatabase')->andReturn(false);
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\System\Health\Checks;
 
 use Facades\Igniter\System\Helpers\SystemHelper;
+use Igniter\Flame\Support\RequestCache;
 use Igniter\System\Health\Check;
 use Igniter\System\Health\Result;
 use Illuminate\Support\Number;
@@ -15,7 +16,8 @@ class PhpCheck extends Check
 {
     protected const int MEMORY_MINIMUM_BYTES = 256 * 1024 * 1024;
 
-    protected static ?array $cliData = null;
+    /** RequestCache key of the PHP CLI version and ini values, read once per request. */
+    public const string CLI_DATA_CACHE_KEY = 'phpCheck.cliData';
 
     public function label(): string
     {
@@ -75,7 +77,7 @@ class PhpCheck extends Check
         return [
             'cli' => $cli,
             'cliVersion' => $cli['version'] ?? lang('igniter::system.system.checks.unavailable'),
-            'server' => $_SERVER['SERVER_SOFTWARE'] ?? lang('igniter::system.system.checks.unknown'),
+            'server' => SystemHelper::webServerName() ?? lang('igniter::system.system.checks.unknown'),
             'webBytes' => $webBytes,
             'cliBytes' => $cliBytes,
             'required' => $required,
@@ -245,27 +247,22 @@ class PhpCheck extends Check
      */
     protected function cliData(): array
     {
-        if (static::$cliData !== null) {
-            return static::$cliData;
-        }
+        return RequestCache::instance()->remember(self::CLI_DATA_CACHE_KEY, function(): array {
+            $process = Process::fromShellCommandline('php -r "echo PHP_VERSION.\'|\' . ini_get(\'memory_limit\');"');
+            $process->setTimeout(5);
+            $process->run();
 
-        static::$cliData = ['version' => null, 'ini' => []];
+            if (!$process->isSuccessful()) {
+                return ['version' => null, 'ini' => []];
+            }
 
-        $process = Process::fromShellCommandline('php -r "echo PHP_VERSION.\'|\' . ini_get(\'memory_limit\');"');
-        $process->setTimeout(5);
-        $process->run();
+            [$version, $memory] = array_pad(explode('|', trim($process->getOutput()), 2), 2, '');
 
-        if (!$process->isSuccessful()) {
-            return static::$cliData;
-        }
-
-        [$version, $memory] = array_pad(explode('|', trim($process->getOutput()), 2), 2, '');
-        static::$cliData = [
-            'version' => $version ?: null,
-            'ini' => ['memory_limit' => $memory],
-        ];
-
-        return static::$cliData;
+            return [
+                'version' => $version ?: null,
+                'ini' => ['memory_limit' => $memory],
+            ];
+        });
     }
 
     protected function cliIniBytes(string $key): ?int

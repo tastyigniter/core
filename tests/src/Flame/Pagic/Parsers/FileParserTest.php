@@ -71,9 +71,9 @@ it('returns template object when source is valid', function() {
     expect(FileParser::on($model)->source($model, $model, controller()))->toBeInstanceOf(PageCode::class);
 });
 
-it('compiles templates into randomly named classes', function() {
+it('names compiled classes after the template source', function() {
     $model = mock(Model::class)->makePartial();
-    $filePath = 'path/to/random-name.blade.php';
+    $filePath = 'path/to/hashed-name.blade.php';
     $model->shouldReceive('getFilePath')->andReturn($filePath);
     $model->shouldReceive('getCodeClassParent')->andReturn(PageCode::class);
     $model->mTime = 1000;
@@ -97,10 +97,50 @@ it('compiles templates into randomly named classes', function() {
 
     FileParser::on($model)->source($model, $model, controller());
     FileParser::on($model)->source($model, $model, controller());
+    $model->code = '<?php function test() { return 1; }';
+    FileParser::on($model)->source($model, $model, controller());
 
-    expect($classNames)->toHaveCount(2)
+    expect($classNames)->toHaveCount(3)
         ->and($classNames[0])->toMatch('/^Pagic[0-9a-f]{32}Class$/')
-        ->and($classNames[1])->not->toBe($classNames[0]);
+        ->and($classNames[1])->toBe($classNames[0])
+        ->and($classNames[2])->not->toBe($classNames[0]);
+});
+
+it('loads the new class when another worker recompiles a template this worker already loaded', function() {
+    $cachePath = sys_get_temp_dir().'/pagic-reload-'.uniqid();
+    $templatePath = 'themes/reload/_pages/reload-'.uniqid().'.blade.php';
+    $fileCache = mock(FileSystem::class, [$cachePath])->makePartial();
+    app()->instance(FileSystem::class, $fileCache);
+
+    $model = mock(Model::class)->makePartial();
+    $model->shouldReceive('getFilePath')->andReturn($templatePath);
+    $model->shouldReceive('getCodeClassParent')->andReturn(PageCode::class);
+    $model->code = '<?php function version() { return 0; }';
+
+    // What another worker compiles: the file at the template's key, and the shared cache entry.
+    $compileElsewhere = function(int $version, int $mTime) use ($fileCache, $templatePath): string {
+        $className = 'Pagic'.md5($templatePath.$version.uniqid()).'Class';
+        $fileCache->write($fileCache->getCacheKey($templatePath), '<?php class '.$className
+            .' extends \\Igniter\\Main\\Template\\Code\\PageCode { public function version() { return '.$version.'; } }');
+        $fileCache->storeCached($fileCache->getCacheKey($templatePath), ['className' => $className, 'mTime' => $mTime]);
+
+        return $className;
+    };
+
+    try {
+        $model->mTime = 1000;
+        $compileElsewhere(1, 1000);
+        expect(FileParser::on($model)->source($model, $model, controller())->version())->toBe(1);
+
+        $model->mTime = 2000;
+        $className = $compileElsewhere(2, 2000);
+        $fileCache->shouldNotReceive('write');
+
+        expect(FileParser::on($model)->source($model, $model, controller()))->toBeInstanceOf($className)
+            ->and(File::get($fileCache->getCacheKey($templatePath)))->toContain($className);
+    } finally {
+        File::deleteDirectory($cachePath);
+    }
 });
 
 it('handles corrupt cache and returns object', function() {

@@ -26,10 +26,33 @@ it('registers assets when not running in console and not in admin', function() {
         ->and(Assets::getCss())->toBeNull();
 });
 
-it('does not register assets when running in console', function() {
+it('does not add theme assets when resolved while running in console', function() {
     Igniter::partialMock()->shouldReceive('runningInAdmin')->andReturn(false);
     $app = mock(Application::class)->makePartial();
     $app->shouldReceive('runningInConsole')->andReturn(true)->once();
+    $app->shouldReceive('resolving')->withArgs(function($name, $callback): true {
+        $manager = mock(\Igniter\System\Libraries\Assets::class);
+        $manager->shouldNotReceive('registerSourcePath');
+        $callback($manager);
+
+        return true;
+    });
+
+    $provider = new AssetsServiceProvider($app);
+    $provider->register();
+});
+
+it('does not add theme assets when resolved during an admin request', function() {
+    Igniter::partialMock()->shouldReceive('runningInAdmin')->andReturn(true);
+    $app = mock(Application::class)->makePartial();
+    $app->shouldReceive('runningInConsole')->andReturn(false);
+    $app->shouldReceive('resolving')->withArgs(function($name, $callback): true {
+        $manager = mock(\Igniter\System\Libraries\Assets::class);
+        $manager->shouldNotReceive('registerSourcePath');
+        $callback($manager);
+
+        return true;
+    });
 
     $provider = new AssetsServiceProvider($app);
     $provider->register();

@@ -7,7 +7,6 @@ namespace Igniter\Admin\Providers;
 use Igniter\Admin\Classes\MainMenuItem;
 use Igniter\Admin\Classes\Navigation;
 use Igniter\Admin\Facades\AdminMenu;
-use Igniter\Flame\Support\Facades\Igniter;
 use Illuminate\Support\ServiceProvider;
 use Override;
 
@@ -16,10 +15,10 @@ class MenuItemServiceProvider extends ServiceProvider
     #[Override]
     public function register(): void
     {
-        if (Igniter::runningInAdmin() || app()->runningUnitTests()) {
-            $this->registerMainMenuItems();
-            $this->registerNavMenuItems();
-        }
+        // Registered for every request: long-running workers boot once, without
+        // knowing whether later requests are for the admin area.
+        $this->registerMainMenuItems();
+        $this->registerNavMenuItems();
     }
 
     /**

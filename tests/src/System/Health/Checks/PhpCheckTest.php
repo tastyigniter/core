@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace Igniter\Tests\System\Health\Checks;
 
 use Facades\Igniter\System\Helpers\SystemHelper;
+use Igniter\Flame\Support\RequestCache;
 use Igniter\System\Health\Checks\PhpCheck;
 use Igniter\System\Health\Result;
 use Mockery;
-use ReflectionProperty;
 
 function setPhpCheckCliData(?array $data): void
 {
-    (new ReflectionProperty(PhpCheck::class, 'cliData'))->setValue(null, $data);
+    is_null($data)
+        ? RequestCache::instance()->forget(PhpCheck::CLI_DATA_CACHE_KEY)
+        : RequestCache::instance()->put(PhpCheck::CLI_DATA_CACHE_KEY, $data);
 }
 
 function makePhpCheck(array $ini = [], array $extensions = ['json']): PhpCheck
@@ -28,6 +30,7 @@ beforeEach(function(): void {
     setPhpCheckCliData(['version' => '8.3.0', 'ini' => ['memory_limit' => '512M']]);
     SystemHelper::shouldReceive('phpIniValueInBytes')->with('memory_limit')->andReturn(512 * 1024 * 1024)->byDefault();
     SystemHelper::shouldReceive('phpSizeInBytes')->with('512M')->andReturn(512 * 1024 * 1024)->byDefault();
+    SystemHelper::shouldReceive('webServerName')->andReturnNull()->byDefault();
 });
 
 afterEach(function(): void {
@@ -151,7 +154,7 @@ it('reads php cli data from the cli binary and caches it', function(): void {
 
     $check = new PhpCheck;
     $result = $check->run();
-    $cliData = (new ReflectionProperty(PhpCheck::class, 'cliData'))->getValue();
+    $cliData = RequestCache::instance()->get(PhpCheck::CLI_DATA_CACHE_KEY);
 
     expect($result)->toBeInstanceOf(Result::class)
         ->and($cliData['version'])->toBe(PHP_VERSION)
@@ -181,4 +184,10 @@ it('returns empty cli data when the cli binary fails', function(): void {
 
     expect($result->shortSummary)->toBe(lang('igniter::system.system.checks.php_cli_unavailable'))
         ->and($result->meta[lang('igniter::system.system.checks.memory_cli')])->toBe(lang('igniter::system.system.checks.unavailable'));
+});
+
+it('reports the web server', function(): void {
+    SystemHelper::shouldReceive('webServerName')->andReturn('FrankenPHP');
+
+    expect((fn() => $this->context()['server'])->call(makePhpCheck()))->toBe('FrankenPHP');
 });

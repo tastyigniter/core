@@ -13,10 +13,12 @@ use Igniter\Flame\Exception\ApplicationException;
 use Igniter\Flame\Exception\SystemException;
 use Igniter\Flame\Support\Facades\File;
 use Igniter\Flame\Support\Facades\Igniter;
+use Igniter\Flame\Support\RequestCache;
 use Igniter\Main\Classes\ThemeManager;
 use Igniter\Main\Models\Theme;
 use Igniter\System\Database\Seeds\DatabaseSeeder;
 use Igniter\System\Models\Extension;
+use Igniter\System\Models\Settings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -38,8 +40,6 @@ class UpdateManager
 
     protected array $installedItems = [];
 
-    protected ThemeManager $themeManager;
-
     protected HubManager $hubManager;
 
     protected ExtensionManager $extensionManager;
@@ -57,6 +57,9 @@ class UpdateManager
 
     public const string PENDING_MIGRATIONS_CACHE_KEY = 'igniter.system.pendingMigrations';
 
+    /** RequestCache key of a carte key being checked with the marketplace, see applyCarte(). */
+    protected const string CARTE_KEY_CANDIDATE = 'updateManager.carteKeyCandidate';
+
     protected ?array $pendingMigrations = null;
 
     public function __construct()
@@ -68,7 +71,6 @@ class UpdateManager
     public function bindContainerObjects(): void
     {
         $this->hubManager = resolve(HubManager::class);
-        $this->themeManager = resolve(ThemeManager::class);
         $this->extensionManager = resolve(ExtensionManager::class);
         $this->composerManager = resolve(ComposerManager::class);
 
@@ -332,7 +334,28 @@ class UpdateManager
 
     public function hasValidCarte(): bool
     {
-        return !empty(config('igniter-system.carteKey') ?: params('carte_key', '')) && !empty(params('carte_info'));
+        return !empty(static::getCarteKey()) && !empty(params('carte_info'));
+    }
+
+    /**
+     * The carte key in use. setCarte() and clearCarte() store it in the settings (and the .env
+     * file), and it is read from there on every call: config and the environment keep the value
+     * read when the application booted, which long-running workers such as Octane keep until
+     * they restart. The IGNITER_CARTE_KEY config value is used when no key has been stored.
+     */
+    public static function getCarteKey(): string
+    {
+        $cache = RequestCache::instance();
+        if ($cache->has(self::CARTE_KEY_CANDIDATE)) {
+            return (string)$cache->get(self::CARTE_KEY_CANDIDATE);
+        }
+
+        $prefs = resolve(Settings::class)->getFieldValues('prefs');
+        if (array_key_exists('carte_key', $prefs)) {
+            return (string)$prefs['carte_key'];
+        }
+
+        return (string)config('igniter-system.carteKey');
     }
 
     public function hasLicenceWarning(?array $carteInfo = null): bool
@@ -344,7 +367,7 @@ class UpdateManager
 
     public function syncCarteLicence(): void
     {
-        $key = config('igniter-system.carteKey') ?: params('carte_key', '');
+        $key = static::getCarteKey();
         $info = $this->getCarteInfo();
 
         if (blank($key) || blank($info)) {
@@ -367,17 +390,15 @@ class UpdateManager
             lang('igniter::system.updates.alert_invalid_carte_key'),
         ));
 
-        // Use the key in memory only until the marketplace has accepted it,
+        // Use the key for this request only until the marketplace has accepted it,
         // so an invalid key is never persisted to the .env file or settings.
-        $previousKey = config('igniter-system.carteKey');
-        config(['igniter-system.carteKey' => $key]);
+        $cache = RequestCache::instance();
+        $cache->put(self::CARTE_KEY_CANDIDATE, $key);
 
         try {
             $result = $this->hubManager->getSiteDetail();
-        } catch (Throwable $throwable) {
-            config(['igniter-system.carteKey' => $previousKey]);
-
-            throw $throwable;
+        } finally {
+            $cache->forget(self::CARTE_KEY_CANDIDATE);
         }
 
         $info = $this->mergeCarteInfoFromResponse([], $result);
@@ -644,7 +665,7 @@ class UpdateManager
             match ($packageInfo->type) {
                 'core' => $this->migrate(),
                 'extension' => $this->extensionManager->installExtension($packageInfo->code, $packageInfo->version),
-                'theme' => $this->themeManager->installTheme($packageInfo->code, $packageInfo->version),
+                'theme' => resolve(ThemeManager::class)->installTheme($packageInfo->code, $packageInfo->version),
                 default => throw new UnexpectedValueException(sprintf('Unknown package type: %s', $packageInfo->type)),
             };
         });
@@ -695,7 +716,7 @@ class UpdateManager
     {
         $this->composerManager->addMarketplaceAuth(
             $carteUsername,
-            config('igniter-system.carteKey') ?: params('carte_key', ''),
+            static::getCarteKey(),
         );
     }
 }

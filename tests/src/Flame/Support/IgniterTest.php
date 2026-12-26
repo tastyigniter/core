@@ -44,11 +44,10 @@ it('returns temp path when set', function() {
 });
 
 it('enables mailer config file usage', function() {
-    $igniter = resolve(Igniter::class);
+    $igniter = new Igniter;
 
     expect($igniter->usingMailerConfigFile())->toBeFalse();
 
-    $igniter = resolve(Igniter::class);
     $igniter->useMailerConfigFile();
 
     expect($igniter->usingMailerConfigFile())->toBeTrue();
@@ -70,7 +69,7 @@ it('checks if database connection is present', function() {
     $connection->shouldReceive('getSchemaBuilder')->andThrow(new Exception);
     DB::shouldReceive('connection')->andReturn($connection);
 
-    expect(resolve(Igniter::class)->hasDatabase())->toBeFalse();
+    expect((new Igniter)->hasDatabase())->toBeFalse();
 });
 
 it('ignores migrations by namespace', function() {

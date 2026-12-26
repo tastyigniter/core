@@ -6,6 +6,7 @@ namespace Igniter\Main;
 
 use Igniter\Flame\Providers\AppServiceProvider;
 use Igniter\Flame\Support\Facades\Igniter;
+use Igniter\Main\Classes\MainController;
 use Igniter\Main\Classes\MediaLibrary;
 use Igniter\Main\Classes\RouteRegistrar;
 use Igniter\Main\Classes\ThemeManager;
@@ -22,6 +23,7 @@ use Igniter\Main\Providers\ThemeServiceProvider;
 use Igniter\Main\Template\Extension\BladeExtension;
 use Igniter\System\Classes\ComponentManager;
 use Igniter\System\Models\Settings;
+use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Override;
@@ -36,11 +38,25 @@ class ServiceProvider extends AppServiceProvider
         $this->loadViewsFrom($this->root.'/resources/views/main', 'igniter.main');
 
         $this->app->booted(function() {
-            View::share('site_name', Settings::get('site_name'));
-            View::share('site_logo', Settings::get('site_logo'));
+            $this->shareSiteVariables();
 
             $this->defineRoutes();
         });
+
+        // Long-running workers such as Octane boot once. On every request, before it is routed:
+        // share the current values with views, and rebuild the theme page routes for the
+        // current active theme and pages.
+        $this->app['events']->listen(Routing::class, function() {
+            $this->shareSiteVariables();
+
+            (new RouteRegistrar($this->app['router']))->refreshThemePages();
+        });
+    }
+
+    protected function shareSiteVariables(): void
+    {
+        View::share('site_name', Settings::get('site_name'));
+        View::share('site_logo', Settings::get('site_logo'));
     }
 
     /**
@@ -88,7 +104,14 @@ class ServiceProvider extends AppServiceProvider
     protected function registerSingletons()
     {
         $this->tapSingleton(MediaLibrary::class);
-        $this->tapSingleton(ThemeManager::class);
+
+        // Scoped: each request loads the themes and finds the active theme again.
+        $this->app->scoped(ThemeManager::class, fn(): ThemeManager => tap(new ThemeManager, function(ThemeManager $manager) {
+            $manager->initialize();
+        })->bootOnDemand());
+
+        // The current controller is per request. MainController registers itself here when created.
+        $this->app->scoped(MainController::CURRENT, fn(): MainController => new MainController);
     }
 
     protected function defineRoutes()

@@ -10,6 +10,7 @@ use Igniter\Flame\Exception\SystemException;
 use Igniter\Flame\Support\Facades\File;
 use Igniter\Flame\Support\Facades\Igniter;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class SystemHelper
 {
@@ -225,6 +226,23 @@ class SystemHelper
     public function runningOnLinux(): bool
     {
         return PHP_OS_FAMILY === 'Linux';
+    }
+
+    /**
+     * The web server handling the request. Laravel Octane's Swoole and RoadRunner servers do not
+     * name themselves in the request, so there it is the Octane client the worker runs with.
+     */
+    public function webServerName(): ?string
+    {
+        if ($software = request()->server('SERVER_SOFTWARE')) {
+            return (string)$software;
+        }
+
+        $octaneClient = 'Laravel\Octane\Contracts\Client';
+
+        return app()->bound($octaneClient)
+            ? Str::beforeLast(class_basename(app($octaneClient)), 'Client')
+            : null;
     }
 
     public function resolveUrl(): string

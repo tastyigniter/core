@@ -50,6 +50,9 @@ class Mailable extends MailableBase
 
         $data = array_merge($defaultData, $data);
 
+        // A queue worker runs in the app's language, so build the message in the one it was queued in.
+        $this->locale ??= $data['_current_locale'];
+
         foreach ($data as $param => $value) {
             $this->viewData[$param] = $this->getSerializedPropertyValue($value);
         }
