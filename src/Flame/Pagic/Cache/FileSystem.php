@@ -6,7 +6,6 @@ namespace Igniter\Flame\Pagic\Cache;
 
 use Igniter\Flame\Support\Facades\File;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Config;
 use RuntimeException;
 
 class FileSystem
@@ -59,15 +58,11 @@ class FileSystem
 
         File::chmod($path);
 
-        // Compile cached file into bytecode cache
-        if (Config::get('igniter-pagic.forceBytecodeInvalidation', false)) {
-            if (function_exists('opcache_invalidate')) {
-                opcache_invalidate($path);
-            }
-
-            if (function_exists('apc_compile_file')) {
-                apc_compile_file($path);
-            }
+        // The path stays the same when a template changes, so opcache can keep running the old code:
+        // in a long-running worker, or with opcache.validate_timestamps off. Forced, as two
+        // changes within a second share a timestamp. Silenced for hosts with opcache.restrict_api.
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($path, true);
         }
     }
 

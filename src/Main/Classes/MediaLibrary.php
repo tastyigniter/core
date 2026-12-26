@@ -154,16 +154,32 @@ class MediaLibrary
 
     public function copyFile(string $srcPath, string $destPath): bool
     {
+        $this->assertSameExtension($srcPath, $destPath);
+
         return $this->getStorageDisk()->copy($this->getMediaPath($srcPath), $this->getMediaPath($destPath));
     }
 
     public function moveFile(string $path, string $newPath): bool
     {
+        $this->assertSameExtension($path, $newPath);
+
         return $this->getStorageDisk()->move($this->getMediaPath($path), $this->getMediaPath($newPath));
     }
 
     public function rename(string $path, string $newPath): bool
     {
+        if ($this->folderExists($path)) {
+            if (str_starts_with(basename($this->getMediaPath($newPath)), '.')) {
+                throw new ApplicationException(lang('igniter::main.media_manager.alert_dotfile_not_allowed'));
+            }
+        } else {
+            $this->assertSameExtension($path, $newPath);
+            resolve(MediaUploadValidator::class)->validateFilename(
+                basename($this->getMediaPath($newPath)),
+                $this->getAllowedExtensions(),
+            );
+        }
+
         return $this->getStorageDisk()->move($this->getMediaPath($path), $this->getMediaPath($newPath));
     }
 
@@ -180,6 +196,25 @@ class MediaLibrary
     public function exists(string $path): bool
     {
         return $this->getStorageDisk()->exists($this->getMediaPath($path));
+    }
+
+    public function folderExists(string $path): bool
+    {
+        return $this->getStorageDisk()->directoryExists($this->getMediaPath($path));
+    }
+
+    /**
+     * File contents are only checked for the type they were uploaded as,
+     * so a stored file must keep its extension wherever it goes.
+     */
+    protected function assertSameExtension(string $path, string $newPath): void
+    {
+        $extension = pathinfo($this->getMediaPath($path), PATHINFO_EXTENSION);
+        $newExtension = pathinfo($this->getMediaPath($newPath), PATHINFO_EXTENSION);
+
+        if (strtolower($extension) !== strtolower($newExtension)) {
+            throw new ApplicationException(lang('igniter::main.media_manager.alert_extension_changed'));
+        }
     }
 
     public function validatePath(string $path, bool $stripTrailingSlash = false): string

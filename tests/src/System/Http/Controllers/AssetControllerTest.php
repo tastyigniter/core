@@ -22,3 +22,10 @@ it('returns combined contents of assets using version query', function() {
     $response = $this->get('/_assets/app.js?v=combined-123456');
     expect($response->getContent())->toBe('combined-contents');
 });
+
+it('returns not found for unknown assets', function(string $url) {
+    $this->get($url)->assertNotFound();
+})->with([
+    '/_assets/sw.js',
+    '/_assets/app.css?v=unknown-123456',
+]);

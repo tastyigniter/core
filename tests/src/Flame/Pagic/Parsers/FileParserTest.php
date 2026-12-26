@@ -172,7 +172,6 @@ it('returns null when compiled file has no class name', function() {
 });
 
 it('throws exception when can not write compiled file', function() {
-    config(['igniter-pagic.forceBytecodeInvalidation' => true]);
     $model = mock(Model::class)->makePartial();
     $filePath = 'file.blade.php';
     $templateCode = '<?php use Igniter\Main\Helpers\MainHelper; function test() {}';
@@ -217,19 +216,49 @@ it('throws exception when can not write compiled file', function() {
     expect(FileParser::on($model)->source($model, $model, controller()))->toBeInstanceOf(PageCode::class);
 });
 
+it('clears a rewritten cache file from opcache', function() {
+    $GLOBALS['invalidatedCacheFiles'] = [];
+    $path = storage_path('igniter/cache/'.uniqid('opcache').'.php');
+    $fileCache = new FileSystem(dirname($path));
+
+    try {
+        // Written twice at once: the file time is the same, so opcache has to be told to clear it
+        $fileCache->write($path, "<?php return 'one';");
+        $fileCache->write($path, "<?php return 'two';");
+
+        expect($GLOBALS['invalidatedCacheFiles'])->toBe([[$path, true], [$path, true]])
+            ->and(include $path)->toBe('two');
+    } finally {
+        @unlink($path);
+        unset($GLOBALS['invalidatedCacheFiles']);
+    }
+});
+
+it('saves the cache file when opcache refuses to clear it', function() {
+    $GLOBALS['opcacheRestricted'] = true;
+    $path = storage_path('igniter/cache/'.uniqid('opcache').'.php');
+
+    try {
+        (new FileSystem(dirname($path)))->write($path, "<?php return 'one';");
+
+        expect(include $path)->toBe('one');
+    } finally {
+        @unlink($path);
+        unset($GLOBALS['opcacheRestricted']);
+    }
+});
+
 namespace Igniter\Flame\Pagic\Cache;
 
-function function_exists($function): bool
+function opcache_invalidate(string $path, bool $force = false): bool
 {
-    return in_array($function, ['opcache_invalidate', 'apc_compile_file']);
-}
+    if (isset($GLOBALS['opcacheRestricted'])) {
+        trigger_error('Zend OPcache API is restricted by "restrict_api" configuration directive', E_USER_WARNING);
+    }
 
-function opcache_invalidate($function): bool
-{
-    return false;
-}
+    if (isset($GLOBALS['invalidatedCacheFiles'])) {
+        $GLOBALS['invalidatedCacheFiles'][] = [$path, $force];
+    }
 
-function apc_compile_file($function): bool
-{
-    return false;
+    return \opcache_invalidate($path, $force);
 }
