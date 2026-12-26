@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Igniter\Tests\System\Classes;
 
+use Closure;
 use Igniter\Flame\Filesystem\Filesystem;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\System\Classes\PackageManifest;
+use Override;
 
 it('returns all packages from manifest', function() {
     $expected = ['package1', 'package2'];
@@ -163,4 +165,59 @@ it('writes disabled addons to file', function() {
     $manifest->manifestPath = Igniter::getCachedAddonsPath();
 
     expect($manifest->disabledAddons())->toBe(['addon1', 'addon2']);
+});
+
+it('changes the disabled addons without losing what another process saved', function() {
+    $directory = sys_get_temp_dir().'/'.uniqid('manifest');
+    mkdir($directory);
+    $newManifest = fn(): PackageManifest => new PackageManifest(new Filesystem, app()->basePath(), $directory.'/addons.php');
+
+    try {
+        // Two workers, started with the same list
+        [$first, $second] = [$newManifest(), $newManifest()];
+        expect($first->disabledAddons())->toBe([])->and($second->disabledAddons())->toBe([]);
+
+        expect($first->updateDisabled('igniter.coupons', true))->toBe(['igniter.coupons' => true])
+            ->and($second->updateDisabled('igniter.frontend', true))->toBe(['igniter.coupons' => true, 'igniter.frontend' => true])
+            ->and($first->updateDisabled('igniter.coupons', false))->toBe(['igniter.frontend' => true])
+            ->and($newManifest()->disabledAddons())->toBe(['igniter.frontend' => true]);
+    } finally {
+        (new Filesystem)->deleteDirectory($directory);
+    }
+});
+
+it('waits for another process that is changing the disabled addons', function() {
+    $directory = sys_get_temp_dir().'/'.uniqid('manifest');
+    mkdir($directory);
+    $lockedWhileWriting = null;
+    $manifest = new class(new Filesystem, app()->basePath(), $directory.'/addons.php') extends PackageManifest
+    {
+        public ?Closure $writing = null;
+
+        #[Override]
+        public function writeDisabled(array $codes): void
+        {
+            ($this->writing)();
+
+            parent::writeDisabled($codes);
+        }
+    };
+    $lockIsFree = function() use ($directory): bool {
+        $handle = fopen($directory.'/disabled-addons.json.lock', 'c');
+        $free = flock($handle, LOCK_EX | LOCK_NB);
+        fclose($handle);
+
+        return $free;
+    };
+    $manifest->writing = function() use (&$lockedWhileWriting, $lockIsFree): void {
+        $lockedWhileWriting = !$lockIsFree();
+    };
+
+    try {
+        $manifest->updateDisabled('igniter.coupons', true);
+
+        expect($lockedWhileWriting)->toBeTrue()->and($lockIsFree())->toBeTrue();
+    } finally {
+        (new Filesystem)->deleteDirectory($directory);
+    }
 });

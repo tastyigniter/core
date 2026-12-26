@@ -9,6 +9,7 @@ use Igniter\Main\Classes\Theme as ThemeData;
 use Igniter\Main\Classes\ThemeManager;
 use Igniter\Main\Models\Theme;
 use Igniter\System\Classes\ExtensionManager;
+use Igniter\System\Classes\WorkerReloader;
 use Igniter\System\Models\Concerns\Defaultable;
 use Igniter\System\Models\Concerns\Switchable;
 
@@ -136,6 +137,9 @@ it('activates a theme and installs required extensions', function() {
     $extensionManager->shouldReceive('getExtensions')->andReturn([]);
     $extensionManager->shouldReceive('hasExtension')->with('extension1')->andReturn(true);
     $extensionManager->shouldReceive('installExtension')->with('extension1');
+
+    app()->instance(WorkerReloader::class, $reloader = mock(WorkerReloader::class));
+    $reloader->shouldReceive('requestReload')->once();
 
     expect(Theme::activateTheme('tests-theme')->getKey())->toBe($theme->getKey());
 });

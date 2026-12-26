@@ -22,6 +22,7 @@ use Igniter\System\Classes\MailBuilder\MailBlockManager;
 use Igniter\System\Classes\MailBuilder\MailBuilder;
 use Igniter\System\Classes\MailManager;
 use Igniter\System\Classes\UpdateManager;
+use Igniter\System\Classes\WorkerReloader;
 use Igniter\System\Facades\Assets;
 use Igniter\System\Http\Middleware\CheckRequirements;
 use Igniter\System\Http\Middleware\PoweredBy;
@@ -168,6 +169,8 @@ class ServiceProvider extends AppServiceProvider
         $this->app->singleton(MailBlockManager::class);
         $this->app->singleton(MailBuilder::class);
         $this->app->singleton(UpdateManager::class);
+        // Scoped: each request asks for its own reload.
+        $this->app->scoped(WorkerReloader::class);
     }
 
     protected function registerFacadeAliases()

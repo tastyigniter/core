@@ -115,7 +115,7 @@ class PackageManifest extends BasePackageManifest
 
     public function disabledAddons(): array
     {
-        $path = dirname((string)$this->manifestPath).$this->metaFile;
+        $path = $this->disabledAddonsPath();
         if (!$this->files->exists($path)) {
             return [];
         }
@@ -125,6 +125,40 @@ class PackageManifest extends BasePackageManifest
 
     public function writeDisabled(array $codes): void
     {
-        $this->files->replace(dirname((string)$this->manifestPath).$this->metaFile, json_encode($codes));
+        $this->files->replace($this->disabledAddonsPath(), json_encode($codes));
+    }
+
+    /**
+     * Enable or disable a single addon, and return the new list of disabled addons. The list is read
+     * again first, as another process may have changed it since this one started.
+     */
+    public function updateDisabled(string $code, bool $disabled): array
+    {
+        // One change at a time. Without a lock file (a read-only directory) the write below fails anyway.
+        if ($lock = @fopen($this->disabledAddonsPath().'.lock', 'c')) {
+            flock($lock, LOCK_EX);
+        }
+
+        try {
+            $codes = $this->disabledAddons();
+            unset($codes[$code]);
+
+            if ($disabled) {
+                $codes[$code] = true;
+            }
+
+            $this->writeDisabled($codes);
+
+            return $codes;
+        } finally {
+            if ($lock) {
+                fclose($lock);
+            }
+        }
+    }
+
+    protected function disabledAddonsPath(): string
+    {
+        return dirname((string)$this->manifestPath).$this->metaFile;
     }
 }
