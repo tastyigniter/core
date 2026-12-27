@@ -8,6 +8,7 @@ use FilesystemIterator;
 use Igniter\Flame\Pagic\Router;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Flame\Support\RequestCache;
+use Igniter\Main\Models\ThemePage;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Routing\Router as IlluminateRouter;
@@ -27,11 +28,12 @@ class RouteRegistrar
 
     /**
      * What each router's theme routes were built from: the active theme code, the theme files
-     * they depend on and a fingerprint of those files. Keyed by the router (one per worker, or
+     * they depend on, a fingerprint of those files, and the page addresses saved in the database
+     * for the active theme and its parent. Keyed by the router (one per worker, or
      * per test application), which keeps its routes between requests. Not by route collection:
      * other code replaces the collection when it rebuilds its own routes.
      *
-     * @var WeakMap<IlluminateRouter, array{code: ?string, paths: list<string>, fingerprint: string}>|null
+     * @var WeakMap<IlluminateRouter, array{code: ?string, paths: list<string>, fingerprint: string, permalinks: array<string, array<string, mixed>>}>|null
      */
     protected static ?WeakMap $builtWith = null;
 
@@ -129,7 +131,8 @@ class RouteRegistrar
      *
      * Long-running workers such as Octane build the routes once, when they boot. The routes are
      * rebuilt when they are stale: the active theme changed, or a page or theme.json file of the
-     * active theme or its parent was added, removed or changed, so pages added or moved and theme
+     * active theme or its parent was added, removed or changed, or a page address saved in the
+     * database changed, so pages added or moved and theme
      * changes are picked up as FPM does. Nothing is done when the routes were built during this
      * request (FPM boots the application in the request it handles) or when the routes are cached.
      */
@@ -195,23 +198,26 @@ class RouteRegistrar
 
         return $built['code'] !== Theme::getActiveCode()
             || $built['fingerprint'] === ''
-            || $built['fingerprint'] !== $this->fingerprint($built['paths']);
+            || $built['fingerprint'] !== $this->fingerprint($built['paths'])
+            || $built['permalinks'] !== $this->savedPermalinks(array_keys($built['permalinks']));
     }
 
     /**
-     * The active theme code, and the page folders and theme.json files of the active theme and
-     * its parent, which the theme routes are built from.
+     * The active theme code, and the page folders, theme.json files and saved page addresses of
+     * the active theme and its parent, which the theme routes are built from.
      *
-     * @return array{code: ?string, paths: list<string>, fingerprint: string}
+     * @return array{code: ?string, paths: list<string>, fingerprint: string, permalinks: array<string, array<string, mixed>>}
      */
     protected function describeThemeRoutes(): array
     {
         $code = Theme::getActiveCode();
         $paths = [];
+        $themeCodes = [];
         $theme = $code ? resolve(ThemeManager::class)->findTheme($code) : null;
         foreach (array_filter([$theme, $theme?->hasParent() ? $theme->getParent() : null]) as $source) {
             $paths[] = $source->getSourcePath().'/_pages';
             $paths[] = $source->getPath().'/theme.json';
+            $themeCodes[] = $source->getName();
         }
 
         $buildStarted = time();
@@ -229,7 +235,29 @@ class RouteRegistrar
             }
         }
 
-        return ['code' => $code, 'paths' => $paths, 'fingerprint' => $fingerprint];
+        return [
+            'code' => $code,
+            'paths' => $paths,
+            'fingerprint' => $fingerprint,
+            'permalinks' => $this->savedPermalinks($themeCodes),
+        ];
+    }
+
+    /**
+     * Page addresses saved from the page builder for pages whose file cannot be written. They
+     * replace the address in the page file, so no file changes with them.
+     *
+     * @param list<string> $themeCodes
+     * @return array<string, array<string, mixed>>
+     */
+    protected function savedPermalinks(array $themeCodes): array
+    {
+        $permalinks = [];
+        foreach ($themeCodes as $themeCode) {
+            $permalinks[$themeCode] = ThemePage::permalinksFor($themeCode);
+        }
+
+        return $permalinks;
     }
 
     /**
@@ -269,7 +297,7 @@ class RouteRegistrar
     }
 
     /**
-     * @return WeakMap<IlluminateRouter, array{code: ?string, paths: list<string>, fingerprint: string}>
+     * @return WeakMap<IlluminateRouter, array{code: ?string, paths: list<string>, fingerprint: string, permalinks: array<string, array<string, mixed>>}>
      */
     protected static function builtWith(): WeakMap
     {

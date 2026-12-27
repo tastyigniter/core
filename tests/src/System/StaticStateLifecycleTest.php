@@ -586,6 +586,49 @@ it('routes theme pages added or moved after the routes were first built', functi
     }
 });
 
+it('routes theme pages whose address is changed in the database', function(string $themeCode): void {
+    $themePath = makeLifecycleTheme();
+    writeThemePage($themePath, 'lifecycle-page', '/lifecycle-page');
+    $activeTheme = 'lifecycle-theme';
+    activateTheme($activeTheme);
+    // Saved the way another worker would: straight in the database, without touching the file.
+    $saveAddress = function(string $permalink) use ($themeCode): void {
+        ThemePage::query()->updateOrInsert(
+            ['theme_code' => $themeCode, 'page_code' => 'lifecycle-page'],
+            ['settings' => json_encode(['permalink' => $permalink])],
+        );
+    };
+    settleLifecycleTheme($themePath);
+
+    try {
+        nextRequest();
+        expect(themeRoutesFor('lifecycle-page'))->toHaveCount(1);
+
+        foreach (['saved-address', 'changed-address'] as $address) {
+            $saveAddress('/'.$address);
+            nextRequest();
+
+            expect(themeRoutesFor('lifecycle-page'))->toBeEmpty()
+                ->and(themeRoutesFor($address))->toHaveCount(1)
+                ->and(route('igniter.theme.lifecycle-page'))->toEndWith('/'.$address)
+                ->and(page_url('lifecycle-page'))->toEndWith('/'.$address);
+        }
+
+        // Nothing changed: the routes are kept.
+        $routes = app('router')->getRoutes();
+        nextRequest();
+        expect(app('router')->getRoutes())->toBe($routes);
+
+        ThemePage::query()->where('theme_code', $themeCode)->delete();
+        nextRequest();
+
+        expect(themeRoutesFor('changed-address'))->toBeEmpty()
+            ->and(themeRoutesFor('lifecycle-page'))->toHaveCount(1);
+    } finally {
+        File::deleteDirectory(dirname($themePath));
+    }
+})->with(['active theme' => 'lifecycle-theme', 'parent theme' => 'tests-theme']);
+
 it('uses the theme activated after the first request', function(): void {
     $themePath = makeLifecycleTheme();
     writeThemePage($themePath, 'lifecycle-page', '/lifecycle-page');
@@ -787,18 +830,23 @@ it('routes a page changed in the same second the theme routes were built from it
     $page = $themePath.'/_pages/lifecycle-page.blade.php';
 
     try {
-        // Start at the beginning of a second, so the page is built and changed within it.
-        time_sleep_until(floor(microtime(true)) + 1);
-        $changedAt = time();
-        writeThemePage($themePath, 'lifecycle-page', '/lifecycle-aaaa');
-        touch($page, $changedAt);
-        touch(dirname($page), $changedAt);
-        nextRequest();
-        expect(Route::has('igniter.theme.lifecycle-page'))->toBeTrue();
+        // The page must be built and changed within one second: start at the beginning of one,
+        // and try again when a slow moment takes longer.
+        $attempts = 0;
+        do {
+            time_sleep_until(floor(microtime(true)) + 1);
+            $changedAt = time();
+            writeThemePage($themePath, 'lifecycle-page', '/lifecycle-aaaa');
+            touch($page, $changedAt);
+            touch(dirname($page), $changedAt);
+            nextRequest();
+            expect(Route::has('igniter.theme.lifecycle-page'))->toBeTrue();
 
-        // Same size and the same modification time: only the content changed.
-        writeThemePage($themePath, 'lifecycle-page', '/lifecycle-bbbb');
-        touch($page, $changedAt);
+            // Same size and the same modification time: only the content changed.
+            writeThemePage($themePath, 'lifecycle-page', '/lifecycle-bbbb');
+            touch($page, $changedAt);
+        } while (time() !== $changedAt && ++$attempts < 5);
+
         expect(time())->toBe($changedAt);
         nextRequest();
 

@@ -65,7 +65,31 @@ class ThemePage extends Model
      */
     public static function settingsFor(string $themeCode, string $pageCode): array
     {
-        $settings = RequestCache::instance()->remember(self::SETTINGS_CACHE_PREFIX.$themeCode, fn(): array => (array)rescue(
+        return (array)(self::allSettingsFor($themeCode)[$pageCode] ?? []);
+    }
+
+    /**
+     * Page addresses saved in the database for a theme, by page code.
+     *
+     * @return array<string, mixed>
+     */
+    public static function permalinksFor(string $themeCode): array
+    {
+        $permalinks = array_filter(array_map(
+            fn(array $settings): mixed => $settings['permalink'] ?? null,
+            self::allSettingsFor($themeCode),
+        ));
+        ksort($permalinks);
+
+        return $permalinks;
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    protected static function allSettingsFor(string $themeCode): array
+    {
+        return RequestCache::instance()->remember(self::SETTINGS_CACHE_PREFIX.$themeCode, fn(): array => (array)rescue(
             fn(): array => self::query()
                 ->where('theme_code', $themeCode)
                 ->whereNotNull('settings')
@@ -74,8 +98,6 @@ class ThemePage extends Model
                 ->all(),
             [], false,
         ));
-
-        return (array)($settings[$pageCode] ?? []);
     }
 
     /**
