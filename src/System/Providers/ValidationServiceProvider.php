@@ -26,7 +26,12 @@ class ValidationServiceProvider extends ServiceProvider
                 $rule->setValidator($validatorInstance);
 
                 return $rule->passes($attribute, $value);
-            }, trans('validation.numeric'));
+            });
+
+            // Translated when the message is shown: the validator can load before the visitor's language is set.
+            $validator->replacer('currency', fn(string $message, string $attribute, string $rule, array $parameters, Validator $validatorInstance): string => $message === 'validation.currency'
+                ? $validatorInstance->makeReplacements(trans('validation.numeric'), $attribute, 'Numeric', $parameters)
+                : $message);
 
             $extensions = resolve(ExtensionManager::class)->getRegistrationMethodValues('registerValidationRules');
             foreach ($extensions as $validators) {
