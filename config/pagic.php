@@ -6,9 +6,9 @@ return [
     | Time to live for parsed Template Pages.
     |--------------------------------------------------------------------------
     |
-    | Specifies the number of minutes the Template object cache lives. After the interval
+    | Specifies the number of seconds the Template object cache lives. After the interval
     | is expired item are re-cached. Note that items are re-cached automatically when
-    | the corresponding template file is modified.
+    | the corresponding template file is modified. Leave as null to turn this cache off.
     |
     */
 

@@ -116,12 +116,20 @@ class FileSource extends AbstractSource implements SourceInterface
 
             $item['fileName'] = str_replace('\\', '/', $file->getRelativePathName());
 
-            if (!$columns || array_key_exists('mTime', $columns)) {
-                $item['mTime'] = $this->files->lastModified($path);
-            }
+            try {
+                if (!$columns || array_key_exists('mTime', $columns)) {
+                    $item['mTime'] = $this->files->lastModified($path);
+                }
 
-            if (!$columns || array_key_exists('content', $columns)) {
-                $item['content'] = $this->files->get($path);
+                if (!$columns || array_key_exists('content', $columns)) {
+                    $item['content'] = $this->files->get($path);
+                }
+            } catch (Exception $exception) {
+                clearstatcache(true, $path);
+                throw_if($this->files->exists($path), $exception);
+
+                // Deleted since the directory was listed
+                continue;
             }
 
             $result[] = $item;
