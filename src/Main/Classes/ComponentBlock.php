@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Main\Classes;
 
 use Igniter\Flame\Exception\SystemException;
+use Igniter\Flame\Support\RequestCache;
 use Igniter\System\Classes\ComponentManager;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\View\Component as BladeComponent;
@@ -20,10 +21,6 @@ use Override;
  */
 class ComponentBlock extends BaseBlock
 {
-    protected ?array $propertyConfig = null;
-
-    protected ?array $propertyDefaults = null;
-
     final public function __construct(protected string $componentCode, protected array $details = []) {}
 
     public static function make(string $componentCode, array $details = []): static
@@ -51,21 +48,13 @@ class ComponentBlock extends BaseBlock
     #[Override]
     public function defineFields(): array
     {
-        if (is_null($this->propertyConfig)) {
-            $this->loadPropertyConfig();
-        }
-
-        return $this->propertyConfig;
+        return $this->componentProperties()['config'];
     }
 
     #[Override]
     public function defaults(): array
     {
-        if (is_null($this->propertyDefaults)) {
-            $this->loadPropertyConfig();
-        }
-
-        return $this->propertyDefaults;
+        return $this->componentProperties()['defaults'];
     }
 
     #[Override]
@@ -122,12 +111,23 @@ class ComponentBlock extends BaseBlock
         );
     }
 
-    protected function loadPropertyConfig(): void
+    /**
+     * The component's fields and default values. The values include what the current page configures
+     * for the component and the labels are in the current language, so they are remembered for one
+     * request only: long-running workers such as Octane keep the block itself between requests.
+     *
+     * @return array{config: array, defaults: array}
+     */
+    protected function componentProperties(): array
     {
-        $manager = resolve(ComponentManager::class);
-        $component = $manager->makeComponent($this->componentCode);
+        return RequestCache::instance()->remember('componentBlock.'.$this->componentCode, function(): array {
+            $manager = resolve(ComponentManager::class);
+            $component = $manager->makeComponent($this->componentCode);
 
-        $this->propertyConfig = $manager->getComponentPropertyConfig($component, false);
-        $this->propertyDefaults = array_except($manager->getComponentPropertyValues($component), ['alias']);
+            return [
+                'config' => $manager->getComponentPropertyConfig($component, false),
+                'defaults' => array_except($manager->getComponentPropertyValues($component), ['alias']),
+            ];
+        });
     }
 }

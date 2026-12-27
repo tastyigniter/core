@@ -109,3 +109,53 @@ it('keeps page configured properties under the block settings', function() {
 
     app()->forgetInstance(MainController::CURRENT);
 });
+
+it('uses the settings of the page being shown on every request', function() {
+    $code = 'test::block-blade';
+    // The block stays registered for as long as the worker runs.
+    $block = ComponentBlock::make($code);
+    $defaultsOnPage = function(array $properties) use ($block, $code): array {
+        app()->forgetScopedInstances();
+        $controller = mock(MainController::class)->makePartial();
+        $controller->shouldReceive('getConfiguredComponent')->andReturnUsing(fn($alias): array => $alias === $code ? $properties : []);
+        app()->instance(MainController::CURRENT, $controller);
+
+        return $block->defaults();
+    };
+
+    expect($defaultsOnPage(['title' => 'First page'])['title'])->toBe('First page')
+        ->and($defaultsOnPage([])['title'])->toBe('Default title')
+        ->and($defaultsOnPage(['title' => 'Third page'])['title'])->toBe('Third page');
+
+    app()->forgetInstance(MainController::CURRENT);
+});
+
+it('translates the field labels on every request', function() {
+    app('translator')->addLines(['test.title' => 'Title'], 'en');
+    app('translator')->addLines(['test.title' => 'Titre'], 'fr');
+    $manager = mock(resolve(ComponentManager::class))->makePartial();
+    $manager->shouldReceive('getComponentPropertyConfig')->andReturnUsing(fn(): array => ['title' => ['label' => __('test.title')]]);
+    app()->instance(ComponentManager::class, $manager);
+    $block = ComponentBlock::make('test::block-blade');
+
+    app()->setLocale('fr');
+    expect($block->defineFields()['title']['label'])->toBe('Titre');
+
+    app()->forgetScopedInstances();
+    app()->setLocale('en');
+    expect($block->defineFields()['title']['label'])->toBe('Title');
+});
+
+it('works out the component properties once per request', function() {
+    $manager = mock(resolve(ComponentManager::class))->makePartial();
+    $manager->shouldReceive('makeComponent')->twice()->passthru();
+    app()->instance(ComponentManager::class, $manager);
+    $block = ComponentBlock::make('test::block-blade');
+
+    $block->defaults();
+    $block->defineFields();
+    $block->defaults();
+
+    app()->forgetScopedInstances();
+    $block->defaults();
+});
