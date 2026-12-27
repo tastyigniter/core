@@ -29,7 +29,8 @@ it('loads languages edit page', function() {
 });
 
 it('sets default language successfully', function() {
-    $language = Language::factory()->create(['status' => 1]);
+    // A fixed code: a random one is sometimes 'en', which already exists.
+    $language = Language::factory()->create(['status' => 1, 'code' => 'xx']);
 
     actingAsSuperUser()
         ->post(route('igniter.system.languages'), [
