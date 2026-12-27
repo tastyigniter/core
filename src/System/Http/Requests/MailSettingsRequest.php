@@ -21,7 +21,6 @@ class MailSettingsRequest extends FormRequest
 
             'smtp_host' => lang('igniter::system.settings.label_smtp_host'),
             'smtp_port' => lang('igniter::system.settings.label_smtp_port'),
-            'smtp_encryption' => lang('igniter::system.settings.label_smtp_encryption'),
             'smtp_user' => lang('igniter::system.settings.label_smtp_user'),
             'smtp_pass' => lang('igniter::system.settings.label_smtp_pass'),
 

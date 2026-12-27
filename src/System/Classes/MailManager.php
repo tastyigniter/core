@@ -70,7 +70,6 @@ class MailManager
             case 'smtp':
                 $config->set('mail.mailers.smtp.host', setting('smtp_host'));
                 $config->set('mail.mailers.smtp.port', setting('smtp_port'));
-                $config->set('mail.mailers.smtp.encryption', setting('smtp_encryption') ?: null);
                 $config->set('mail.mailers.smtp.username', setting('smtp_user') ?: null);
                 $config->set('mail.mailers.smtp.password', setting('smtp_pass') ?: null);
                 break;

@@ -52,6 +52,12 @@ it('uses the admin mail settings by default', function(): void {
         ->and(config('mail.from.address'))->toBe('one@example.com');
 });
 
+it('encrypts the connection from the start on port 465, whatever encryption was saved before', function(): void {
+    setting()->set(['smtp_port' => 465, 'smtp_encryption' => 'tls']);
+
+    expect(mailServer())->toBe('smtps://mail-one.test');
+});
+
 it('uses the mail config file when the application asks for it', function(): void {
     config(['mail.default' => 'array']);
     Igniter::useMailerConfigFile();
