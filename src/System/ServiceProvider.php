@@ -51,6 +51,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Foundation\AliasLoader;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -107,6 +109,7 @@ class ServiceProvider extends AppServiceProvider
         $this->loadCurrencyConfiguration();
         $this->loadLocalizationConfiguration();
         $this->loadGeocoderConfiguration();
+        $this->refreshWorkerBeforeEachJob();
 
         $this->app['events']->listen(MigrationsStarted::class, function() {
             Schema::disableForeignKeyConstraints();
@@ -139,6 +142,24 @@ class ServiceProvider extends AppServiceProvider
             }
 
             return View::make('igniter.system::_partials/pending_migrations_alert')->render();
+        });
+    }
+
+    /**
+     * Queue workers keep running between jobs, so settings changed meanwhile are read again
+     * before the next job.
+     */
+    protected function refreshWorkerBeforeEachJob(): void
+    {
+        $this->app['events']->listen(JobProcessing::class, function(JobProcessing $event): void {
+            // Sync jobs run inside the request or job that dispatched them, which still needs its values.
+            if ($event->job instanceof SyncJob) {
+                return;
+            }
+
+            resolve(Settings::class)->resetFieldValues();
+            SettingsModel::clearInternalCache();
+            $this->updateTimezone();
         });
     }
 
