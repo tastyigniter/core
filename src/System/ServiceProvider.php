@@ -6,6 +6,7 @@ namespace Igniter\System;
 
 use Igniter\Admin\Facades\Template;
 use Igniter\Flame\Flash\FlashBag;
+use Igniter\Flame\Pagic\Finder;
 use Igniter\Flame\Providers\AppServiceProvider;
 use Igniter\Flame\Support\Extendable;
 use Igniter\Flame\Support\Facades\Igniter;
@@ -146,8 +147,8 @@ class ServiceProvider extends AppServiceProvider
     }
 
     /**
-     * Queue workers keep running between jobs, so settings changed meanwhile are read again
-     * before the next job.
+     * Queue workers keep running between jobs, so settings and theme files changed meanwhile are
+     * read again before the next job.
      */
     protected function refreshWorkerBeforeEachJob(): void
     {
@@ -159,6 +160,7 @@ class ServiceProvider extends AppServiceProvider
 
             resolve(Settings::class)->resetFieldValues();
             SettingsModel::clearInternalCache();
+            Finder::clearInternalCache();
             $this->updateTimezone();
         });
     }
