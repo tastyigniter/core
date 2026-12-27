@@ -113,6 +113,17 @@ class RouteRegistrar
     }
 
     /**
+     * Point the URL generator at the router's current routes. A long-running worker keeps its router
+     * between requests, but each request starts with the URL generator the worker booted with, which
+     * does not know the routes rebuilt since, by refreshThemePages() or by another package.
+     */
+    public function shareRoutes(): void
+    {
+        // The URL generator listens for a new 'routes' instance.
+        app()->instance('routes', $this->router->getRoutes());
+    }
+
+    /**
      * Builds the theme page routes again for the current request, in place of the ones
      * built before, keeping their position among the other routes.
      *

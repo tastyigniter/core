@@ -647,6 +647,45 @@ it('reads theme data and page settings again on the next request', function(): v
         ->and(ThemePage::settingsFor('tests-theme', 'components'))->toBe(['title' => 'Second title']);
 });
 
+it('links to pages added in an earlier request', function(): void {
+    $themePath = makeLifecycleTheme();
+    settleLifecycleTheme($themePath);
+    $activeTheme = 'lifecycle-theme';
+    activateTheme($activeTheme);
+    nextRequest();
+    $bootUrl = clone resolve('url');
+    // Octane gives every request a copy of the URL generator the worker booted with.
+    $nextOctaneRequest = function() use ($bootUrl): void {
+        app()->instance('url', clone $bootUrl);
+        nextRequest();
+    };
+
+    try {
+        writeThemePage($themePath, 'lifecycle-linked', '/lifecycle-linked');
+        settleLifecycleTheme($themePath);
+
+        $nextOctaneRequest();
+        expect(resolve('url')->route('igniter.theme.lifecycle-linked', absolute: false))->toBe('/lifecycle-linked');
+
+        $nextOctaneRequest();
+        expect(resolve('url')->route('igniter.theme.lifecycle-linked', absolute: false))->toBe('/lifecycle-linked');
+
+        // Another package replaces the routes, as the static pages extension does.
+        $routes = new RouteCollection;
+        foreach (app('router')->getRoutes()->getRoutes() as $route) {
+            $routes->add($route);
+        }
+
+        $routes->add(Route::get('lifecycle-static', fn() => '')->name('lifecycle.static'));
+        app('router')->setRoutes($routes);
+
+        $nextOctaneRequest();
+        expect(resolve('url')->route('lifecycle.static', absolute: false))->toBe('/lifecycle-static');
+    } finally {
+        File::deleteDirectory(dirname($themePath));
+    }
+});
+
 it('does not build theme routes twice in the request that booted the application', function(): void {
     app()->forgetInstance(PagicRouter::class);
     $before = count(app('router')->getRoutes()->getRoutes());

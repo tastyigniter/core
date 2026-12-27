@@ -44,12 +44,14 @@ class ServiceProvider extends AppServiceProvider
         });
 
         // Long-running workers such as Octane boot once. On every request, before it is routed:
-        // share the current values with views, and rebuild the theme page routes for the
-        // current active theme and pages.
+        // share the current values with views and the current routes with the URL generator, and
+        // rebuild the theme page routes for the current active theme and pages.
         $this->app['events']->listen(Routing::class, function() {
             $this->shareSiteVariables();
 
-            (new RouteRegistrar($this->app['router']))->refreshThemePages();
+            $registrar = new RouteRegistrar($this->app['router']);
+            $registrar->shareRoutes();
+            $registrar->refreshThemePages();
         });
     }
 
