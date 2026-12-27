@@ -17,14 +17,34 @@ class WebServerSecurityProbes
      */
     public function run(): array
     {
-        return [
-            'media_php' => $this->probeMediaPhp(),
-            'storage_php' => $this->probeStoragePhp(),
-            'env_exposure' => $this->probeEnvExposure(),
-            'sensitive_files' => $this->probeSensitiveFiles(),
-            'directory_listing' => $this->probeDirectoryListing(),
-            'https' => $this->probeHttps(),
+        $probes = [
+            'media_php' => $this->probeMediaPhp(...),
+            'storage_php' => $this->probeStoragePhp(...),
+            'env_exposure' => $this->probeEnvExposure(...),
+            'sensitive_files' => $this->probeSensitiveFiles(...),
+            'directory_listing' => $this->probeDirectoryListing(...),
         ];
+
+        // The probes request the site itself. When it does not answer in time, such as when its only
+        // worker is busy with this page, the others would wait as long for nothing, so they are skipped.
+        $results = [];
+        $answers = true;
+        foreach ($probes as $name => $probe) {
+            if (!$answers) {
+                $results[$name] = $this->unverified(lang('igniter::system.system.checks.web_server_security_probe_request_failed'));
+
+                continue;
+            }
+
+            $startedAt = now();
+            $results[$name] = $probe();
+            $answers = $results[$name]['status'] !== 'unverified'
+                || $startedAt->diffInSeconds(now()) < $this->probeTimeout();
+        }
+
+        $results['https'] = $this->probeHttps();
+
+        return $results;
     }
 
     /**

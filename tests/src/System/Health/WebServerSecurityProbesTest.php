@@ -49,6 +49,37 @@ it('returns unverified for all url based probes when app url is missing', functi
     Http::assertNothingSent();
 });
 
+it('stops probing once the site does not answer in time', function(): void {
+    config(['app.url' => 'https://example.com']);
+    $this->freezeTime();
+    $requests = 0;
+    Http::fake(function() use (&$requests): never {
+        $requests++;
+        $this->travel(5)->seconds();
+
+        throw new ConnectionException('Operation timed out');
+    });
+
+    $results = (new WebServerSecurityProbes)->run();
+
+    expect($requests)->toBe(1)
+        ->and(array_column($results, 'status'))->toBe(['secured', 'secured', 'unverified', 'unverified', 'unverified', 'secured'])
+        ->and(array_keys($results))->toBe(['media_php', 'storage_php', 'env_exposure', 'sensitive_files', 'directory_listing', 'https'])
+        ->and($results['directory_listing']['summary'])->toBe($results['env_exposure']['summary']);
+});
+
+it('keeps probing when a request fails straight away', function(): void {
+    config(['app.url' => 'https://example.com']);
+    $this->freezeTime();
+    fakeProbeResponses(['/.env' => new ConnectionException('Connection reset')]);
+
+    $results = (new WebServerSecurityProbes)->run();
+
+    expect($results['env_exposure']['status'])->toBe('unverified')
+        ->and($results['sensitive_files']['status'])->toBe('secured')
+        ->and($results['directory_listing']['status'])->toBe('secured');
+});
+
 it('returns secured when everything is blocked over https', function(): void {
     config(['app.url' => 'https://example.com']);
     fakeProbeResponses([]);
