@@ -90,6 +90,19 @@ abstract class AbstractProvider
         return $this->cacheLifetime ?? $lifetime;
     }
 
+    /**
+     * The request, with what is added to it later: the language and region asked for change the result.
+     */
+    protected function queryCacheKey(string $url, GeoQueryInterface $query, string $regionKey): string
+    {
+        return implode('|', [
+            $url,
+            $query->getLimit(),
+            $query->getLocale(),
+            $query->getData($regionKey, array_get($this->config, 'region')),
+        ]);
+    }
+
     protected function cacheCallback(string $cacheKey, Closure $closure): mixed
     {
         if (!$lifetime = $this->getCacheLifetime()) {

@@ -44,7 +44,7 @@ class GoogleProvider extends AbstractProvider
         $result = [];
 
         try {
-            $result = $this->cacheCallback($url, fn(): array => $this->hydrateResponse($this->requestGeocodingUrl($url, $query), $query->getLimit()));
+            $result = $this->cacheCallback($this->queryCacheKey($url, $query, 'region'), fn(): array => $this->hydrateResponse($this->requestGeocodingUrl($url, $query), $query->getLimit()));
         } catch (Throwable $throwable) {
             $this->log(sprintf(
                 'Provider "%s" could not geocode address, "%s".',
@@ -69,7 +69,7 @@ class GoogleProvider extends AbstractProvider
         $result = [];
 
         try {
-            $result = $this->cacheCallback($url, fn(): array => $this->hydrateResponse($this->requestGeocodingUrl($url, $query), $query->getLimit()));
+            $result = $this->cacheCallback($this->queryCacheKey($url, $query, 'region'), fn(): array => $this->hydrateResponse($this->requestGeocodingUrl($url, $query), $query->getLimit()));
         } catch (Throwable $throwable) {
             $this->log(sprintf(
                 'Provider "%s" could not geocode address, "%s".',
@@ -124,7 +124,7 @@ class GoogleProvider extends AbstractProvider
         $url = sprintf($endpoint.':autocomplete?input=%s', rawurlencode($query->getText()));
 
         try {
-            $result = $this->cacheCallback($url, fn(): array => $this->requestPlacesUrl($url, $query));
+            $result = $this->cacheCallback($this->queryCacheKey($url, $query, 'region'), fn(): array => $this->requestPlacesUrl($url, $query));
 
             return collect(array_get($result, 'suggestions', []))->map(fn($item) => (new Place)
                 ->placeId((string)$item['placePrediction']['placeId'])
