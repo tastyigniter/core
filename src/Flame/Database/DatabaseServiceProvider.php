@@ -30,7 +30,8 @@ class DatabaseServiceProvider extends BaseDatabaseServiceProvider
         parent::register();
 
         $this->app->singleton(Manipulator::class);
-        $this->app->singleton(MediaAdder::class);
+        // A new one each time: it holds the file being added until the model is saved.
+        $this->app->bind(MediaAdder::class);
         $this->app->singleton(MemoryCache::class);
 
         $this->app->booted(function() {

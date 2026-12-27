@@ -50,3 +50,31 @@ it('stores sanitized attachment uploads', function() {
     expect($media)->toBeInstanceOf(Media::class)
         ->and(Storage::disk('media')->exists($media->getDiskPath()))->toBeTrue();
 });
+
+it('stores each file added to a model that is not saved yet', function() {
+    $firstFile = UploadedFile::fake()->createWithContent('first.txt', 'first file');
+    $secondFile = UploadedFile::fake()->createWithContent('second.txt', 'second file');
+    $model = new TestModelForMedia;
+    $first = $model->newMediaInstance()->addFromRequest($firstFile, 'first', 'media');
+    $second = $model->newMediaInstance()->addFromRequest($secondFile, 'second', 'media');
+
+    $model->save();
+
+    expect(Storage::disk('media')->get($first->getDiskPath()))->toBe('first file')
+        ->and(Storage::disk('media')->get($second->getDiskPath()))->toBe('second file');
+});
+
+it('attaches files to their own model when several models are not saved yet', function() {
+    $firstFile = UploadedFile::fake()->createWithContent('first.txt', 'first file');
+    $secondFile = UploadedFile::fake()->createWithContent('second.txt', 'second file');
+    $firstModel = new TestModelForMedia;
+    $secondModel = new TestModelForMedia;
+    $first = $firstModel->newMediaInstance()->addFromRequest($firstFile, 'first', 'media');
+    $second = $secondModel->newMediaInstance()->addFromRequest($secondFile, 'second', 'media');
+
+    $firstModel->save();
+    $secondModel->save();
+
+    expect($first->attachment_id)->toBe($firstModel->getKey())
+        ->and($second->attachment_id)->toBe($secondModel->getKey());
+});
