@@ -11,6 +11,7 @@ use Igniter\Flame\Providers\AppServiceProvider;
 use Igniter\Flame\Support\Extendable;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Flame\Support\LogViewer;
+use Igniter\Flame\Support\RequestCache;
 use Igniter\Main\Models\Theme;
 use Igniter\System\Actions\ModelAction;
 use Igniter\System\Actions\SettingsModel;
@@ -58,6 +59,7 @@ use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
@@ -122,9 +124,7 @@ class ServiceProvider extends AppServiceProvider
         $this->loadLocalizationConfiguration();
         $this->loadGeocoderConfiguration();
 
-        $this->app['events']->listen(MigrationsStarted::class, function() {
-            Schema::disableForeignKeyConstraints();
-        });
+        $this->disableForeignKeysWhileMigrating();
 
         $this->registerPendingMigrationsWarning();
 
@@ -136,6 +136,25 @@ class ServiceProvider extends AppServiceProvider
             if ($exception instanceof ModelNotFoundException || $exception instanceof NotFoundHttpException) {
                 RequestLog::createLog();
             }
+        });
+    }
+
+    /**
+     * Foreign key checks stay off for the rest of the request, as seeders and further groups of
+     * migrations follow. They are turned back on when it ends, also after a failed migration:
+     * long-running workers such as Octane keep their database connection for later requests.
+     */
+    protected function disableForeignKeysWhileMigrating(): void
+    {
+        $this->app['events']->listen(MigrationsStarted::class, function() {
+            Schema::disableForeignKeyConstraints();
+
+            $connection = DB::getDefaultConnection();
+            RequestCache::instance()->remember('system.foreignKeysOff.'.$connection, function() use ($connection): bool {
+                app()->terminating(fn() => rescue(fn() => Schema::connection($connection)->enableForeignKeyConstraints()));
+
+                return true;
+            });
         });
     }
 

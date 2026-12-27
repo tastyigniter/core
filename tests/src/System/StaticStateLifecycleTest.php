@@ -51,6 +51,7 @@ use Igniter\System\ServiceProvider as SystemServiceProvider;
 use Igniter\Tests\Flame\Database\Fixtures\TestModelForMedia;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -62,6 +63,7 @@ use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Routing\Events\Routing;
 use Illuminate\Routing\RouteCollection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Facade;
 use Illuminate\Support\Facades\File;
@@ -975,4 +977,28 @@ it('picks up translations and languages edited elsewhere before a queue worker s
         ->and(Language::findByCode('xx')?->name)->toBe('Added')
         ->and(Language::listSupported())->toHaveKey('xx')
         ->and(Language::getActiveLocale()->name)->toBe('Renamed');
+});
+
+it('turns foreign key checks back on when a request that ran migrations ends', function(): void {
+    $checks = fn(): int => (int)DB::selectOne('select @@foreign_key_checks as checks')->checks;
+    DB::statement('SET FOREIGN_KEY_CHECKS=1');
+
+    // One event for each group of migrations. A failed migration sends no event when it ends.
+    Event::dispatch(new MigrationsStarted('up'));
+    Event::dispatch(new MigrationsStarted('up'));
+    expect($checks())->toBe(0);
+
+    DB::enableQueryLog();
+    app()->terminate();
+    $enabled = collect(DB::getQueryLog())->pluck('query')->filter(fn(string $query): bool => str_contains(strtoupper($query), 'FOREIGN_KEY_CHECKS=1'));
+
+    expect($checks())->toBe(1)
+        ->and($enabled)->toHaveCount(1);
+});
+
+it('leaves foreign key checks alone when a request ran no migrations', function(): void {
+    DB::enableQueryLog();
+    app()->terminate();
+
+    expect(collect(DB::getQueryLog())->pluck('query')->filter(fn(string $query): bool => str_contains(strtoupper($query), 'FOREIGN_KEY_CHECKS')))->toBeEmpty();
 });
