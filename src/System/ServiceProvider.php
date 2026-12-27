@@ -111,6 +111,7 @@ class ServiceProvider extends AppServiceProvider
         $this->resolveFlashSessionKey();
         $this->clearStaticCacheOnTerminate();
         $this->keepNotificationManagerInWorkers();
+        $this->forgetBootValuesInWorkers();
         $this->refreshWorkerBeforeEachJob();
 
         // Set the timezone when the application boots (console commands, queue workers), then
@@ -189,6 +190,22 @@ class ServiceProvider extends AppServiceProvider
         if (is_array($services) && !in_array(ChannelManager::class, $services, true)) {
             Config::set('octane.warm', [...$services, ChannelManager::class]);
         }
+    }
+
+    /**
+     * An Octane worker can wait a long time for its first request. What it read while booting,
+     * such as the settings, is dropped before it starts waiting, so that request reads it again
+     * like every later one (see the Octane audit, RA-15).
+     */
+    protected function forgetBootValuesInWorkers(): void
+    {
+        // By name: Octane is optional.
+        $this->app['events']->listen('Laravel\Octane\Events\WorkerStarting', function(object $event): void {
+            $event->app->forgetScopedInstances();
+            SettingsModel::clearInternalCache();
+            Language::clearInternalCache();
+            Language::clearDefaultModels();
+        });
     }
 
     /**

@@ -334,6 +334,23 @@ it('reads settings again on the next request', function(): void {
     expect(Settings::get('site_name'))->toBe('Second Site');
 });
 
+it('reads settings again on the first request of a worker', function(): void {
+    Settings::set('site_name', 'At boot');
+    expect(setting('site_name'))->toBe('At boot');
+    $default = Language::getDefault();
+
+    // Octane dispatches this once the worker has booted, before it waits for requests.
+    Event::dispatch('Laravel\Octane\Events\WorkerStarting', [(object)['app' => app()]]);
+    changeSettingElsewhere('site_name', 'Changed while idle');
+
+    app()->instance('request', $request = Request::create('/'));
+    Event::dispatch(new Routing($request));
+
+    expect(setting('site_name'))->toBe('Changed while idle')
+        ->and(View::shared('site_name'))->toBe('Changed while idle')
+        ->and(Language::getDefault())->not->toBe($default);
+});
+
 it('sets the timezone from the settings on every request', function(): void {
     $timezone = date_default_timezone_get();
 
