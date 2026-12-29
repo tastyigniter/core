@@ -55,7 +55,7 @@ class Circle implements CircleInterface
         return $this->precision;
     }
 
-    public function setPrecision(int $precision): Circle
+    public function setPrecision(int $precision): self
     {
         $this->precision = $precision;
 

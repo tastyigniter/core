@@ -162,8 +162,7 @@ abstract class BaseComponent extends Extendable implements Stringable
 
     public function param(string $name, mixed $default = null): mixed
     {
-        $segment = $this->controller->param($name);
-        $segment ??= input($name);
+        $segment = $this->controller->param($name) ?? input($name);
 
         return $segment ?? $default;
     }

@@ -444,10 +444,10 @@ it('does not reuse cached results of another language or region', function(strin
     $provider = new GoogleProvider($client, ['endpoints' => ['geocode' => 'http://example.com?q=%s', 'reverse' => 'http://example.com?lat=%s&lon=%s'], 'apiKey' => 'test']);
     $provider->setCacheLifetime(1234);
 
-    $provider->$method((clone $query)->withLocale('en'));
-    $provider->$method((clone $query)->withLocale('fr'));
-    $provider->$method((clone $query)->withLocale('fr')->withData('region', 'ca'));
-    $provider->$method((clone $query)->withLocale('fr'));
+    $provider->{$method}((clone $query)->withLocale('en'));
+    $provider->{$method}((clone $query)->withLocale('fr'));
+    $provider->{$method}((clone $query)->withLocale('fr')->withData('region', 'ca'));
+    $provider->{$method}((clone $query)->withLocale('fr'));
 })->with([
     'address' => ['geocodeQuery', fn() => (new GeoQuery('1 Test Street'))->withLimit(1)],
     'coordinates' => ['reverseQuery', fn() => GeoQuery::fromCoordinates(1, 2)->withLimit(1)],

@@ -90,8 +90,7 @@ class MailImporter
         $blocks = [];
         $isMarkdown = $context->isMode(CompileContext::MODE_TEMPLATE);
         foreach (self::splitChunks($source, $isMarkdown) as $index => $chunk) {
-            $imported = $this->importChunk($chunk, $context);
-            $imported ??= [$view
+            $imported = $this->importChunk($chunk, $context) ?? [$view
                 ? $this->legacyBlock($view, $index, $chunk)
                 : $this->textBlock($chunk, $isMarkdown)];
 

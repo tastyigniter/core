@@ -351,7 +351,7 @@ trait Validation
 
         $table = $table ?: $this->getTable();
         $column = $column ?: $fieldName;
-        $key = $key ?: ($keyName ? $this->$keyName : $this->getKey());
+        $key = $key ?: ($keyName ? $this->{$keyName} : $this->getKey());
         $keyName = $keyName ?: $this->getKeyName();
 
         $params = [$table, $column, $key, $keyName];

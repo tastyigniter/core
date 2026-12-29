@@ -115,7 +115,7 @@ class AssetCollectionIterator implements RecursiveIterator
      * @uses current()
      */
     #[Override]
-    public function getChildren(): ?AssetCollectionIterator
+    public function getChildren(): ?self
     {
         return new self(new AssetCollection([$this->current()]), $this->clones);
     }

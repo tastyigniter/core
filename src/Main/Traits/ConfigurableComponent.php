@@ -69,7 +69,7 @@ trait ConfigurableComponent
      */
     public function property(string $name, mixed $default = null): mixed
     {
-        return $this->$name ?? $default;
+        return $this->{$name} ?? $default;
     }
 
     /**

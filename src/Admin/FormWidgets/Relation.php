@@ -156,7 +156,7 @@ class Relation extends BaseFormWidget
             $query->getQuery()->getQuery()->joins = [];
 
             if ($scopeMethod = $this->scope) {
-                $query->$scopeMethod($model);
+                $query->{$scopeMethod}($model);
             }
 
             // The "sqlSelect" config takes precedence over "nameFrom".

@@ -104,7 +104,7 @@ class MainMenuItem
         return static::make($name, static::LINK_TYPE);
     }
 
-    public static function partial(string $name, ?string $path = null): MainMenuItem
+    public static function partial(string $name, ?string $path = null): self
     {
         return static::make($name, static::PARTIAL_TYPE)->path($path);
     }

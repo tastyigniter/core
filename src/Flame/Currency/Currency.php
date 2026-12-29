@@ -307,7 +307,7 @@ class Currency
      */
     public function __get(string $key): mixed
     {
-        return $this->getCurrency()->$key;
+        return $this->getCurrency()->{$key};
     }
 
     /**

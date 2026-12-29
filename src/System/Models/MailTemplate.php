@@ -167,7 +167,7 @@ class MailTemplate extends Model
             $sections = self::getTemplateSections($name);
             $layoutCode = array_get($sections, 'settings.layout', 'default');
 
-            $templateModel = new MailTemplate;
+            $templateModel = new self;
             $templateModel->code = $name;
             $templateModel->label = $label;
             $templateModel->is_custom = false;

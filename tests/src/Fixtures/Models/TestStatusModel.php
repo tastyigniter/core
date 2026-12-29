@@ -10,7 +10,7 @@ class TestStatusModel extends Status
 {
     public $relation = [
         'belongsTo' => [
-            'status' => [TestStatusModel::class, 'status_id'],
+            'status' => [self::class, 'status_id'],
         ],
     ];
 }

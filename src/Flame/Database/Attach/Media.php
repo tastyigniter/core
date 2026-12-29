@@ -557,7 +557,7 @@ class Media extends Model
         return array_get($this->custom_properties, $propertyName, $default);
     }
 
-    public function setCustomProperty(string $name, mixed $value): Media
+    public function setCustomProperty(string $name, mixed $value): self
     {
         $customProperties = $this->custom_properties;
 

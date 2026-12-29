@@ -48,7 +48,7 @@ class Message implements ArrayAccess
         $attributes = array_filter($attributes);
 
         foreach ($attributes as $key => $attribute) {
-            $this->$key = $attribute;
+            $this->{$key} = $attribute;
         }
 
         return $this;
@@ -60,7 +60,7 @@ class Message implements ArrayAccess
     #[Override]
     public function offsetExists(mixed $offset): bool
     {
-        return isset($this->$offset);
+        return isset($this->{$offset});
     }
 
     /**
@@ -69,7 +69,7 @@ class Message implements ArrayAccess
     #[Override]
     public function offsetGet(mixed $offset): mixed
     {
-        return $this->$offset;
+        return $this->{$offset};
     }
 
     /**
@@ -78,7 +78,7 @@ class Message implements ArrayAccess
     #[Override]
     public function offsetSet(mixed $offset, mixed $value): void
     {
-        $this->$offset = $value;
+        $this->{$offset} = $value;
     }
 
     /**
@@ -87,7 +87,7 @@ class Message implements ArrayAccess
     #[Override]
     public function offsetUnset(mixed $offset): void
     {
-        $this->$offset = null;
+        $this->{$offset} = null;
     }
 
     public function toArray(): array

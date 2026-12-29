@@ -209,7 +209,7 @@ class Vertex implements VertexInterface
     /**
      * Returns true if the vertex passed on argument is on the same line as this object
      */
-    public function isOnSameLine(Vertex $vertex): bool
+    public function isOnSameLine(self $vertex): bool
     {
         if (is_null($this->getGradient()) && is_null($vertex->getGradient()) && $this->from->getLongitude() === $vertex->getFrom()->getLongitude()) {
             return true;
@@ -250,7 +250,7 @@ class Vertex implements VertexInterface
     /**
      * Returns the determinant value between $this (vertex) and another vertex.
      */
-    public function getDeterminant(Vertex $vertex): string
+    public function getDeterminant(self $vertex): string
     {
         $abscissaVertexOne = $this->to->getLatitude() - $this->from->getLatitude();
         $ordinateVertexOne = $this->to->getLongitude() - $this->from->getLongitude();

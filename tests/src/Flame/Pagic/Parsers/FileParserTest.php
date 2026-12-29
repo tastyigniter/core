@@ -8,6 +8,7 @@ use Igniter\Flame\Pagic\Cache\FileSystem;
 use Igniter\Flame\Pagic\Model;
 use Igniter\Flame\Pagic\Parsers\FileParser;
 use Igniter\Flame\Support\Facades\File;
+use Igniter\Main\Helpers\MainHelper;
 use Igniter\Main\Template\Code\PageCode;
 use Igniter\Main\Template\Layout;
 use Igniter\Main\Template\Page;
@@ -39,7 +40,7 @@ it('handles valid cache and returns object', function() {
     app()->instance(FileSystem::class, $fileCache);
 
     File::shouldReceive('isFile')->with($filePath)->andReturn(true);
-    File::shouldReceive('get')->andReturn('<?php class '.$className.' extends \Igniter\Main\Template\Code\PageCode {}');
+    File::shouldReceive('get')->andReturn('<?php class '.$className.(' extends \\'.PageCode::class.' {}'));
     File::shouldReceive('delete')->andReturn(true);
     File::shouldReceive('put')->andReturn(true);
     File::shouldReceive('move')->andReturn(true);
@@ -51,7 +52,7 @@ it('handles valid cache and returns object', function() {
 it('returns template object when source is valid', function() {
     $model = mock(Model::class)->makePartial();
     $filePath = 'path/to/file.blade.php';
-    $templateCode = '<?php use Igniter\Main\Helpers\MainHelper; function test() {}';
+    $templateCode = '<?php use '.MainHelper::class.'; function test() {}';
     $model->shouldReceive('getFilePath')->andReturn($filePath);
     $model->shouldReceive('getCodeClassParent')->andReturn(PageCode::class);
     $model->mTime = 1000;
@@ -107,7 +108,7 @@ it('handles corrupt cache and returns object', function() {
     $model = mock(Model::class)->makePartial();
     $filePath = 'path/to/file.blade.php';
     $className = 'Pagic'.bin2hex(random_bytes(16)).'Class';
-    $fileContents = '<?php class '.$className.' extends \Igniter\Main\Template\Code\PageCode {}';
+    $fileContents = '<?php class '.$className.(' extends \\'.PageCode::class.' {}');
     $model->shouldReceive('getFilePath')->andReturn($filePath);
     $model->shouldReceive('getCodeClassParent')->andReturn('ParentClass');
     $model->mTime = 1000;
@@ -144,7 +145,7 @@ it('returns null when extracting class name from file', function() {
     app()->instance(FileSystem::class, $fileCache);
 
     File::shouldReceive('isFile')->with($filePath)->andReturn(true);
-    File::shouldReceive('get')->andReturn('<?php class PagicInvalidClassNameClass extends \Igniter\Main\Template\Code\PageCode {}');
+    File::shouldReceive('get')->andReturn('<?php class PagicInvalidClassNameClass extends \\'.PageCode::class.' {}');
     File::shouldReceive('delete')->andReturn(true);
 
     expect(fn() => FileParser::on($model)->source($model, $model, controller()))->toThrow('Class "PagicInvalidClassNameClass" not found');
@@ -152,7 +153,7 @@ it('returns null when extracting class name from file', function() {
 
 it('extracts compiled class names in the current and older formats', function(string $className) {
     File::shouldReceive('get')->with('compiled.php')->andReturn(
-        '<?php '.PHP_EOL.'/* path/to/file.blade.php */'.PHP_EOL.'class '.$className.' extends \\Igniter\\Main\\Template\\Code\\PageCode {}',
+        '<?php '.PHP_EOL.'/* path/to/file.blade.php */'.PHP_EOL.'class '.$className.(' extends \\'.PageCode::class.' {}'),
     );
 
     $method = new \ReflectionMethod(FileParser::class, 'extractClassFromFile');
@@ -174,7 +175,7 @@ it('returns null when compiled file has no class name', function() {
 it('throws exception when can not write compiled file', function() {
     $model = mock(Model::class)->makePartial();
     $filePath = 'file.blade.php';
-    $templateCode = '<?php use Igniter\Main\Helpers\MainHelper; function test() {}';
+    $templateCode = '<?php use '.MainHelper::class.'; function test() {}';
     $model->shouldReceive('getFilePath')->andReturn($filePath);
     $model->shouldReceive('getCodeClassParent')->andReturn(PageCode::class);
     $model->mTime = 1000;
