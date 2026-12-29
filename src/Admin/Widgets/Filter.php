@@ -262,7 +262,7 @@ class Filter extends BaseWidget
                 ));
             }
 
-            $options = $model->$methodName();
+            $options = $model->{$methodName}();
         } elseif (is_callable($options)) {
             return $options();
         }
@@ -396,7 +396,7 @@ class Filter extends BaseWidget
                     ]));
                 } // Scope
                 elseif ($scopeMethod = $scope->scope) {
-                    $query->$scopeMethod($value);
+                    $query->{$scopeMethod}($value);
                 }
 
                 break;
@@ -419,7 +419,7 @@ class Filter extends BaseWidget
                     ]));
                 } // Scope
                 elseif ($scopeMethod = $scope->scope) {
-                    $query->$scopeMethod($value);
+                    $query->{$scopeMethod}($value);
                 }
 
                 break;
@@ -443,7 +443,7 @@ class Filter extends BaseWidget
 
                     $query->whereRaw(strtr($scopeConditions, [':filtered' => $filtered]));
                 } elseif ($scopeMethod = $scope->scope) {
-                    $query->$scopeMethod($value);
+                    $query->{$scopeMethod}($value);
                 }
 
                 break;

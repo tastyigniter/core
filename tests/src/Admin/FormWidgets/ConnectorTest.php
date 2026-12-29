@@ -140,7 +140,7 @@ it('does not sort records when value is not a collection', function() {
 });
 
 it('refreshes widget with existing record', function() {
-    $statusHistory = StatusHistory::factory()->create();
+    $statusHistory = StatusHistory::factory()->create(['status_id' => $this->connectorWidget->model->getKey()]);
     request()->request->add(['recordId' => $statusHistory->getKey()]);
 
     $result = $this->connectorWidget->onRefresh();
@@ -153,7 +153,7 @@ it('loads new record correctly', function() {
 });
 
 it('loads existing record correctly', function() {
-    $statusHistory = StatusHistory::factory()->create();
+    $statusHistory = StatusHistory::factory()->create(['status_id' => $this->connectorWidget->model->getKey()]);
     request()->request->add(['recordId' => $statusHistory->getKey()]);
 
     expect($this->connectorWidget->onLoadRecord())->toBeString();
@@ -180,7 +180,7 @@ it('creates a record correctly', function() {
 });
 
 it('updates a record correctly', function() {
-    $statusHistory = StatusHistory::factory()->create();
+    $statusHistory = StatusHistory::factory()->create(['status_id' => $this->connectorWidget->model->getKey()]);
     request()->request->add([
         'recordId' => $statusHistory->getKey(),
         'status' => [
@@ -219,7 +219,7 @@ it('throws exception when record is not found', function() {
 });
 
 it('deletes a record correctly', function() {
-    $statusHistory = StatusHistory::factory()->create();
+    $statusHistory = StatusHistory::factory()->create(['status_id' => $this->connectorWidget->model->getKey()]);
     request()->request->add([
         'recordId' => $statusHistory->getKey(),
         'status' => [
@@ -239,4 +239,44 @@ it('deletes a record correctly', function() {
     $this->assertDatabaseMissing('status_history', [
         'status_history_id' => $statusHistory->getKey(),
     ]);
+});
+
+it('refuses records that belong to another form record', function(string $handler) {
+    $statusHistory = StatusHistory::factory()->create([
+        'status_id' => Status::factory()->create()->getKey(),
+        'comment' => 'Original comment',
+    ]);
+    request()->request->add([
+        'recordId' => $statusHistory->getKey(),
+        'status' => ['connectorData' => ['comment' => 'Changed comment']],
+    ]);
+
+    expect(fn() => $this->connectorWidget->{$handler}())
+        ->toThrow(FlashException::class, sprintf(lang('igniter::admin.form.not_found'), $statusHistory->getKey()))
+        ->and($statusHistory->fresh()?->comment)->toBe('Original comment');
+})->with(['onRefresh', 'onLoadRecord', 'onSaveRecord', 'onDeleteRecord']);
+
+it('refuses a record ID that is not a single value', function() {
+    $statusHistory = StatusHistory::factory()->create(['status_id' => $this->connectorWidget->model->getKey()]);
+    request()->request->add(['recordId' => [$statusHistory->getKey()]]);
+
+    expect(fn() => $this->connectorWidget->onDeleteRecord())->toThrow(FlashException::class)
+        ->and($statusHistory->fresh())->not->toBeNull();
+});
+
+it('does not move an existing record to another form record', function() {
+    $statusHistory = StatusHistory::factory()->create(['status_id' => $this->connectorWidget->model->getKey()]);
+    request()->request->add([
+        'recordId' => $statusHistory->getKey(),
+        'status' => ['connectorData' => [
+            'status_id' => Status::factory()->create()->getKey(),
+            'comment' => 'Changed comment',
+        ]],
+    ]);
+
+    $this->connectorWidget->onSaveRecord();
+
+    expect($statusHistory->fresh())
+        ->status_id->toBe($this->connectorWidget->model->getKey())
+        ->comment->toBe('Changed comment');
 });

@@ -71,7 +71,7 @@
                             <label class="form-check-label" for="{{ $checkboxId }}">
                                 {{ isset($option[0]) ? lang($option[0]) : '&nbsp;' }}
                                 @isset($option[1])
-                                    <p class="help-block font-weight-normal">@lang($option[1])</p>
+                                    <p class="help-block font-weight-normal">{{ is_lang_key($option[1]) ? lang($option[1]) : $option[1] }}</p>
                                 @endisset
                             </label>
                         </div>

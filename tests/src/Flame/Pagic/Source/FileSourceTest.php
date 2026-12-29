@@ -62,6 +62,57 @@ it('lists deeply nested templates when depth is unlimited', function() {
         ->and(collect($fileNames)->contains(fn(string $file): bool => str_starts_with($file, '_pages/')))->toBeFalse();
 });
 
+it('leaves out a template deleted while templates are being listed', function(string $method) {
+    $path = storage_path('framework/testing/file-source-'.uniqid());
+    $files = new class($method) extends Filesystem
+    {
+        public function __construct(protected string $method) {}
+
+        public function lastModified($path)
+        {
+            $this->deleteBefore('lastModified', $path);
+
+            return parent::lastModified($path);
+        }
+
+        public function get($path, $lock = false)
+        {
+            $this->deleteBefore('get', $path);
+
+            return parent::get($path, $lock);
+        }
+
+        protected function deleteBefore(string $method, string $path): void
+        {
+            if ($method === $this->method && str_ends_with($path, 'deleted.blade.php')) {
+                unlink($path);
+            }
+        }
+    };
+    $files->makeDirectory($path.'/_pages', 0777, true);
+    $files->put($path.'/_pages/deleted.blade.php', 'deleted');
+    $files->put($path.'/_pages/kept.blade.php', 'kept');
+
+    try {
+        $results = (new FileSource($path, $files))->selectAll('_pages');
+    } finally {
+        $files->deleteDirectory($path);
+    }
+
+    expect($results)->toHaveCount(1)
+        ->and($results[0]['fileName'])->toBe('kept.blade.php')
+        ->and($results[0]['content'])->toBe('kept');
+})->with(['lastModified', 'get']);
+
+it('still reports a template that exists but cannot be read', function() {
+    $files = mock(Filesystem::class)->makePartial();
+    $files->shouldReceive('get')->andThrow(new Exception('Permission denied'));
+    $basePath = $this->source->getBasePath();
+
+    expect(fn(): array => (new FileSource($basePath, $files))->selectAll('_pages'))
+        ->toThrow(Exception::class, 'Permission denied');
+});
+
 it('creates a new template when file does not exist', function() {
     $files = mock(Filesystem::class);
     $files->shouldReceive('exists')->andReturn(true);

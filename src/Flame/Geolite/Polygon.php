@@ -180,9 +180,7 @@ class Polygon implements ArrayAccess, Countable, IteratorAggregate, JsonSerializ
         $total = $this->count();
         for ($i = 1; $i <= $total; $i++) {
             $currentVertex = $this->get($i - 1);
-            $nextVertex = $this->get($i);
-
-            $nextVertex ??= $this->get(0);
+            $nextVertex = $this->get($i) ?? $this->get(0);
 
             // Check if coordinate is on a horizontal boundary
             if (bccomp(

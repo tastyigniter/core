@@ -315,7 +315,7 @@ abstract class Model extends EloquentModel
                     $model->fireEvent('model.'.$method);
 
                     if ($model->methodExists($method)) {
-                        return $model->$method();
+                        return $model->{$method}();
                     }
                 });
             }

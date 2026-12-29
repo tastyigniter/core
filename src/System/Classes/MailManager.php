@@ -543,9 +543,9 @@ class MailManager
             return;
         }
 
-        $results = $extension->$method();
+        $results = $extension->{$method}();
         if (is_array($results)) {
-            $this->$method($results);
+            $this->{$method}($results);
         }
     }
 }

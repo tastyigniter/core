@@ -640,6 +640,11 @@ class UpdateManager
 
     public function completeInstall(array $packages): void
     {
+        // Asked for first: the package files have changed, even if a migration below fails
+        if (!empty($packages)) {
+            resolve(WorkerReloader::class)->requestReload();
+        }
+
         collect($packages)->each(function(PackageInfo $packageInfo) {
             match ($packageInfo->type) {
                 'core' => $this->migrate(),

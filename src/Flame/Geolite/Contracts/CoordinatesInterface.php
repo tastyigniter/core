@@ -48,7 +48,7 @@ interface CoordinatesInterface
     /**
      * Returns a boolean determining coordinates equality
      */
-    public function isEqual(CoordinatesInterface $coordinate): bool;
+    public function isEqual(self $coordinate): bool;
 
     public function toArray(): array;
 }

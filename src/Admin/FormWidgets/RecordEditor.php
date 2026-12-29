@@ -233,7 +233,7 @@ class RecordEditor extends BaseFormWidget
         );
 
         if ($this->modelMethodExists($model, $methodName)) {
-            return $model->$methodName($this->model, $this->fieldName);
+            return $model->{$methodName}($this->model, $this->fieldName);
         }
 
         return $model->getRecordEditorOptions($this->model, $this->fieldName);

@@ -51,7 +51,7 @@ class NominatimProvider extends AbstractProvider
         $result = [];
 
         try {
-            $result = $this->cacheCallback($url, fn(): array => $this->hydrateResponse(
+            $result = $this->cacheCallback($this->queryCacheKey($url, $query, 'countrycodes'), fn(): array => $this->hydrateResponse(
                 $this->requestUrl($url, $query),
             ));
         } catch (Throwable $throwable) {
@@ -82,7 +82,7 @@ class NominatimProvider extends AbstractProvider
         $result = [];
 
         try {
-            $result = $this->cacheCallback($url, fn(): array => $this->hydrateResponse(
+            $result = $this->cacheCallback($this->queryCacheKey($url, $query, 'countrycodes'), fn(): array => $this->hydrateResponse(
                 $this->requestUrl($url, $query),
             ));
         } catch (Throwable $throwable) {
@@ -138,7 +138,7 @@ class NominatimProvider extends AbstractProvider
         );
 
         try {
-            $result = $this->cacheCallback($url, fn(): array => $this->requestPlacesUrl($url, $query));
+            $result = $this->cacheCallback($this->queryCacheKey($url, $query, 'countrycodes'), fn(): array => $this->requestPlacesUrl($url, $query));
 
             return collect($result)->map(fn($item) => (new Place)
                 ->placeId((string)$item->place_id)
@@ -281,7 +281,7 @@ class NominatimProvider extends AbstractProvider
             $json = [$json];
         }
 
-        return $returnKey ? $json->$returnKey : $json;
+        return $returnKey ? $json->{$returnKey} : $json;
     }
 
     protected function parseCoordinates(Location $address, stdClass $location)

@@ -16,9 +16,15 @@ trait InteractsWithHttpProbes
         return blank($baseUrl) ? null : rtrim($baseUrl, '/');
     }
 
+    /** Seconds to wait for the site to answer a probe. */
+    protected function probeTimeout(): int
+    {
+        return 5;
+    }
+
     protected function httpClient()
     {
-        $client = Http::timeout(10);
+        $client = Http::timeout($this->probeTimeout());
 
         if (app()->environment('local', 'testing')) {
             return $client->withoutVerifying();

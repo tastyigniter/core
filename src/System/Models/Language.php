@@ -108,7 +108,7 @@ class Language extends \Igniter\Flame\Translation\Models\Language
 
     public static function getActiveLocale(): ?self
     {
-        if (self::$activeLanguage instanceof Language) {
+        if (self::$activeLanguage instanceof self) {
             return self::$activeLanguage;
         }
 

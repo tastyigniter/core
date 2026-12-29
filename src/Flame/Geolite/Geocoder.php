@@ -138,7 +138,7 @@ class Geocoder extends Manager implements GeocoderInterface
 
         $method = 'create'.studly_case($name).'Provider';
         if (method_exists($this, $method)) {
-            return $this->$method();
+            return $this->{$method}();
         }
 
         throw new InvalidArgumentException(sprintf('Provider [%s] not supported.', $name));

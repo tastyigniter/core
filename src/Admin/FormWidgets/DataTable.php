@@ -179,7 +179,7 @@ class DataTable extends BaseFormWidget
         }
 
         if ($this->model->methodExists($methodName)) {
-            $result = $this->model->$methodName($field, $data);
+            $result = $this->model->{$methodName}($field, $data);
         } else {
             $result = $this->model->getDataTableOptions($this->fieldName, $field, $data);
         }

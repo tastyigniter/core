@@ -22,7 +22,7 @@ interface BoundsInterface
 
     public function pointInBounds(CoordinatesInterface $coordinate): bool;
 
-    public function merge(BoundsInterface $bounds): BoundsInterface;
+    public function merge(self $bounds): self;
 
     public function toArray(): array;
 }

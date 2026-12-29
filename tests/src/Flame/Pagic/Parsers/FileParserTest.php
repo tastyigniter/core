@@ -8,6 +8,7 @@ use Igniter\Flame\Pagic\Cache\FileSystem;
 use Igniter\Flame\Pagic\Model;
 use Igniter\Flame\Pagic\Parsers\FileParser;
 use Igniter\Flame\Support\Facades\File;
+use Igniter\Main\Helpers\MainHelper;
 use Igniter\Main\Template\Code\PageCode;
 use Igniter\Main\Template\Layout;
 use Igniter\Main\Template\Page;
@@ -39,7 +40,7 @@ it('handles valid cache and returns object', function() {
     app()->instance(FileSystem::class, $fileCache);
 
     File::shouldReceive('isFile')->with($filePath)->andReturn(true);
-    File::shouldReceive('get')->andReturn('<?php class '.$className.' extends \Igniter\Main\Template\Code\PageCode {}');
+    File::shouldReceive('get')->andReturn('<?php class '.$className.(' extends \\'.PageCode::class.' {}'));
     File::shouldReceive('delete')->andReturn(true);
     File::shouldReceive('put')->andReturn(true);
     File::shouldReceive('move')->andReturn(true);
@@ -51,7 +52,7 @@ it('handles valid cache and returns object', function() {
 it('returns template object when source is valid', function() {
     $model = mock(Model::class)->makePartial();
     $filePath = 'path/to/file.blade.php';
-    $templateCode = '<?php use Igniter\Main\Helpers\MainHelper; function test() {}';
+    $templateCode = '<?php use '.MainHelper::class.'; function test() {}';
     $model->shouldReceive('getFilePath')->andReturn($filePath);
     $model->shouldReceive('getCodeClassParent')->andReturn(PageCode::class);
     $model->mTime = 1000;
@@ -107,7 +108,7 @@ it('handles corrupt cache and returns object', function() {
     $model = mock(Model::class)->makePartial();
     $filePath = 'path/to/file.blade.php';
     $className = 'Pagic'.bin2hex(random_bytes(16)).'Class';
-    $fileContents = '<?php class '.$className.' extends \Igniter\Main\Template\Code\PageCode {}';
+    $fileContents = '<?php class '.$className.(' extends \\'.PageCode::class.' {}');
     $model->shouldReceive('getFilePath')->andReturn($filePath);
     $model->shouldReceive('getCodeClassParent')->andReturn('ParentClass');
     $model->mTime = 1000;
@@ -144,7 +145,7 @@ it('returns null when extracting class name from file', function() {
     app()->instance(FileSystem::class, $fileCache);
 
     File::shouldReceive('isFile')->with($filePath)->andReturn(true);
-    File::shouldReceive('get')->andReturn('<?php class PagicInvalidClassNameClass extends \Igniter\Main\Template\Code\PageCode {}');
+    File::shouldReceive('get')->andReturn('<?php class PagicInvalidClassNameClass extends \\'.PageCode::class.' {}');
     File::shouldReceive('delete')->andReturn(true);
 
     expect(fn() => FileParser::on($model)->source($model, $model, controller()))->toThrow('Class "PagicInvalidClassNameClass" not found');
@@ -152,7 +153,7 @@ it('returns null when extracting class name from file', function() {
 
 it('extracts compiled class names in the current and older formats', function(string $className) {
     File::shouldReceive('get')->with('compiled.php')->andReturn(
-        '<?php '.PHP_EOL.'/* path/to/file.blade.php */'.PHP_EOL.'class '.$className.' extends \\Igniter\\Main\\Template\\Code\\PageCode {}',
+        '<?php '.PHP_EOL.'/* path/to/file.blade.php */'.PHP_EOL.'class '.$className.(' extends \\'.PageCode::class.' {}'),
     );
 
     $method = new \ReflectionMethod(FileParser::class, 'extractClassFromFile');
@@ -172,10 +173,9 @@ it('returns null when compiled file has no class name', function() {
 });
 
 it('throws exception when can not write compiled file', function() {
-    config(['igniter-pagic.forceBytecodeInvalidation' => true]);
     $model = mock(Model::class)->makePartial();
     $filePath = 'file.blade.php';
-    $templateCode = '<?php use Igniter\Main\Helpers\MainHelper; function test() {}';
+    $templateCode = '<?php use '.MainHelper::class.'; function test() {}';
     $model->shouldReceive('getFilePath')->andReturn($filePath);
     $model->shouldReceive('getCodeClassParent')->andReturn(PageCode::class);
     $model->mTime = 1000;
@@ -217,19 +217,49 @@ it('throws exception when can not write compiled file', function() {
     expect(FileParser::on($model)->source($model, $model, controller()))->toBeInstanceOf(PageCode::class);
 });
 
+it('clears a rewritten cache file from opcache', function() {
+    $GLOBALS['invalidatedCacheFiles'] = [];
+    $path = storage_path('igniter/cache/'.uniqid('opcache').'.php');
+    $fileCache = new FileSystem(dirname($path));
+
+    try {
+        // Written twice at once: the file time is the same, so opcache has to be told to clear it
+        $fileCache->write($path, "<?php return 'one';");
+        $fileCache->write($path, "<?php return 'two';");
+
+        expect($GLOBALS['invalidatedCacheFiles'])->toBe([[$path, true], [$path, true]])
+            ->and(include $path)->toBe('two');
+    } finally {
+        @unlink($path);
+        unset($GLOBALS['invalidatedCacheFiles']);
+    }
+});
+
+it('saves the cache file when opcache refuses to clear it', function() {
+    $GLOBALS['opcacheRestricted'] = true;
+    $path = storage_path('igniter/cache/'.uniqid('opcache').'.php');
+
+    try {
+        (new FileSystem(dirname($path)))->write($path, "<?php return 'one';");
+
+        expect(include $path)->toBe('one');
+    } finally {
+        @unlink($path);
+        unset($GLOBALS['opcacheRestricted']);
+    }
+});
+
 namespace Igniter\Flame\Pagic\Cache;
 
-function function_exists($function): bool
+function opcache_invalidate(string $path, bool $force = false): bool
 {
-    return in_array($function, ['opcache_invalidate', 'apc_compile_file']);
-}
+    if (isset($GLOBALS['opcacheRestricted'])) {
+        trigger_error('Zend OPcache API is restricted by "restrict_api" configuration directive', E_USER_WARNING);
+    }
 
-function opcache_invalidate($function): bool
-{
-    return false;
-}
+    if (isset($GLOBALS['invalidatedCacheFiles'])) {
+        $GLOBALS['invalidatedCacheFiles'][] = [$path, $force];
+    }
 
-function apc_compile_file($function): bool
-{
-    return false;
+    return \opcache_invalidate($path, $force);
 }

@@ -322,11 +322,12 @@ class FormController extends ControllerAction
     }
 
     /**
-     * Returns the form context from the postback or configuration.
+     * Returns the form context set by the current action.
+     * Never read it from the request, it decides which fields can be saved.
      */
     public function getFormContext(): ?string
     {
-        return post('form_context', $this->context);
+        return $this->context;
     }
 
     protected function setFormTitle(?string $default = null, ?Model $model = null)

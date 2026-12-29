@@ -65,7 +65,7 @@ class ServiceProvider extends \Illuminate\Support\ServiceProvider
     ];
 
     protected $configFiles = [
-        'currency', 'geocoder', 'routes', 'system',
+        'currency', 'geocoder', 'pagic', 'routes', 'system',
     ];
 
     #[Override]

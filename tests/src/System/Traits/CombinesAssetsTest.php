@@ -7,13 +7,13 @@ namespace Igniter\Tests\System\Traits;
 use Exception;
 use Igniter\Flame\Assetic\Asset\AssetCollection;
 use Igniter\Flame\Assetic\AssetManager;
-use Igniter\Flame\Exception\SystemException;
 use Igniter\Flame\Support\Facades\File;
 use Igniter\Main\Classes\ThemeManager;
 use Igniter\System\Events\AssetsBeforePrepareCombinerEvent;
 use Igniter\System\Libraries\Assets;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 it('combines assets and returns correct URL', function() {
     $fileMock = File::partialMock();
@@ -59,7 +59,7 @@ it('throws exception when cache key not found', function() {
     $combinesAssetsObject = new Assets;
 
     expect(fn() => $combinesAssetsObject->combineGetContents('invalid_cache_key'))
-        ->toThrow(SystemException::class, sprintf(lang('igniter::system.not_found.combiner'), 'invalid_cache_key'));
+        ->toThrow(NotFoundHttpException::class, sprintf(lang('igniter::system.not_found.combiner'), 'invalid_cache_key'));
 });
 
 it('combines assets and returns correct contents', function() {

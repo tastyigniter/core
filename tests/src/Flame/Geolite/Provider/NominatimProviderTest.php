@@ -364,3 +364,23 @@ it('throws exception when geocoder server returns empty response', function($res
         'The geocoder server returned [300] an invalid response for query. Message: Invalid Response.',
     ],
 ]);
+
+it('does not reuse cached results of another language or region', function(string $method, GeoQuery $query) {
+    config(['cache.default' => 'array']);
+    request()->headers->set('User-Agent', 'test-agent');
+    $response = mock(ResponseInterface::class);
+    $response->shouldReceive('getStatusCode')->andReturn(200);
+    $response->shouldReceive('getBody->getContents')->andReturn(json_encode([$this->geocoderResponse]));
+    $client = mock(HttpClient::class);
+    $client->shouldReceive('get')->times(3)->andReturn($response);
+    $provider = new NominatimProvider($client, ['endpoints' => ['geocode' => 'http://example.com?q=%s&limit=%d', 'reverse' => 'http://example.com?lat=%s&lon=%s']]);
+    $provider->setCacheLifetime(1234);
+
+    $provider->{$method}((clone $query)->withLocale('en'));
+    $provider->{$method}((clone $query)->withLocale('fr'));
+    $provider->{$method}((clone $query)->withLocale('fr')->withData('countrycodes', 'ca'));
+    $provider->{$method}((clone $query)->withLocale('fr'));
+})->with([
+    'address' => ['geocodeQuery', fn() => (new GeoQuery('1 Test Street'))->withLimit(1)],
+    'coordinates' => ['reverseQuery', fn() => GeoQuery::fromCoordinates(1, 2)->withLimit(1)],
+]);

@@ -205,7 +205,7 @@ it('refuses widget management handlers when canManage is disabled', function(str
     $container = new DashboardContainer($this->controller, array_merge($this->widgetConfig, ['canManage' => false]));
     request()->request->add($post);
 
-    expect(fn() => $container->$handler())
+    expect(fn() => $container->{$handler}())
         ->toThrow(FlashException::class, lang('igniter::admin.alert_user_restricted'));
 })->with([
     'load add popup' => ['onLoadAddPopup', []],

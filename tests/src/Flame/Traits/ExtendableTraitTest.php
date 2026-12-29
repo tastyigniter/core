@@ -7,6 +7,7 @@ namespace Igniter\Tests\Flame\Traits;
 use BadMethodCallException;
 use Igniter\Flame\Support\Extendable;
 use Igniter\Flame\Traits\ExtendableTrait;
+use Igniter\Flame\Traits\ExtensionTrait;
 use Igniter\Tests\Fixtures\Actions\TestControllerAction;
 use Igniter\Tests\Fixtures\Classes\TestClass;
 use Igniter\Tests\Fixtures\Controllers\ThemeTestController;
@@ -38,7 +39,7 @@ it('throws exception when extending class with invalid extension', function() {
     };
     expect($class->extendClassWith(''))->toBeNull()
         ->and(fn() => $class->extendClassWith(ThemeTestController::class))
-        ->toThrow('Extension '.ThemeTestController::class.' should implement Igniter\Flame\Traits\ExtensionTrait.')
+        ->toThrow('Extension '.ThemeTestController::class.(' should implement '.ExtensionTrait::class.'.'))
         ->and($class->extendClassWith(TestControllerAction::class))->toBeNull()
         ->and(fn() => $class->extendClassWith(TestControllerAction::class))->toThrow(LogicException::class);
 });

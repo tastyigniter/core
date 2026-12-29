@@ -6,6 +6,7 @@ namespace Igniter\System;
 
 use Igniter\Admin\Facades\Template;
 use Igniter\Flame\Flash\FlashBag;
+use Igniter\Flame\Pagic\Finder;
 use Igniter\Flame\Providers\AppServiceProvider;
 use Igniter\Flame\Support\Extendable;
 use Igniter\Flame\Support\Facades\Igniter;
@@ -22,6 +23,7 @@ use Igniter\System\Classes\MailBuilder\MailBlockManager;
 use Igniter\System\Classes\MailBuilder\MailBuilder;
 use Igniter\System\Classes\MailManager;
 use Igniter\System\Classes\UpdateManager;
+use Igniter\System\Classes\WorkerReloader;
 use Igniter\System\Facades\Assets;
 use Igniter\System\Http\Middleware\CheckRequirements;
 use Igniter\System\Http\Middleware\PoweredBy;
@@ -50,6 +52,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\MigrationsStarted;
 use Illuminate\Foundation\AliasLoader;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
@@ -106,6 +110,7 @@ class ServiceProvider extends AppServiceProvider
         $this->loadCurrencyConfiguration();
         $this->loadLocalizationConfiguration();
         $this->loadGeocoderConfiguration();
+        $this->refreshWorkerBeforeEachJob();
 
         $this->app['events']->listen(MigrationsStarted::class, function() {
             Schema::disableForeignKeyConstraints();
@@ -141,6 +146,25 @@ class ServiceProvider extends AppServiceProvider
         });
     }
 
+    /**
+     * Queue workers keep running between jobs, so settings and theme files changed meanwhile are
+     * read again before the next job.
+     */
+    protected function refreshWorkerBeforeEachJob(): void
+    {
+        $this->app['events']->listen(JobProcessing::class, function(JobProcessing $event): void {
+            // Sync jobs run inside the request or job that dispatched them, which still needs its values.
+            if ($event->job instanceof SyncJob) {
+                return;
+            }
+
+            resolve(Settings::class)->resetFieldValues();
+            SettingsModel::clearInternalCache();
+            Finder::clearInternalCache();
+            $this->updateTimezone();
+        });
+    }
+
     protected function updateTimezone()
     {
         date_default_timezone_set(Settings::get('timezone', Config::get('app.timezone', 'UTC')));
@@ -168,6 +192,8 @@ class ServiceProvider extends AppServiceProvider
         $this->app->singleton(MailBlockManager::class);
         $this->app->singleton(MailBuilder::class);
         $this->app->singleton(UpdateManager::class);
+        // Scoped: each request asks for its own reload.
+        $this->app->scoped(WorkerReloader::class);
     }
 
     protected function registerFacadeAliases()

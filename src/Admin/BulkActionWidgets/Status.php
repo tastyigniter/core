@@ -31,7 +31,7 @@ class Status extends BaseBulkActionWidget
         if (($count = $records->count()) !== 0) {
             DB::transaction(function() use ($records, $statusColumn, $statusCode) {
                 foreach ($records as $record) {
-                    $record->$statusColumn = ($statusCode === 'enable');
+                    $record->{$statusColumn} = ($statusCode === 'enable');
                     $record->save();
                 }
             });

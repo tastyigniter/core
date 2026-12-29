@@ -16,7 +16,6 @@ use Igniter\Flame\Assetic\Filter\CssImportFilter;
 use Igniter\Flame\Assetic\Filter\CssRewriteFilter;
 use Igniter\Flame\Assetic\Filter\FilterInterface;
 use Igniter\Flame\Assetic\Filter\ScssphpFilter;
-use Igniter\Flame\Exception\SystemException;
 use Igniter\Flame\Support\Facades\File;
 use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\Main\Classes\Theme;
@@ -26,6 +25,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Support\Facades\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 trait CombinesAssets
 {
@@ -138,7 +138,7 @@ trait CombinesAssets
     {
         $cacheData = $this->getCache($cacheKey);
         if (!$cacheData) {
-            throw new SystemException(sprintf(lang('igniter::system.not_found.combiner'), $cacheKey));
+            throw new NotFoundHttpException(sprintf(lang('igniter::system.not_found.combiner'), $cacheKey));
         }
 
         $lastModTime = gmdate("D, d M Y H:i:s \G\M\T", array_get($cacheData, 'lastMod'));

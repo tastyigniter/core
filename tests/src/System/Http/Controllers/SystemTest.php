@@ -32,6 +32,7 @@ it('shows the pending migrations warning on admin pages', function() {
 });
 
 it('hides the pending migrations warning on the system page', function() {
+    Http::fake(['*' => Http::response('', 404)]);
     fakePendingMigrations(true);
 
     actingAsSuperUser()

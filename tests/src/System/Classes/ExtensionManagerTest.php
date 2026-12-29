@@ -12,6 +12,7 @@ use Igniter\System\Classes\BaseExtension;
 use Igniter\System\Classes\ExtensionManager;
 use Igniter\System\Classes\PackageManifest;
 use Igniter\System\Classes\UpdateManager;
+use Igniter\System\Classes\WorkerReloader;
 use Igniter\System\Models\Extension;
 use LogicException;
 use stdClass;
@@ -122,8 +123,8 @@ it('updates installed extensions correctly', function() {
     // Keep the disabled list off disk: parallel test processes share the file, and
     // a disabled igniter.user there removes the admin guard from their requests.
     $packageManifest = mock(resolve(PackageManifest::class));
-    $packageManifest->shouldReceive('writeDisabled')->once()
-        ->withArgs(fn(array $codes): bool => ($codes['igniter.user'] ?? false) === true);
+    $packageManifest->shouldReceive('updateDisabled')->once()->with('igniter.user', true)
+        ->andReturn(['igniter.user' => true]);
     $manager = new ExtensionManager($packageManifest, resolve(ComposerManager::class));
 
     $result = $manager->updateInstalledExtensions('igniter.user', false);
@@ -396,4 +397,20 @@ it('marks loaded extension as disabled when it is in the disabled list', functio
     $extension = $manager->loadExtension(__DIR__.'/../../Fixtures/Extension');
 
     expect($extension->disabled)->toBeTrue();
+});
+
+it('asks for a worker reload when an extension is enabled, disabled or deleted', function() {
+    $packageManifest = mock(resolve(PackageManifest::class));
+    $packageManifest->shouldReceive('updateDisabled')->andReturn([]);
+    $composerManager = mock(ComposerManager::class);
+    $composerManager->shouldReceive('getPackageName')->andReturn('test/extension');
+    $composerManager->shouldReceive('uninstall');
+    $manager = new ExtensionManager($packageManifest, resolve(ComposerManager::class));
+    app()->instance(ComposerManager::class, $composerManager);
+    app()->instance(WorkerReloader::class, $reloader = mock(WorkerReloader::class));
+    $reloader->shouldReceive('requestReload')->times(3);
+
+    $manager->updateInstalledExtensions('test.extension', false);
+    $manager->updateInstalledExtensions('test.extension');
+    $manager->deleteExtension('test.extension', false);
 });
