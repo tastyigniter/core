@@ -452,3 +452,12 @@ it('hides non action public methods from being routed as actions', function(stri
     'makePartial',
     'makeConfig',
 ]);
+
+it('ignores a form context sent with the request', function() {
+    request()->request->add(['form_context' => 'edit']);
+
+    $this->formController->initForm(Status::factory()->create(), 'account');
+
+    expect($this->formController->getFormContext())->toBe('account')
+        ->and($this->controller->widgets['form']->context)->toBe('account');
+});
