@@ -85,7 +85,7 @@ class MailServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Event::listen('mailer.beforeRegister', function() {
-            if (!Igniter::usingMailerConfigFile()) {
+            if (resolve(MailManager::class)->usesAdminSettings()) {
                 resolve(MailManager::class)->applyMailerConfigValues();
             }
         });
@@ -103,12 +103,14 @@ class MailServiceProvider extends ServiceProvider
         Event::listen('admin.form.extendFieldsBefore', function(Form $widget) {
             if ($widget->getController() instanceof Settings
                 && $widget->getController()->settingCode === 'mail'
-                && Igniter::usingMailerConfigFile()
+                && !resolve(MailManager::class)->usesAdminSettings()
             ) {
+                $help = Igniter::usingMailerConfigFile()
+                    ? 'igniter::system.settings.help_use_mailer_config_file'
+                    : 'igniter::system.settings.help_mail_settings_not_saved';
+
                 $widget->fields = array_prepend($widget->fields, [
-                    'label' => sprintf(lang('igniter::system.settings.help_use_mailer_config_file'),
-                        'https://tastyigniter.com/docs/advanced/mail#configuration',
-                    ),
+                    'label' => sprintf(lang($help), 'https://tastyigniter.com/docs/advanced/mail#configuration'),
                     'type' => 'section',
                 ], 'use_config_file');
             }
@@ -118,7 +120,7 @@ class MailServiceProvider extends ServiceProvider
     protected function refreshMailers(): void
     {
         // Mailers that are not built yet get the current settings when they are.
-        if (app()->resolved('mail.manager') && !Igniter::usingMailerConfigFile()) {
+        if (app()->resolved('mail.manager') && resolve(MailManager::class)->usesAdminSettings()) {
             resolve(MailManager::class)->refreshMailerConfigValues();
         }
     }

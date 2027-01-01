@@ -689,6 +689,7 @@ return [
         'help_currency_converter_oer_api' => 'You can <a target="_blank" href="https://openexchangerates.org/signup/">sign up here</a> for your Open Exchange Rates API.',
         'help_currency_converter_fixer_api' => 'You can <a target="_blank" href="https://fixer.io/signup/">sign up here</a> for your Fixer.io API.',
         'help_mail_logo' => 'Upload logo to display in emails',
+        'help_mail_settings_not_saved' => 'Emails are sent with your mail configuration file until you save this page or send a test email from it. From then on the settings below are used, so check all of them first. For more information, see the <a href="%s" target="_blank">Mail Configuration</a> section of the TastyIgniter documentation.',
         'help_use_mailer_config_file' => 'The mailer configuration file being used store your mail settings, changes made here will not take effect. For more information, see the <a href="%s" target="_blank">Mail Configuration</a> section of the TastyIgniter documentation.',
         'help_enable_request_log' => 'Whether to log bad browser requests, such as 404 errors.',
         'help_maintenance' => 'Enable to prevent customers from viewing your store. The maintenance message will be displayed to customers except logged admin.',

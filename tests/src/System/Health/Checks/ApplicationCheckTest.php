@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Tests\System\Health\Checks;
 
 use Igniter\Flame\Support\Facades\Igniter;
+use Igniter\System\Classes\MailManager;
 use Igniter\System\Health\Checks\ApplicationCheck;
 use Igniter\System\Health\Result;
 use Igniter\System\Models\Settings;
@@ -69,6 +70,7 @@ it('warns when queue driver is sync', function(): void {
 it('shows the mail driver from the admin mail settings before any mail is sent', function(): void {
     config(['mail.default' => 'array']);
     setting()->set('protocol', 'smtp');
+    resolve(MailManager::class)->useAdminSettings();
     $label = lang('igniter::system.system.checks.mail_driver');
 
     expect((new ApplicationCheck)->run()->meta[$label])->toBe('smtp')
@@ -77,6 +79,13 @@ it('shows the mail driver from the admin mail settings before any mail is sent',
     Igniter::useMailerConfigFile();
 
     expect((new ApplicationCheck)->run()->meta[$label])->toBe('array');
+});
+
+it('shows the mail driver from the config file until the admin mail settings are saved', function(): void {
+    config(['mail.default' => 'array']);
+    setting()->set('protocol', 'log');
+
+    expect((new ApplicationCheck)->run()->meta[lang('igniter::system.system.checks.mail_driver')])->toBe('array');
 });
 
 it('fails when the database connection cannot be established', function(): void {

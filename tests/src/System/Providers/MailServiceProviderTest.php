@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\Tests\System\Providers;
 
 use Igniter\Flame\Support\Facades\Igniter;
+use Igniter\System\Classes\MailManager;
 use Igniter\System\Models\Settings;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Http\Request;
@@ -44,9 +45,26 @@ beforeEach(function(): void {
     Mail::clearResolvedInstances();
     changeMailSettingsElsewhere('mail-one.test', 'one@example.com');
     app()->forgetScopedInstances();
+    resolve(MailManager::class)->useAdminSettings();
 });
 
-it('uses the admin mail settings by default', function(): void {
+it('uses the mail config file until the admin mail settings are saved', function(): void {
+    Settings::query()->where(['sort' => 'prefs', 'item' => 'mail_settings_saved'])->delete();
+    app()->forgetScopedInstances();
+    config(['mail.default' => 'smtp', 'mail.mailers.smtp.host' => 'mail-config.test', 'mail.mailers.smtp.port' => 2525]);
+
+    expect(mailServer())->toBe('smtp://mail-config.test:2525');
+
+    startNextJob();
+
+    expect(mailServer())->toBe('smtp://mail-config.test:2525');
+
+    resolve(MailManager::class)->useAdminSettings();
+
+    expect(mailServer())->toBe('smtp://mail-one.test:2525');
+});
+
+it('uses the admin mail settings once they are saved', function(): void {
     expect(Igniter::usingMailerConfigFile())->toBeFalse()
         ->and(mailServer())->toBe('smtp://mail-one.test:2525')
         ->and(config('mail.from.address'))->toBe('one@example.com');
@@ -61,6 +79,7 @@ it('encrypts the connection from the start on port 465, whatever encryption was 
 it('uses the mail config file when the application asks for it', function(): void {
     config(['mail.default' => 'array']);
     Igniter::useMailerConfigFile();
+    resolve(MailManager::class)->useAdminSettings();
 
     expect(mailServer())->toBe('array');
 

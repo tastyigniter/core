@@ -52,6 +52,8 @@ it('updates general settings', function() {
             'X-IGNITER-REQUEST-HANDLER' => 'onSave',
         ])
         ->assertOk();
+
+    expect(resolve(MailManager::class)->usesAdminSettings())->toBeFalse();
 });
 
 it('flashes error when updating restricted settings', function() {
@@ -99,6 +101,7 @@ it('updates extension settings and redirects to settings page', function() {
 });
 
 it('sends test email', function() {
+    Mail::shouldReceive('forgetMailers');
     Mail::shouldReceive('raw')->withArgs(function($content, $callback): true {
         $message = mock(Message::class);
         $message->shouldReceive('to')->andReturnSelf();
@@ -122,9 +125,11 @@ it('sends test email', function() {
         ->assertOk();
 
     expect(flash()->messages()->first())->message->toBe(sprintf(lang('igniter::system.settings.alert_email_sent'), AdminAuth::getStaffEmail()));
+    expect(resolve(MailManager::class)->usesAdminSettings())->toBeTrue();
 });
 
 it('flashes error when sending test email fails', function() {
+    Mail::shouldReceive('forgetMailers');
     Mail::shouldReceive('raw')->andThrow(new Exception('Test exception'));
 
     actingAsSuperUser()
@@ -144,12 +149,40 @@ it('flashes error when sending test email fails', function() {
 });
 
 it('applies mailer config values when config file is not used', function() {
-    Igniter::shouldReceive('usingMailerConfigFile')->andReturn(false);
+    resolve(MailManager::class)->useAdminSettings();
     $mailManager = mock(MailManager::class)->makePartial();
     $mailManager->shouldReceive('applyMailerConfigValues')->once();
     app()->instance(MailManager::class, $mailManager);
 
     Event::dispatch('mailer.beforeRegister');
+});
+
+it('says the mail config file is used until the mail settings are saved', function() {
+    $mailPage = route('igniter.system.settings', ['slug' => 'edit/mail']);
+    $notice = 'Emails are sent with your mail configuration file until you save this page';
+
+    actingAsSuperUser()->get($mailPage)->assertOk()->assertSee($notice);
+
+    resolve(MailManager::class)->useAdminSettings();
+
+    actingAsSuperUser()->get($mailPage)->assertOk()->assertDontSee($notice);
+});
+
+it('uses the admin mail settings once the mail settings page is saved', function() {
+    actingAsSuperUser()
+        ->post(route('igniter.system.settings', ['slug' => 'edit/mail']), [
+            'Setting' => [
+                'sender_name' => 'Test Sender',
+                'sender_email' => 'sender@example.com',
+                'protocol' => 'log',
+            ],
+        ], [
+            'X-Requested-With' => 'XMLHttpRequest',
+            'X-IGNITER-REQUEST-HANDLER' => 'onSave',
+        ])
+        ->assertOk();
+
+    expect(resolve(MailManager::class)->usesAdminSettings())->toBeTrue();
 });
 
 it('prepends use_config_file section when mailer config file is enabled', function() {

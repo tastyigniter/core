@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Igniter\System\Classes;
 
+use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\System\Classes\MailBuilder\CompileContext;
 use Igniter\System\Classes\MailBuilder\MailBuilder;
 use Igniter\System\Classes\MailBuilder\MailVariables;
@@ -12,6 +13,7 @@ use Igniter\System\Models\MailLayout;
 use Igniter\System\Models\MailPartial;
 use Igniter\System\Models\MailTemplate;
 use Igniter\System\Models\MailTheme;
+use Igniter\System\Models\Settings;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Blade;
@@ -58,6 +60,32 @@ class MailManager
 
     /** Placeholder data of the views being rendered, for partials rendered inside them. */
     protected array $placeholderDataStack = [];
+
+    /** Set once the mail settings are saved in the admin, see usesAdminSettings(). */
+    protected const string SETTINGS_SAVED_PREF = 'mail_settings_saved';
+
+    /**
+     * Whether mail is sent with the admin mail settings rather than the mail config file.
+     *
+     * Every install starts with mail settings that only write to the log, and v4 sent with the config
+     * file whatever was saved in the admin. So the settings count only once someone has saved them.
+     */
+    public function usesAdminSettings(): bool
+    {
+        return !Igniter::usingMailerConfigFile() && Settings::getPref(self::SETTINGS_SAVED_PREF);
+    }
+
+    /**
+     * Send with the admin mail settings from now on, also with mailers this process has built before.
+     */
+    public function useAdminSettings(): void
+    {
+        Settings::setPref(self::SETTINGS_SAVED_PREF, true);
+
+        if (app()->resolved('mail.manager') && $this->usesAdminSettings()) {
+            $this->refreshMailerConfigValues();
+        }
+    }
 
     public function applyMailerConfigValues(): void
     {
