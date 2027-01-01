@@ -479,25 +479,25 @@ abstract class Model extends Extendable implements Arrayable, ArrayAccess, Jsona
     #[Override]
     public function offsetExists(mixed $offset): bool
     {
-        return isset($this->$offset);
+        return isset($this->{$offset});
     }
 
     #[Override]
     public function offsetGet(mixed $offset): mixed
     {
-        return $this->$offset;
+        return $this->{$offset};
     }
 
     #[Override]
     public function offsetSet(mixed $offset, mixed $value): void
     {
-        $this->$offset = $value;
+        $this->{$offset} = $value;
     }
 
     #[Override]
     public function offsetUnset(mixed $offset): void
     {
-        unset($this->$offset);
+        unset($this->{$offset});
     }
 
     /**

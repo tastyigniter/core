@@ -873,7 +873,7 @@ class Form extends BaseWidget
             }
 
             $fieldOptions = $this->objectMethodExists($model, $methodName)
-                ? $model->$methodName($field->value, $this->data)
+                ? $model->{$methodName}($field->value, $this->data)
                 : $model->getDropdownOptions($attribute, $field->value, $this->data);
         } // Field options are an explicit method reference
         elseif (is_string($fieldOptions)) {
@@ -883,7 +883,7 @@ class Form extends BaseWidget
                 ));
             }
 
-            $fieldOptions = $this->model->$fieldOptions($field->value, $field->fieldName, $this->data);
+            $fieldOptions = $this->model->{$fieldOptions}($field->value, $field->fieldName, $this->data);
         }
 
         return $fieldOptions;

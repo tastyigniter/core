@@ -880,12 +880,12 @@ class Lists extends BaseWidget
 
         if ($scopeMethod = $this->searchScope) {
             $searchMethod = $boolean === 'and' ? 'where' : 'orWhere';
-            $query->$searchMethod(function($q) use ($term, $scopeMethod) {
-                $q->$scopeMethod($term);
+            $query->{$searchMethod}(function($q) use ($term, $scopeMethod) {
+                $q->{$scopeMethod}($term);
             });
         } else {
             $searchMethod = $boolean === 'and' ? 'search' : 'orSearch';
-            $query->$searchMethod($term, $columns, $this->searchMode);
+            $query->{$searchMethod}($term, $columns, $this->searchMode);
         }
     }
 

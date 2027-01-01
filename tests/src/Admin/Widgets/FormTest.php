@@ -527,3 +527,22 @@ it('disables location aware form field', function() {
 
     expect($formWidget->getField('status_name')->disabled)->toBeTrue();
 });
+
+it('escapes option help text in checkbox and radio lists', function(string $type) {
+    $this->widgetConfig['fields'] = [
+        'status_for' => [
+            'type' => $type,
+            'options' => [
+                'one' => ['One', '<img src=x onerror=y>'],
+                'two' => ['Two', 'lang:igniter::admin.text_enabled'],
+            ],
+        ],
+    ];
+    $formWidget = new Form($this->controller, $this->widgetConfig);
+    $formWidget->bindToController();
+
+    expect($formWidget->render())
+        ->toContain('&lt;img src=x onerror=y&gt;')
+        ->toContain('font-weight-normal">'.lang('igniter::admin.text_enabled').'</p>')
+        ->not->toContain('<img src=x');
+})->with(['checkboxlist', 'radiolist']);

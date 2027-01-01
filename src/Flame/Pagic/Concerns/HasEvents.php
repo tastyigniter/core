@@ -126,7 +126,7 @@ trait HasEvents
                     $model->fireEvent('model.'.$method);
 
                     if ($model->methodExists($method)) {
-                        return $model->$method();
+                        return $model->{$method}();
                     }
                 });
             }

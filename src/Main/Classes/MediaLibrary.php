@@ -126,7 +126,7 @@ class MediaLibrary
     {
         $method = $stream ? 'readStream' : 'get';
 
-        return $this->getStorageDisk()->$method($this->getMediaPath($path));
+        return $this->getStorageDisk()->{$method}($this->getMediaPath($path));
     }
 
     public function put(string $path, mixed $contents): bool

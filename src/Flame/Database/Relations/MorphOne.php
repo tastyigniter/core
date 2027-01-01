@@ -95,9 +95,9 @@ class MorphOne extends MorphOneBase
         $value = null;
         $relationName = $this->relationName;
 
-        if ($related = $this->parent->$relationName) {
+        if ($related = $this->parent->{$relationName}) {
             $key = $this->getRelatedKeyName();
-            $value = $related->$key;
+            $value = $related->{$key};
         }
 
         return $value;

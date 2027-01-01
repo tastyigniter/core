@@ -147,7 +147,7 @@ trait ExtendableTrait
     {
         if (!method_exists($extensionObject, 'extensionIsHiddenMethod')) {
             throw new LogicException(sprintf(
-                'Extension %s should implement Igniter\Flame\Traits\ExtensionTrait.',
+                'Extension %s should implement '.ExtensionTrait::class.'.',
                 $extensionName,
             ));
         }

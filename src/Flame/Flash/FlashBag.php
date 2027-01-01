@@ -47,7 +47,7 @@ class FlashBag
         return $messages;
     }
 
-    public function set(?string $level = null, ?string $message = null): FlashBag
+    public function set(?string $level = null, ?string $message = null): self
     {
         return $this->message($message, $level);
     }
@@ -133,7 +133,7 @@ class FlashBag
     /**
      * Flash an overlay modal.
      */
-    public function overlay(?string $message = null, string $title = '', string $level = 'success'): FlashBag
+    public function overlay(?string $message = null, string $title = '', string $level = 'success'): self
     {
         if (!$message) {
             $this->updateLastMessage(['title' => $title, 'level' => $level, 'overlay' => true, 'important' => true]);

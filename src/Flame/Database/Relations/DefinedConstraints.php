@@ -110,7 +110,7 @@ trait DefinedConstraints
         // Scope
         if ($scope = array_get($args, 'scope')) {
             if (is_string($scope)) {
-                $query->$scope($this->parent);
+                $query->{$scope}($this->parent);
             } else {
                 $scope($query, $this->parent, $this->related);
             }

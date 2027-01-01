@@ -9,7 +9,7 @@ interface VertexInterface
     /**
      * Set the origin coordinate.
      */
-    public function setFrom(CoordinatesInterface $from): VertexInterface;
+    public function setFrom(CoordinatesInterface $from): self;
 
     /**
      * Get the origin coordinate.
@@ -19,7 +19,7 @@ interface VertexInterface
     /**
      * Set the destination coordinate.
      */
-    public function setTo(CoordinatesInterface $to): VertexInterface;
+    public function setTo(CoordinatesInterface $to): self;
 
     /**
      * Get the destination coordinate.

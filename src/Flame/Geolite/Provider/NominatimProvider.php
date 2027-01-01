@@ -281,7 +281,7 @@ class NominatimProvider extends AbstractProvider
             $json = [$json];
         }
 
-        return $returnKey ? $json->$returnKey : $json;
+        return $returnKey ? $json->{$returnKey} : $json;
     }
 
     protected function parseCoordinates(Location $address, stdClass $location)

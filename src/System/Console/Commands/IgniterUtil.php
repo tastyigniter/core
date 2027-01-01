@@ -41,7 +41,7 @@ class IgniterUtil extends Command
             return;
         }
 
-        $this->$method();
+        $this->{$method}();
     }
 
     protected function utilSetVersion()

@@ -217,7 +217,7 @@ it('refuses to move or copy a file over one with another extension', function(st
     Storage::disk('public')->put($this->mediaLibrary->getMediaPath('note.txt'), 'note');
     Storage::disk('public')->put($this->mediaLibrary->getMediaPath('logo.svg'), 'logo');
 
-    expect(fn() => $this->mediaLibrary->$method('/note.txt/.', '/logo.svg/.'))
+    expect(fn() => $this->mediaLibrary->{$method}('/note.txt/.', '/logo.svg/.'))
         ->toThrow(ApplicationException::class, lang('igniter::main.media_manager.alert_extension_changed'))
         ->and($this->mediaLibrary->get('logo.svg'))->toBe('logo');
 })->with(['moveFile', 'copyFile']);

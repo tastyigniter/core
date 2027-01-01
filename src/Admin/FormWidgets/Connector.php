@@ -10,6 +10,7 @@ use Igniter\Admin\Traits\FormModelWidget;
 use Igniter\Admin\Traits\ValidatesForm;
 use Igniter\Admin\Widgets\Form;
 use Igniter\Flame\Exception\FlashException;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Override;
@@ -161,7 +162,7 @@ class Connector extends BaseFormWidget
     {
         $model = $this->getRelationModel();
         if ($recordId = post('recordId', '')) {
-            $model = $model->find($recordId);
+            $model = $this->findRelatedRecord($recordId);
         }
 
         $widget = $this->makeItemFormWidget($model);
@@ -175,7 +176,7 @@ class Connector extends BaseFormWidget
         $formTitle = lang($this->newRecordTitle);
 
         if ($recordId = post('recordId', '')) {
-            $model = $model->find($recordId);
+            $model = $this->findRelatedRecord($recordId);
             $formTitle = lang($this->editRecordTitle);
         }
 
@@ -195,17 +196,21 @@ class Connector extends BaseFormWidget
         $model = $this->getRelationModel();
 
         if ($recordId = post('recordId', '')) {
-            throw_unless($model = $model->find($recordId),
-                new FlashException(sprintf(lang('igniter::admin.form.record_not_found_in_model'), $recordId, $model::class)),
-            );
+            $model = $this->findRelatedRecord($recordId);
         }
 
         $form = $this->makeItemFormWidget($model);
 
         $saveData = $this->validateFormWidget($form, $form->getSaveData());
 
-        if (!$model->exists && method_exists($this->getRelationObject(), 'getForeignKeyName')) {
-            $saveData[$this->getRelationObject()->getForeignKeyName()] = $this->model->getKey();
+        if (method_exists($this->getRelationObject(), 'getForeignKeyName')) {
+            $foreignKeyName = $this->getRelationObject()->getForeignKeyName();
+            if ($model->exists) {
+                // An existing record stays with the open form's record.
+                unset($saveData[$foreignKeyName]);
+            } else {
+                $saveData[$foreignKeyName] = $this->model->getKey();
+            }
         }
 
         $modelsToSave = $this->prepareModelsToSave($model, $saveData);
@@ -227,16 +232,30 @@ class Connector extends BaseFormWidget
             return false;
         }
 
-        $model = $this->getRelationModel()->find($recordId);
-        if (!$model) {
-            throw new FlashException(sprintf(lang('igniter::admin.form.not_found'), $recordId));
-        }
+        $model = $this->findRelatedRecord($recordId);
 
         $model->delete();
 
         flash()->success(sprintf(lang('igniter::admin.alert_success'), lang($this->formName).' deleted'))->now();
 
         return $this->reload();
+    }
+
+    /**
+     * Only finds records that belong to the open form's record. The ID comes from the
+     * request, so it can point at a record the user has no access to.
+     */
+    protected function findRelatedRecord(mixed $recordId): Model
+    {
+        /** @var Model|null $record */
+        $record = is_scalar($recordId) ? $this->getRelationObject()->find($recordId) : null;
+
+        throw_unless($record, new FlashException(sprintf(
+            lang('igniter::admin.form.not_found'),
+            is_scalar($recordId) ? e((string)$recordId) : '',
+        )));
+
+        return $record;
     }
 
     protected function processLoadValue(): mixed

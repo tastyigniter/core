@@ -132,7 +132,7 @@ trait HasRelationships
      */
     protected function setRelationValue($relationName, $value)
     {
-        $this->$relationName()->setSimpleValue($value);
+        $this->{$relationName}()->setSimpleValue($value);
 
         return $this;
     }
@@ -245,7 +245,7 @@ trait HasRelationships
     {
         $relation = $this->validateRelationArgs($relationName, ['foreignKey', 'otherKey']);
 
-        return $this->$relationType(
+        return $this->{$relationType}(
             $relation[0],
             $relation['foreignKey'],
             $relation['otherKey'],
@@ -259,7 +259,7 @@ trait HasRelationships
             ['table', 'foreignKey', 'otherKey', 'parentKey', 'relatedKey', 'pivot', 'timestamps'],
         );
 
-        return $this->$relationType(
+        return $this->{$relationType}(
             $relation[0],
             $relation['table'],
             $relation['foreignKey'],
@@ -276,7 +276,7 @@ trait HasRelationships
             ['name', 'type', 'id'],
         );
 
-        return $this->$relationType($relation['name'] ?: $relationName, $relation['type'], $relation['id']);
+        return $this->{$relationType}($relation['name'] ?: $relationName, $relation['type'], $relation['id']);
     }
 
     protected function makeMorphOneToRelation(string $relationType, $relationName, ?array $relation)
@@ -285,7 +285,7 @@ trait HasRelationships
             ['type', 'id', 'foreignKey'], ['name'],
         );
 
-        return $this->$relationType(
+        return $this->{$relationType}(
             $relation[0],
             $relation['name'],
             $relation['type'],
@@ -301,7 +301,7 @@ trait HasRelationships
             ['table', 'foreignKey', 'otherKey', 'pivot', 'timestamps'], ['name'],
         );
 
-        return $this->$relationType(
+        return $this->{$relationType}(
             $relation[0],
             $relation['name'],
             $relation['table'],
@@ -320,7 +320,7 @@ trait HasRelationships
             ['table', 'foreignKey', 'otherKey', 'parentKey', 'relatedKey', 'pivot', 'timestamps'], ['name'],
         );
 
-        return $this->$relationType(
+        return $this->{$relationType}(
             $relation[0],
             $relation['name'],
             $relation['table'],
@@ -336,7 +336,7 @@ trait HasRelationships
     {
         $relation = $this->validateRelationArgs($relationName, ['foreignKey', 'throughKey', 'otherKey', 'secondOtherKey'], ['through']);
 
-        return $this->$relationType(
+        return $this->{$relationType}(
             $relation[0],
             $relation['through'],
             $relation['foreignKey'],
