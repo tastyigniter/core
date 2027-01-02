@@ -8,6 +8,7 @@ use Igniter\Flame\Database\Builder;
 use Igniter\Flame\Database\Factories\HasFactory;
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Database\Traits\Purgeable;
+use Igniter\Flame\Support\RequestCache;
 use Igniter\Main\Classes\Theme as ThemeData;
 use Igniter\Main\Classes\ThemeManager;
 use Igniter\Main\Events\ThemeActivatedEvent;
@@ -66,11 +67,6 @@ class Theme extends Model
         'svg' => 'image/svg+xml',
     ];
 
-    /**
-     * @var array data cached array
-     */
-    protected static $instances = [];
-
     protected $purgeable = ['template', 'settings', 'markup', 'codeSection'];
 
     public $timestamps = true;
@@ -79,16 +75,16 @@ class Theme extends Model
 
     protected $fieldValues = [];
 
-    public static function forTheme(ThemeData $theme)
+    /**
+     * The theme's record, read once per request (see RequestCache).
+     */
+    public static function forTheme(ThemeData $theme): self
     {
-        $themeCode = $theme->getName();
-        if ($instance = array_get(self::$instances, $themeCode)) {
-            return $instance;
-        }
-
-        $instance = self::firstOrCreate(['code' => $themeCode]);
-
-        return self::$instances[$themeCode] = $instance;
+        /** @var self */
+        return RequestCache::instance()->remember(
+            'themeModel.'.$theme->getName(),
+            fn() => self::firstOrCreate(['code' => $theme->getName()]),
+        );
     }
 
     public static function onboardingIsComplete(): bool
@@ -315,7 +311,7 @@ class Theme extends Model
 
     public static function clearThemeInstances(): void
     {
-        self::$instances = [];
+        RequestCache::instance()->forgetPrefix('themeModel.');
         ThemePage::clearSettingsCache();
     }
 

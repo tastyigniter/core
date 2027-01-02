@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Igniter\System\Health\Checks;
 
 use Igniter\Flame\Support\Facades\Igniter;
+use Igniter\System\Classes\MailManager;
 use Igniter\System\Health\Check;
 use Igniter\System\Health\Result;
 use Illuminate\Support\Facades\DB;
@@ -68,10 +69,23 @@ class ApplicationCheck extends Check
             'databaseDriver' => (string) config('database.connections.'.$databaseConnection.'.driver'),
             'sessionDriver' => (string) config('session.driver'),
             'cacheDriver' => (string) config('cache.default'),
-            'mailDriver' => (string) config('mail.default'),
+            'mailDriver' => $this->mailDriver(),
             'appTimezone' => $appTimezone,
             'appDatetime' => now()->timezone($appTimezone)->format('Y-m-d H:i:s T'),
         ];
+    }
+
+    /**
+     * The admin mail settings are copied to the config only when the first mail is prepared.
+     * They can't be read when the database is down, which this check has to report.
+     */
+    protected function mailDriver(): string
+    {
+        $driver = config('mail.default');
+
+        return (string) rescue(fn() => resolve(MailManager::class)->usesAdminSettings()
+            ? setting('protocol', $driver)
+            : $driver, $driver, false);
     }
 
     /**

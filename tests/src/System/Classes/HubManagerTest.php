@@ -213,3 +213,13 @@ it('publishes translations', function() {
     $result = $this->hubManager->publishTranslations('locale', ['pack1', 'pack2']);
     expect($result)->toBe($expectedResponse);
 });
+
+it('does not send the host and user IP headers from the console', function() {
+    // Artisan commands have a made-up request too, so the request cannot tell them apart.
+    expect(request()->server('REQUEST_METHOD'))->toBe('GET');
+    Http::fake(['https://api.tastyigniter.com/v2/items' => Http::response(['data' => []])]);
+
+    $this->hubManager->listItems([]);
+
+    Http::assertSent(fn(Request $request): bool => !$request->hasHeader('X-Igniter-Host') && !$request->hasHeader('X-Igniter-User-Ip'));
+});

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Igniter\System\Classes;
 
+use Igniter\Flame\Support\Facades\Igniter;
 use Igniter\System\Classes\MailBuilder\CompileContext;
 use Igniter\System\Classes\MailBuilder\MailBuilder;
 use Igniter\System\Classes\MailBuilder\MailVariables;
@@ -12,6 +13,7 @@ use Igniter\System\Models\MailLayout;
 use Igniter\System\Models\MailPartial;
 use Igniter\System\Models\MailTemplate;
 use Igniter\System\Models\MailTheme;
+use Igniter\System\Models\Settings;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Blade;
@@ -59,6 +61,32 @@ class MailManager
     /** Placeholder data of the views being rendered, for partials rendered inside them. */
     protected array $placeholderDataStack = [];
 
+    /** Set once the mail settings are saved in the admin, see usesAdminSettings(). */
+    protected const string SETTINGS_SAVED_PREF = 'mail_settings_saved';
+
+    /**
+     * Whether mail is sent with the admin mail settings rather than the mail config file.
+     *
+     * Every install starts with mail settings that only write to the log, and v4 sent with the config
+     * file whatever was saved in the admin. So the settings count only once someone has saved them.
+     */
+    public function usesAdminSettings(): bool
+    {
+        return !Igniter::usingMailerConfigFile() && Settings::getPref(self::SETTINGS_SAVED_PREF);
+    }
+
+    /**
+     * Send with the admin mail settings from now on, also with mailers this process has built before.
+     */
+    public function useAdminSettings(): void
+    {
+        Settings::setPref(self::SETTINGS_SAVED_PREF, true);
+
+        if (app()->resolved('mail.manager') && $this->usesAdminSettings()) {
+            $this->refreshMailerConfigValues();
+        }
+    }
+
     public function applyMailerConfigValues(): void
     {
         $config = App::make('config');
@@ -70,7 +98,6 @@ class MailManager
             case 'smtp':
                 $config->set('mail.mailers.smtp.host', setting('smtp_host'));
                 $config->set('mail.mailers.smtp.port', setting('smtp_port'));
-                $config->set('mail.mailers.smtp.encryption', setting('smtp_encryption') ?: null);
                 $config->set('mail.mailers.smtp.username', setting('smtp_user') ?: null);
                 $config->set('mail.mailers.smtp.password', setting('smtp_pass') ?: null);
                 break;
@@ -86,6 +113,22 @@ class MailManager
                 $config->set('services.ses.secret', setting('ses_secret'));
                 $config->set('services.ses.region', setting('ses_region'));
                 break;
+        }
+    }
+
+    /**
+     * Apply the current mail settings to mailers that may be built already. The mailers are
+     * dropped, and built again when next used, only when the settings have changed.
+     */
+    public function refreshMailerConfigValues(): void
+    {
+        $config = App::make('config');
+        $previous = [$config->get('mail'), $config->get('services')];
+
+        $this->applyMailerConfigValues();
+
+        if ($previous !== [$config->get('mail'), $config->get('services')]) {
+            App::make('mail.manager')->forgetMailers();
         }
     }
 
@@ -134,8 +177,11 @@ class MailManager
 
     public function renderTemplate(MailTemplate $template, array $data = []): HtmlString
     {
-        $this->isRenderingHtml = true;
+        return $this->whileRenderingHtml(true, fn(): HtmlString => $this->renderHtmlTemplate($template, $data));
+    }
 
+    protected function renderHtmlTemplate(MailTemplate $template, array $data): HtmlString
+    {
         $html = $this->render($template->body, $data);
 
         if ($template->layout) {
@@ -155,8 +201,11 @@ class MailManager
 
     public function renderTextTemplate(MailTemplate $template, array $data = []): HtmlString
     {
-        $this->isRenderingHtml = false;
+        return $this->whileRenderingHtml(false, fn(): HtmlString => $this->renderPlainTemplate($template, $data));
+    }
 
+    protected function renderPlainTemplate(MailTemplate $template, array $data): HtmlString
+    {
         $templateText = $template->plain_body ?: $template->body;
         $text = $this->renderText($templateText, $data);
 
@@ -242,21 +291,20 @@ class MailManager
      */
     public function renderPartialDraft(string $html, string $text, array $data = [], ?string $customCss = null): array
     {
-        $this->isRenderingHtml = true;
         $data['slot'] = new HtmlString(e(lang('igniter::system.mail_builder.text_sample_slot')));
 
-        $content = $this->renderView($html, $data)->toHtml();
+        $content = $this->whileRenderingHtml(true, fn(): string => $this->renderView($html, $data)->toHtml());
         $css = str_replace('<', '', $customCss ?? MailTheme::renderCss());
 
-        $this->isRenderingHtml = false;
         $data['slot'] = new HtmlString(lang('igniter::system.mail_builder.text_sample_slot'));
+        $text = $this->whileRenderingHtml(false, fn(): string => $this->renderView($text, $data)->toHtml());
 
         return [
             'subject' => '',
             'html' => '<html><head><meta charset="utf-8"><style>'.$css.'</style></head><body>'
                 .'<table class="inner-body" align="center" width="570" cellpadding="0" cellspacing="0"><tr><td class="content-cell">'
                 .$content.'</td></tr></table></body></html>',
-            'text' => html_entity_decode($this->renderView($text, $data)->toHtml(), ENT_QUOTES, 'UTF-8'),
+            'text' => html_entity_decode($text, ENT_QUOTES, 'UTF-8'),
         ];
     }
 
@@ -325,17 +373,47 @@ class MailManager
 
         $placeholders = new MailPlaceholders($placeholderData);
         $this->placeholderDataStack[] = $placeholderData;
+        $partialDepth = count($this->partialStack);
+        $bufferLevel = ob_get_level();
 
         try {
             $content = Blade::render($placeholders->protect($content), $data);
         } finally {
             array_pop($this->placeholderDataStack);
+
+            // A view that failed inside a partial leaves it open: close it, so its output
+            // buffer and parameters do not carry into the next mail this process renders.
+            while (count($this->partialStack) > $partialDepth) {
+                array_pop($this->partialStack);
+                unset($this->partialData[count($this->partialStack)]);
+            }
+
+            // Blade closes the buffers it opened when a view fails, but not always all of them.
+            while (ob_get_level() > $bufferLevel) {
+                ob_end_clean();
+            }
         }
 
         // Values held back from Markdown may hold placeholder markers of this view
         MailMarkdownGuard::current()?->transform($placeholders->restore(...));
 
         return new HtmlString($placeholders->restore($content));
+    }
+
+    /**
+     * Runs the callback rendering HTML or text, and restores the previous mode afterwards,
+     * also when it fails, so the mode never carries into the next mail this process renders.
+     */
+    protected function whileRenderingHtml(bool $html, callable $callback): mixed
+    {
+        $previous = $this->isRenderingHtml;
+        $this->isRenderingHtml = $html;
+
+        try {
+            return $callback();
+        } finally {
+            $this->isRenderingHtml = $previous;
+        }
     }
 
     public function startPartial(string $code, array $params = []): void
@@ -351,13 +429,15 @@ class MailManager
     public function renderPartial(): HtmlString
     {
         $code = array_pop($this->partialStack);
+        $currentPartial = count($this->partialStack);
+        $params = $this->partialData[$currentPartial] ?? [];
+        // Parameters can hold personal data: keep them no longer than this partial.
+        unset($this->partialData[$currentPartial]);
+        $params['slot'] = new HtmlString(trim((string)ob_get_clean()));
+
         if (!$partial = MailPartial::findOrMakePartial($code)) {
             return new HtmlString('<!-- Missing partial: '.$code.' -->');
         }
-
-        $currentPartial = count($this->partialStack);
-        $params = $this->partialData[$currentPartial];
-        $params['slot'] = new HtmlString(trim(ob_get_clean()));
 
         $content = $partial->text ?: $partial->html;
         $content = $this->isRenderingHtml ? $partial->html : $content;

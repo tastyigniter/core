@@ -28,6 +28,9 @@ use Igniter\System\MailBlocks\Spacer;
 use Igniter\System\MailBlocks\Subcopy;
 use Igniter\System\MailBlocks\Table;
 use Igniter\System\MailBlocks\Text;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\SyncJob;
+use Illuminate\Routing\Events\Routing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Override;
@@ -81,26 +84,44 @@ class MailServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Igniter::useMailerConfigFile();
-
         Event::listen('mailer.beforeRegister', function() {
-            if (!Igniter::usingMailerConfigFile()) {
+            if (resolve(MailManager::class)->usesAdminSettings()) {
                 resolve(MailManager::class)->applyMailerConfigValues();
             }
         });
 
+        // Queue workers and Octane keep the mailers they have built, so mail settings changed
+        // meanwhile are picked up before the next job or request (see the Octane audit, QW-04).
+        Event::listen(JobProcessing::class, function(JobProcessing $event) {
+            // Sync jobs run inside the request or job that dispatched them.
+            if (!$event->job instanceof SyncJob) {
+                $this->refreshMailers();
+            }
+        });
+        Event::listen(Routing::class, fn() => $this->refreshMailers());
+
         Event::listen('admin.form.extendFieldsBefore', function(Form $widget) {
             if ($widget->getController() instanceof Settings
                 && $widget->getController()->settingCode === 'mail'
-                && Igniter::usingMailerConfigFile()
+                && !resolve(MailManager::class)->usesAdminSettings()
             ) {
+                $help = Igniter::usingMailerConfigFile()
+                    ? 'igniter::system.settings.help_use_mailer_config_file'
+                    : 'igniter::system.settings.help_mail_settings_not_saved';
+
                 $widget->fields = array_prepend($widget->fields, [
-                    'label' => sprintf(lang('igniter::system.settings.help_use_mailer_config_file'),
-                        'https://tastyigniter.com/docs/advanced/mail#configuration',
-                    ),
+                    'label' => sprintf(lang($help), 'https://tastyigniter.com/docs/advanced/mail#configuration'),
                     'type' => 'section',
                 ], 'use_config_file');
             }
         });
+    }
+
+    protected function refreshMailers(): void
+    {
+        // Mailers that are not built yet get the current settings when they are.
+        if (app()->resolved('mail.manager') && resolve(MailManager::class)->usesAdminSettings()) {
+            resolve(MailManager::class)->refreshMailerConfigValues();
+        }
     }
 }

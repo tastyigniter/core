@@ -12,6 +12,7 @@ use Igniter\Admin\Traits\WidgetMaker;
 use Igniter\Admin\Widgets\Form;
 use Igniter\Admin\Widgets\Toolbar;
 use Igniter\Flame\Exception\FlashException;
+use Igniter\System\Classes\MailManager;
 use Igniter\System\Models\MailTemplate;
 use Igniter\System\Models\Settings as SettingsModel;
 use Igniter\User\Facades\AdminAuth;
@@ -107,6 +108,10 @@ class Settings extends AdminController
 
         SettingsModel::set($saveData);
 
+        if ($settingCode === 'mail') {
+            resolve(MailManager::class)->useAdminSettings();
+        }
+
         $this->validateSettingItems(true);
 
         flash()->success(sprintf(lang('igniter::admin.alert_success'), lang($definition->label).' settings updated '));
@@ -136,6 +141,7 @@ class Settings extends AdminController
         }
 
         SettingsModel::set($saveData);
+        resolve(MailManager::class)->useAdminSettings();
 
         $name = AdminAuth::getStaffName();
         $email = AdminAuth::getStaffEmail();

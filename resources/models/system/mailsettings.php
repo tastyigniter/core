@@ -48,6 +48,7 @@ return [
             'smtp_host' => [
                 'label' => 'igniter::system.settings.label_smtp_host',
                 'type' => 'text',
+                'span' => 'left',
                 'trigger' => [
                     'action' => 'show',
                     'field' => 'protocol',
@@ -57,23 +58,7 @@ return [
             'smtp_port' => [
                 'label' => 'igniter::system.settings.label_smtp_port',
                 'type' => 'text',
-                'span' => 'left',
-                'trigger' => [
-                    'action' => 'show',
-                    'field' => 'protocol',
-                    'condition' => 'value[smtp]',
-                ],
-            ],
-            'smtp_encryption' => [
-                'label' => 'igniter::system.settings.label_smtp_encryption',
-                'type' => 'select',
-                'default' => 'tls',
                 'span' => 'right',
-                'options' => [
-                    '' => 'igniter::system.settings.text_mail_no_encryption',
-                    'tls' => 'igniter::system.settings.text_mail_tls_encryption',
-                    'ssl' => 'igniter::system.settings.text_mail_ssl_encryption',
-                ],
                 'trigger' => [
                     'action' => 'show',
                     'field' => 'protocol',

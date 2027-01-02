@@ -46,7 +46,6 @@ class ServiceProvider extends AppServiceProvider
 
         $this->defineRoutes();
         $this->defineEloquentMorphMaps();
-        $this->clearStaticCacheOnTerminate();
     }
 
     /**
@@ -55,6 +54,7 @@ class ServiceProvider extends AppServiceProvider
     #[Override]
     public function register(): void
     {
+        $this->clearStaticRegistries();
         $this->registerSingletons();
         $this->registerFacadeAliases();
 
@@ -65,9 +65,7 @@ class ServiceProvider extends AppServiceProvider
         $this->app->register(MenuItemServiceProvider::class);
         $this->app->register(PermissionServiceProvider::class);
 
-        if (Igniter::runningInAdmin()) {
-            $this->registerAssets();
-        }
+        $this->registerAssets();
     }
 
     /**
@@ -77,9 +75,12 @@ class ServiceProvider extends AppServiceProvider
     {
         $this->app->singleton(AdminHelper::class);
 
-        $this->app->singleton('admin.menu', fn($app): Navigation => new Navigation);
+        // Scoped: page state (title, buttons, blocks, active menu item, back URL, built
+        // menu items) belongs to one request. Registrations made while booting are kept
+        // in static registries on these classes, see clearStaticRegistries().
+        $this->app->scoped('admin.menu', fn($app): Navigation => new Navigation);
 
-        $this->app->singleton('admin.template', fn($app): Template => new Template);
+        $this->app->scoped('admin.template', fn($app): Template => new Template);
 
         $this->app->singleton(OnboardingSteps::class);
         $this->app->singleton(Widgets::class);
@@ -99,7 +100,13 @@ class ServiceProvider extends AppServiceProvider
 
     protected function registerAssets()
     {
+        // Decided when assets are resolved, once per request, not when the
+        // application boots: long-running workers boot without a real request.
         $this->app->resolving('assets', function(Assets $manager) {
+            if (!Igniter::runningInAdmin()) {
+                return;
+            }
+
             $manager->registerSourcePath(public_path('vendor/igniter'));
             $manager->registerSourcePath(File::symbolizePath('igniter::/'));
 
@@ -124,11 +131,17 @@ class ServiceProvider extends AppServiceProvider
         }
     }
 
-    protected function clearStaticCacheOnTerminate()
+    /**
+     * Clear registries that are filled while the application boots, so every new
+     * application starts with a clean slate. They must survive between requests
+     * in long-running workers, so they are not cleared on terminate.
+     */
+    protected function clearStaticRegistries(): void
     {
-        $this->app->terminating(function() {
-            Charts::clearRegisteredDatasets();
-            Statistics::clearRegisteredCards();
-        });
+        Charts::clearRegisteredDatasets();
+        Statistics::clearRegisteredCards();
+        OnboardingSteps::clearCallbacks();
+        Navigation::clearBootCallbacks();
+        Template::clearBootRenderHooks();
     }
 }

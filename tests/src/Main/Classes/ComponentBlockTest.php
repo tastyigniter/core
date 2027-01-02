@@ -100,12 +100,62 @@ it('keeps page configured properties under the block settings', function() {
     $controller->shouldReceive('getPage')->andReturn($page);
     $controller->shouldReceive('getConfiguredComponent')->with('test::block-livewire')->andReturn(['title' => 'From page']);
     $controller->shouldReceive('getConfiguredComponent')->andReturnUsing(fn($alias) => $page->loadedConfigurableComponents[$alias] ?? []);
-    (fn() => static::$controller = $controller)->call(new MainController);
+    app()->instance(MainController::CURRENT, $controller);
 
     $html = ComponentBlock::make('test::block-livewire')->render('tests-theme', ['id' => 'b_page', 'settings' => []]);
 
     expect($html)->toContain('From page')
         ->and($page->loadedConfigurableComponents['test::block-livewire b_page'])->toBe(['title' => 'From page']);
 
-    (fn() => static::$controller = null)->call(new MainController);
+    app()->forgetInstance(MainController::CURRENT);
+});
+
+it('uses the settings of the page being shown on every request', function() {
+    $code = 'test::block-blade';
+    // The block stays registered for as long as the worker runs.
+    $block = ComponentBlock::make($code);
+    $defaultsOnPage = function(array $properties) use ($block, $code): array {
+        app()->forgetScopedInstances();
+        $controller = mock(MainController::class)->makePartial();
+        $controller->shouldReceive('getConfiguredComponent')->andReturnUsing(fn($alias): array => $alias === $code ? $properties : []);
+        app()->instance(MainController::CURRENT, $controller);
+
+        return $block->defaults();
+    };
+
+    expect($defaultsOnPage(['title' => 'First page'])['title'])->toBe('First page')
+        ->and($defaultsOnPage([])['title'])->toBe('Default title')
+        ->and($defaultsOnPage(['title' => 'Third page'])['title'])->toBe('Third page');
+
+    app()->forgetInstance(MainController::CURRENT);
+});
+
+it('translates the field labels on every request', function() {
+    app('translator')->addLines(['test.title' => 'Title'], 'en');
+    app('translator')->addLines(['test.title' => 'Titre'], 'fr');
+    $manager = mock(resolve(ComponentManager::class))->makePartial();
+    $manager->shouldReceive('getComponentPropertyConfig')->andReturnUsing(fn(): array => ['title' => ['label' => __('test.title')]]);
+    app()->instance(ComponentManager::class, $manager);
+    $block = ComponentBlock::make('test::block-blade');
+
+    app()->setLocale('fr');
+    expect($block->defineFields()['title']['label'])->toBe('Titre');
+
+    app()->forgetScopedInstances();
+    app()->setLocale('en');
+    expect($block->defineFields()['title']['label'])->toBe('Title');
+});
+
+it('works out the component properties once per request', function() {
+    $manager = mock(resolve(ComponentManager::class))->makePartial();
+    $manager->shouldReceive('makeComponent')->twice()->passthru();
+    app()->instance(ComponentManager::class, $manager);
+    $block = ComponentBlock::make('test::block-blade');
+
+    $block->defaults();
+    $block->defineFields();
+    $block->defaults();
+
+    app()->forgetScopedInstances();
+    $block->defaults();
 });

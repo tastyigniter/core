@@ -4,20 +4,18 @@ declare(strict_types=1);
 
 namespace Igniter\Main\Traits;
 
+use Igniter\Flame\Support\RequestCache;
 use Igniter\Main\Template\Page;
 use Igniter\System\Models\Page as PageModel;
 
+/**
+ * Pages and page options are remembered for one request (see RequestCache).
+ */
 trait UsesPage
 {
-    protected static array $staticPagesCache = [];
-
-    protected static ?array $staticPageOptionsCache = null;
-
-    protected static ?array $themePageOptionsCache = null;
-
     public function findStaticPage($id): ?PageModel
     {
-        return self::$staticPagesCache[$id] ?? (self::$staticPagesCache[$id] = PageModel::find($id));
+        return RequestCache::instance()->remember('usesPage.staticPage.'.$id, fn() => PageModel::find($id));
     }
 
     public function getStaticPagePermalink($id): string
@@ -29,19 +27,11 @@ trait UsesPage
 
     public static function getThemePageOptions(): array
     {
-        if (!is_null(self::$themePageOptionsCache)) {
-            return self::$themePageOptionsCache;
-        }
-
-        return self::$themePageOptionsCache = Page::getDropdownOptions();
+        return RequestCache::instance()->remember('usesPage.themePageOptions', fn(): array => Page::getDropdownOptions());
     }
 
     public static function getStaticPageOptions(): array
     {
-        if (!is_null(self::$staticPageOptionsCache)) {
-            return self::$staticPageOptionsCache;
-        }
-
-        return self::$staticPageOptionsCache = PageModel::getDropdownOptions()->all();
+        return RequestCache::instance()->remember('usesPage.staticPageOptions', fn(): array => PageModel::getDropdownOptions()->all());
     }
 }

@@ -104,10 +104,13 @@ class MediaAdder
             return $this->processMediaItem($media, $this);
         }
 
-        $this->performedOn->prepareUnattachedMedia($media, $this);
+        $model = $this->performedOn;
+        $model->prepareUnattachedMedia($media, $this);
 
-        $class = $this->performedOn::class;
-        $class::created(function(Model $model) {
+        // Save the media once this model is created. The listener is bound to this model
+        // only and fires once, so nothing is left behind on the model class (a class-wide
+        // listener would pile up in long-running workers such as Octane).
+        $model->bindEventOnce('model.afterCreate', function() use ($model) {
             $model->processUnattachedMedia(function(Media $media, MediaAdder $mediaAdder) {
                 $this->processMediaItem($media, $mediaAdder);
             });

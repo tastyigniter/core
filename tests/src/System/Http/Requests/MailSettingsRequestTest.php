@@ -15,7 +15,7 @@ it('returns correct attribute labels', function() {
         ->and($attributes)->toHaveKey('mail_logo', lang('igniter::system.settings.label_mail_logo'))
         ->and($attributes)->toHaveKey('smtp_host', lang('igniter::system.settings.label_smtp_host'))
         ->and($attributes)->toHaveKey('smtp_port', lang('igniter::system.settings.label_smtp_port'))
-        ->and($attributes)->toHaveKey('smtp_encryption', lang('igniter::system.settings.label_smtp_encryption'))
+        ->and($attributes)->not->toHaveKey('smtp_encryption')
         ->and($attributes)->toHaveKey('smtp_user', lang('igniter::system.settings.label_smtp_user'))
         ->and($attributes)->toHaveKey('smtp_pass', lang('igniter::system.settings.label_smtp_pass'))
         ->and($attributes)->toHaveKey('mailgun_domain', lang('igniter::system.settings.label_mailgun_domain'))

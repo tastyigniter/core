@@ -6,6 +6,7 @@ namespace Igniter\Main\Classes;
 
 use Carbon\Carbon;
 use Igniter\Flame\Support\Facades\File;
+use Igniter\Flame\Support\RequestCache;
 use Igniter\System\Models\Settings;
 
 class MediaItem
@@ -31,24 +32,6 @@ class MediaItem
     /** The item file type. ex. image, audio, video */
     public ?string $fileType = null;
 
-    /**
-     * Contains a default list of image files.
-     * Override with config: system.assets.media.imageExtensions
-     */
-    protected static ?array $imageExtensions = null;
-
-    /**
-     * Contains a default list of video files.
-     * Override with config: system.assets.media.videoExtensions
-     */
-    protected static ?array $videoExtensions = null;
-
-    /**
-     * Contains a default list of audio files.
-     * Override with config: system.assets.media.audioExtensions
-     */
-    protected static ?array $audioExtensions = null;
-
     public function __construct(
         string $path,
         public ?int $size,
@@ -71,32 +54,29 @@ class MediaItem
 
     public function getFileType(): ?string
     {
-        if (!self::$imageExtensions) {
-            self::$imageExtensions = array_map('strtolower', Settings::imageExtensions());
-        }
-
-        if (!self::$audioExtensions) {
-            self::$audioExtensions = array_map('strtolower', Settings::audioExtensions());
-        }
-
-        if (!self::$videoExtensions) {
-            self::$videoExtensions = array_map('strtolower', Settings::videoExtensions());
-        }
+        // The extension lists come from config (system.assets.media.*Extensions), read once per request.
+        [$imageExtensions, $audioExtensions, $videoExtensions] = RequestCache::instance()->remember(
+            'mediaItem.extensions', fn(): array => [
+                array_map(strtolower(...), Settings::imageExtensions()),
+                array_map(strtolower(...), Settings::audioExtensions()),
+                array_map(strtolower(...), Settings::videoExtensions()),
+            ],
+        );
 
         $extension = pathinfo($this->path, PATHINFO_EXTENSION);
         if (empty($extension)) {
             return null;
         }
 
-        if (in_array($extension, self::$imageExtensions)) {
+        if (in_array($extension, $imageExtensions)) {
             return self::FILE_TYPE_IMAGE;
         }
 
-        if (in_array($extension, self::$audioExtensions)) {
+        if (in_array($extension, $audioExtensions)) {
             return self::FILE_TYPE_AUDIO;
         }
 
-        if (in_array($extension, self::$videoExtensions)) {
+        if (in_array($extension, $videoExtensions)) {
             return self::FILE_TYPE_VIDEO;
         }
 

@@ -6,6 +6,7 @@ namespace Igniter\System\Actions;
 
 use Igniter\Flame\Database\Model;
 use Igniter\Flame\Support\Facades\Igniter;
+use Igniter\Flame\Support\RequestCache;
 
 /**
  * Settings model extension
@@ -24,15 +25,11 @@ class SettingsModel extends ModelAction
 
     protected array $fieldValues = [];
 
-    /**
-     * @var array Internal cache of model objects.
-     */
-    protected static $instances = [];
+    /** RequestCache key prefix of the model objects by settings code. */
+    protected const string INSTANCES_CACHE_PREFIX = 'settingsModel.instances.';
 
-    /**
-     * @var array<string, Model|null> Internal cache of settings records, null when none is saved.
-     */
-    protected static array $records = [];
+    /** RequestCache key prefix of the settings records by settings code, null when none is saved. */
+    protected const string RECORDS_CACHE_PREFIX = 'settingsModel.records.';
 
     protected array $requiredProperties = ['settingsFieldsConfig', 'settingsCode'];
 
@@ -72,18 +69,16 @@ class SettingsModel extends ModelAction
     /**
      * Create an instance of the settings model, intended as a static method
      */
-    public function instance()
+    public function instance(): mixed
     {
-        if (isset(self::$instances[$this->recordCode])) {
-            return self::$instances[$this->recordCode];
-        }
+        return RequestCache::instance()->remember(self::INSTANCES_CACHE_PREFIX.$this->recordCode, function(): Model {
+            if (is_null($item = $this->getSettingsRecord())) {
+                $this->model->initSettingsData();
+                $item = $this->model;
+            }
 
-        if (is_null($item = $this->getSettingsRecord())) {
-            $this->model->initSettingsData();
-            $item = $this->model;
-        }
-
-        return self::$instances[$this->recordCode] = $item;
+            return $item;
+        });
     }
 
     /**
@@ -95,7 +90,7 @@ class SettingsModel extends ModelAction
             $record->delete();
             $this->fieldValues = [];
             $this->model->data = [];
-            unset(self::$instances[$this->recordCode], self::$records[$this->recordCode]);
+            $this->forgetCached();
         }
     }
 
@@ -109,18 +104,14 @@ class SettingsModel extends ModelAction
 
     /**
      * Returns the raw Model record that stores the settings, queried once
-     * per request so isConfigured() and instance() share one lookup.
+     * per request or queued job so isConfigured() and instance() share one lookup.
      */
     public function getSettingsRecord(): ?Model
     {
-        if (array_key_exists($this->recordCode, self::$records)) {
-            return self::$records[$this->recordCode];
-        }
-
-        /** @var Model|null $model */
-        $model = $this->model->where('item', $this->recordCode)->first();
-
-        return self::$records[$this->recordCode] = $model;
+        return RequestCache::instance()->remember(
+            self::RECORDS_CACHE_PREFIX.$this->recordCode,
+            fn(): ?Model => $this->model->where('item', $this->recordCode)->first(),
+        );
     }
 
     /**
@@ -212,7 +203,7 @@ class SettingsModel extends ModelAction
     public function afterModelSave(): void
     {
         $this->model->setRawAttributes(array_merge($this->fieldValues, $this->model->getAttributes()));
-        self::$records[$this->recordCode] = $this->model;
+        RequestCache::instance()->put(self::RECORDS_CACHE_PREFIX.$this->recordCode, $this->model);
     }
 
     /**
@@ -220,7 +211,13 @@ class SettingsModel extends ModelAction
      */
     public function afterModelDelete(): void
     {
-        unset(self::$instances[$this->recordCode], self::$records[$this->recordCode]);
+        $this->forgetCached();
+    }
+
+    protected function forgetCached(): void
+    {
+        RequestCache::instance()->forget(self::INSTANCES_CACHE_PREFIX.$this->recordCode);
+        RequestCache::instance()->forget(self::RECORDS_CACHE_PREFIX.$this->recordCode);
     }
 
     /**
@@ -249,7 +246,7 @@ class SettingsModel extends ModelAction
      */
     public static function clearInternalCache(): void
     {
-        self::$instances = [];
-        self::$records = [];
+        RequestCache::instance()->forgetPrefix(self::INSTANCES_CACHE_PREFIX);
+        RequestCache::instance()->forgetPrefix(self::RECORDS_CACHE_PREFIX);
     }
 }

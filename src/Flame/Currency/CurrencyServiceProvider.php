@@ -40,7 +40,8 @@ class CurrencyServiceProvider extends ServiceProvider
      */
     public function registerCurrency(): void
     {
-        $this->app->singleton('currency', function(Application $app): Currency {
+        // Scoped: it holds request state (see the Octane audit, CORE-17), so each request gets its own.
+        $this->app->scoped('currency', function(Application $app): Currency {
             $this->app['events']->dispatch('currency.beforeRegister', [$this]);
 
             return new Currency(

@@ -108,6 +108,11 @@ class Translation extends Model
     protected function flushCache()
     {
         Cache::forget(static::getCacheKey($this->locale, $this->group, $this->namespace));
+
+        // Lines already loaded in this process come from before the change.
+        if (app()->resolved('translator')) {
+            app('translator')->setLoaded([]);
+        }
     }
 
     public static function getFresh($locale, $group, $namespace = null)

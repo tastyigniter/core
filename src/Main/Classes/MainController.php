@@ -68,7 +68,11 @@ class MainController extends Controller
     protected ?Page $page = null;
 
     /** Cache of this controller */
-    protected static ?self $controller = null;
+    /**
+     * Container key of the current request's controller. It is a scoped binding,
+     * so long-running workers start every request without the previous one's.
+     */
+    public const string CURRENT = 'igniter.main.controller';
 
     /** Contains the rendered page contents string. */
     protected ?string $pageContents = null;
@@ -87,7 +91,7 @@ class MainController extends Controller
         $this->theme = $theme ?: resolve(ThemeManager::class)->getActiveTheme();
         $this->router = resolve(Router::class);
 
-        self::$controller = $this;
+        app()->instance(self::CURRENT, $this);
 
         $this->definePaths();
 
@@ -348,7 +352,7 @@ class MainController extends Controller
      */
     public static function getController(): ?self
     {
-        return self::$controller ?: new self;
+        return resolve(self::CURRENT);
     }
 
     /**

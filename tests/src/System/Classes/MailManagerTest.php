@@ -11,6 +11,8 @@ use Igniter\System\Models\MailTemplate;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\HtmlString;
+use Illuminate\View\ViewException;
+use ReflectionProperty;
 
 it('renders mail templates', function() {
     $manager = resolve(MailManager::class);
@@ -89,12 +91,32 @@ it('renders text template with layout', function() {
 
 it('renders missing partial correctly', function() {
     $manager = resolve(MailManager::class);
+    $level = ob_get_level();
     $manager->startPartial('test_partial');
 
-    expect($manager->renderPartial()->toHtml())->toBe('<!-- Missing partial: test_partial -->');
+    expect($manager->renderPartial()->toHtml())->toBe('<!-- Missing partial: test_partial -->')
+        ->and(ob_get_level())->toBe($level);
+});
 
-    // Clear output buffer
-    new HtmlString(trim(ob_get_clean()));
+it('leaves no partial state behind when a mail fails to render', function() {
+    $manager = resolve(MailManager::class);
+    $level = ob_get_level();
+
+    expect(fn() => $manager->renderView("@partial('test_partial', ['name' => 'Jane Doe']) {{ throw new \\RuntimeException('Failed') }} @endpartial"))
+        ->toThrow(ViewException::class, 'Failed');
+
+    expect(ob_get_level())->toBe($level)
+        ->and((new ReflectionProperty($manager, 'partialStack'))->getValue($manager))->toBe([])
+        ->and((new ReflectionProperty($manager, 'partialData'))->getValue($manager))->toBe([]);
+});
+
+it('restores the rendering mode when a mail fails to render', function() {
+    $manager = resolve(MailManager::class);
+    $template = new MailTemplate(['body' => '{{ throw new \\RuntimeException("Failed") }}']);
+
+    expect(fn() => $manager->renderTemplate($template))->toThrow(ViewException::class);
+
+    expect((new ReflectionProperty($manager, 'isRenderingHtml'))->getValue($manager))->toBeFalse();
 });
 
 it('loads and returns registered layouts', function() {

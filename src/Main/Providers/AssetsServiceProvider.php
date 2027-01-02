@@ -15,14 +15,18 @@ class AssetsServiceProvider extends ServiceProvider
     #[Override]
     public function register(): void
     {
-        if (!$this->app->runningInConsole() && !Igniter::runningInAdmin()) {
-            $this->registerAssets();
-        }
+        $this->registerAssets();
     }
 
     protected function registerAssets()
     {
+        // Decided when assets are resolved, once per request, not when the
+        // application boots: long-running workers boot without a real request.
         $this->app->resolving('assets', function(Assets $manager) {
+            if ($this->app->runningInConsole() || Igniter::runningInAdmin()) {
+                return;
+            }
+
             $manager->registerSourcePath(Igniter::themesPath());
 
             if ($activeTheme = resolve(ThemeManager::class)->getActiveTheme()) {

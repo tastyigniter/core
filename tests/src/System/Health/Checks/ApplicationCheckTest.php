@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Igniter\Tests\System\Health\Checks;
 
+use Igniter\Flame\Support\Facades\Igniter;
+use Igniter\System\Classes\MailManager;
 use Igniter\System\Health\Checks\ApplicationCheck;
 use Igniter\System\Health\Result;
+use Igniter\System\Models\Settings;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 it('returns check details', function(): void {
@@ -63,9 +67,34 @@ it('warns when queue driver is sync', function(): void {
         ->and($result->issues[0]['actionUrl'])->toContain('setting-up-the-queue-daemon');
 });
 
+it('shows the mail driver from the admin mail settings before any mail is sent', function(): void {
+    config(['mail.default' => 'array']);
+    setting()->set('protocol', 'smtp');
+    resolve(MailManager::class)->useAdminSettings();
+    $label = lang('igniter::system.system.checks.mail_driver');
+
+    expect((new ApplicationCheck)->run()->meta[$label])->toBe('smtp')
+        ->and(config('mail.default'))->toBe('array');
+
+    Igniter::useMailerConfigFile();
+
+    expect((new ApplicationCheck)->run()->meta[$label])->toBe('array');
+});
+
+it('shows the mail driver from the config file until the admin mail settings are saved', function(): void {
+    config(['mail.default' => 'array']);
+    setting()->set('protocol', 'log');
+
+    expect((new ApplicationCheck)->run()->meta[lang('igniter::system.system.checks.mail_driver')])->toBe('array');
+});
+
 it('fails when the database connection cannot be established', function(): void {
     // Load translations before switching to the broken connection, as they are read from the database.
     lang('igniter::system.system.checks.database_failed');
+    // Settings are read from the database too, when they are not cached.
+    app()->forgetScopedInstances();
+    Settings::clearInternalCache();
+    Cache::flush();
     $originalDefault = config('database.default');
     config([
         'app.debug' => false,

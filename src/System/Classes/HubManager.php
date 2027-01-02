@@ -106,7 +106,7 @@ class HubManager
     protected function prepareHeaders(array $params): array
     {
         $headers = [];
-        $siteKey = config('igniter-system.carteKey') ?: params('carte_key', '');
+        $siteKey = UpdateManager::getCarteKey();
         if ($siteKey) {
             $headers['Authorization'] = 'Bearer '.$siteKey;
         }
