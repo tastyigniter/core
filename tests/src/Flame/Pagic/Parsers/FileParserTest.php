@@ -122,7 +122,7 @@ it('loads the new class when another worker recompiles a template this worker al
     $compileElsewhere = function(int $version, int $mTime) use ($fileCache, $templatePath): string {
         $className = 'Pagic'.md5($templatePath.$version.uniqid()).'Class';
         $fileCache->write($fileCache->getCacheKey($templatePath), '<?php class '.$className
-            .' extends \\Igniter\\Main\\Template\\Code\\PageCode { public function version() { return '.$version.'; } }');
+            .' extends '.PageCode::class.' { public function version() { return '.$version.'; } }');
         $fileCache->storeCached($fileCache->getCacheKey($templatePath), ['className' => $className, 'mTime' => $mTime]);
 
         return $className;
